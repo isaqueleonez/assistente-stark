@@ -1,0 +1,13 @@
+﻿.env
+stark_voz.mp3
+__pycache__/
+dist/
+build/
+*.spec
+venv/
+build/
+dist/
+Output/
+__pycache__/
+.env
+stark_voz.mp3

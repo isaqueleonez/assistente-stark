@@ -1,0 +1,23 @@
+google-genai<4,>=3.6
+python-dotenv<2,>=1
+pyaudio>=0.2.14
+send2trash<3,>=1.8
+httpx<1,>=0.27
+Pillow<13,>=10
+pypdf<8,>=6
+python-docx<2,>=1.1
+openpyxl<4,>=3.1
+
+[:sys_platform == "linux"]
+opencv-python-headless<5,>=4.8
+
+[:sys_platform == "win32"]
+pygrabber<1,>=0.2
+
+[:sys_platform == "win32" or sys_platform == "linux"]
+pywebview<7,>=5
+pystray<1,>=0.19
+
+[dev]
+pytest
+ruff
