@@ -1,4 +1,4 @@
-# Jarvis — assistente de IA por voz e texto (grátis, em português)
+# Stark — assistente de IA por voz e texto (grátis, em português)
 
 ![Python 3.12](https://img.shields.io/badge/python-3.12%20recomendado-blue)
 ![Gemini](https://img.shields.io/badge/IA-Google%20Gemini-4285F4)
@@ -6,7 +6,7 @@
 ![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)
 
 Um assistente pessoal que **ouve, conversa e age** no seu computador. Você fala
-"Jarvis, abre a calculadora" ou "cria uma pasta Fotos na área de trabalho" e ele faz,
+"Stark, abre a calculadora" ou "cria uma pasta Fotos na área de trabalho" e ele faz,
 respondendo com voz em português, no tom de um mordomo britânico educado.
 
 Feito para quem está começando: tudo explicado passo a passo, sem pagar nada
@@ -16,7 +16,7 @@ Feito para quem está começando: tudo explicado passo a passo, sem pagar nada
 - Nunca programou? Abra o **[Guia do Jarvis](docs/guia/index.html)**: do download até a primeira
   conversa, passo a passo.
 - Quer entender como ele funciona por dentro? Faça o curso
-  **[Por dentro do Jarvis](docs/curso/index.html)**.
+  **[Por dentro do Stark](docs/curso/index.html)**.
 - É dev? Vá direto para [Instalação](#instalação) e [Ideias para contribuir](#ideias-para-contribuir).
 
 ---
@@ -26,9 +26,9 @@ Feito para quem está começando: tudo explicado passo a passo, sem pagar nada
 > **0.25.0:** a interface foi reorganizada — a aba **Conexões** agora é
 > cartões por categoria com selo de status (conectado/não conectado),
 > passo a passos recolhidos e visual mais limpo em todos os temas.
-> Continuam as **200 funções**, todas grátis, Windows e Linux.
+> Continuam as **200 funções**, todas grátis, Windows, Linux e em Breve no seu android.
 >
-> **0.24.0:** agora são **200 funções**, todas grátis, e o Jarvis funciona
+> **0.24.0:** agora são **200 funções**, todas grátis, e o Stark funciona
 > também no **Linux** (pacote portátil nas Releases), além do Windows. Novo:
 > **chat por texto** na janela (para quem não pode ou não quer falar),
 > **WhatsApp** honesto (abre a conversa com a mensagem pronta para você
@@ -49,30 +49,30 @@ Feito para quem está começando: tudo explicado passo a passo, sem pagar nada
 > para receber esta reversão; seus dados continuam salvos.
 
 
-O Jarvis foi criado por Theo Marques Melo (Thx). É grátis e de código aberto, com licença MIT (veja o arquivo [LICENSE](LICENSE)).
+O Stark foi criado por Theo Marques Melo (Thx). É grátis e de código aberto, com licença MIT (veja o arquivo [LICENSE](LICENSE)).
 
-- **Ferramentas de YouTube** (todas começam desligadas, em Permissões › "Abrir sites, pesquisar e YouTube"): peça "me dá 5 ideias de vídeo sobre placa de vídeo barata", "cria 5 títulos para esse tema", "cria um roteiro de Shorts" ou "cria a descrição e as hashtags". Novas nesta versão: "cria 5 textos para thumbnail", "cria um roteiro de vídeo longo" e "planeja minha semana de vídeos" (3 Shorts + 1 vídeo longo). Ele também abre o YouTube Studio e o seu canal no navegador (configure o canal na engrenagem › Geral › "Seu canal no YouTube"). Para salvar um roteiro ou as ideias num arquivo, deixe Arquivos em "Ler e gravar" e peça para salvar: ele cria um `.md` novo em Documentos/Jarvis e nunca sobrescreve outro.
-- **Ferramentas gerais** (também começam desligadas): "resume este texto", "traduz este texto para inglês" e "anota: comprar pilhas". As anotações vão para `Documentos/Jarvis/anotacoes.md`, com data e hora, sem apagar as anteriores. Resumir e traduzir usam a permissão "Abrir sites, pesquisar e YouTube"; anotar usa Arquivos em "Ler e gravar".
+- **Ferramentas de YouTube** (todas começam desligadas, em Permissões › "Abrir sites, pesquisar e YouTube"): peça "me dá 5 ideias de vídeo sobre placa de vídeo barata", "cria 5 títulos para esse tema", "cria um roteiro de Shorts" ou "cria a descrição e as hashtags". Novas nesta versão: "cria 5 textos para thumbnail", "cria um roteiro de vídeo longo" e "planeja minha semana de vídeos" (3 Shorts + 1 vídeo longo). Ele também abre o YouTube Studio e o seu canal no navegador (configure o canal na engrenagem › Geral › "Seu canal no YouTube"). Para salvar um roteiro ou as ideias num arquivo, deixe Arquivos em "Ler e gravar" e peça para salvar: ele cria um `.md` novo em Documentos/Stark e nunca sobrescreve outro.
+- **Ferramentas gerais** (também começam desligadas): "resume este texto", "traduz este texto para inglês" e "anota: comprar pilhas". As anotações vão para `Documentos/Stark/anotacoes.md`, com data e hora, sem apagar as anteriores. Resumir e traduzir usam a permissão "Abrir sites, pesquisar e YouTube"; anotar usa Arquivos em "Ler e gravar".
 - **Modo YouTube**: ligue na engrenagem › Geral › "Modo YouTube" e ele passa a responder já pensando no seu canal, sugerindo ideias e títulos sem você pedir o modo toda vez. Vale depois de clicar em "Salvar e aplicar" (ele reconecta com as configurações novas).
 - **Memória** (a partir da 0.12.0): conte coisas simples — "meu nome é Ana", "moro em
-  Goiânia", "gosto de futebol" — e o Jarvis guarda para lembrar mesmo depois de fechar e
-  abrir o programa. Fica só no seu computador, em `%APPDATA%\Jarvis\memoria.json`. A
+  Goiânia", "gosto de futebol" — e o Stark guarda para lembrar mesmo depois de fechar e
+  abrir o programa. Fica só no seu computador, em `%APPDATA%\Stark\memoria.json`. A
   memória só muda conversando com ele: diga "esquece meu nome" para apagar ou pergunte
   "o que você lembra de mim?" para ouvir o que ele guardou.
 - **20 vozes do Google** (a partir da 0.12.0): 12 vozes novas além das 8 de sempre. Ao clicar
   em **Ouvir** numa voz nova, a amostra é gerada na hora com a sua chave do Google e guardada
   no seu computador para as próximas vezes.
 - **Design renovado** (a partir da 0.12.0): janela e configurações mais bonitas, com cartões
-  de vidro, brilho suave e animações leves — mesma identidade Jarvis.
+  de vidro, brilho suave e animações leves — mesma identidade Stark.
 - **Acordar com duas palmas** (a partir da 0.13.0): ligue na engrenagem › Geral ›
-  **Acordar com duas palmas** e o Jarvis fica escondido na bandeja do Windows, perto do
+  **Acordar com duas palmas** e o Stark fica escondido na bandeja do Windows, perto do
   relógio. Bata duas palmas e ele abre a janela já ouvindo, igual ao Jarvis do Homem de
   Ferro. Fechar a janela (X) esconde na bandeja; para encerrar de verdade, botão direito
   no ícone da bandeja › **Sair de verdade**. A escuta das palmas é 100% neste computador:
   nada é gravado, salvo ou enviado, e o assistente de voz fica desligado enquanto a janela
   está escondida. Dá para ajustar a sensibilidade (baixa/média/alta) e ligar **Iniciar com
   o Windows** para ele já estar de prontidão quando o PC liga. Tudo começa desligado.
-- **O Jarvis enxerga pela webcam** (a partir da 0.14.0): clique no botão
+- **O Stark enxerga pela webcam** (a partir da 0.14.0): clique no botão
   **Câmera** no topo da janela (ou ligue na engrenagem › Geral › **Câmera**) e
   ele passa a ver você, quem estiver com você e o que você mostrar para a
   câmera. Pergunte "o que você está vendo?", "olha isso aqui" ou "quem está
@@ -84,7 +84,7 @@ O Jarvis foi criado por Theo Marques Melo (Thx). É grátis e de código aberto,
   avisa e continua só na voz.
 - **Botão de mutar o microfone** (a partir da 0.15.0): botão **Microfone** no
   topo da janela (ou **Ctrl+M**). Mutado, o botão fica vermelho escrito
-  **Mutado** e o áudio **não vai** para a conversa — o Jarvis não ouve você,
+  **Mutado** e o áudio **não vai** para a conversa — o Stark não ouve você,
   mas continua falando e a câmera continua como estiver. Clique de novo (ou
   Ctrl+M) para ele voltar a ouvir na hora, sem reiniciar nada.
 - **Quatro visuais novos** (a partir da 0.15.0): **Onda Sonora** (barras que
