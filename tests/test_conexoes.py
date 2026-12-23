@@ -7,10 +7,10 @@ from types import SimpleNamespace
 
 import httpx
 
-from jarvis import integracoes
-from jarvis.tools.agenda_tools import AgendaTools, analisar_ics
-from jarvis.tools.alexa_tools import AlexaTools
-from jarvis.tools.aparelhos_tools import AparelhosTools, pacote_wake_on_lan
+from stark import integracoes
+from stark.tools.agenda_tools import AgendaTools, analisar_ics
+from stark.tools.alexa_tools import AlexaTools
+from stark.tools.aparelhos_tools import AparelhosTools, pacote_wake_on_lan
 
 URL_GATILHO = "https://api.voicemonkey.io/trigger?token=segredo&device=luz"
 

@@ -19,12 +19,12 @@ from typing import Any
 
 import pytest
 
-from jarvis import avisos
-from jarvis.config import Settings, pasta_pacote
+from stark import avisos
+from stark.config import Settings, pasta_pacote
 
 RAIZ = Path(__file__).resolve().parents[1]
 SCRIPT = RAIZ / "scripts" / "gerar_avisos_voz.py"
-SPEC = RAIZ / "packaging" / "jarvis.spec"
+SPEC = RAIZ / "packaging" / "stark.spec"
 VOZES = ("Charon", "Puck", "Kore", "Fenrir", "Aoede", "Leda", "Orus", "Zephyr")
 CHAVE_FALSA = "AIzaFALSAfalsaFALSAfalsaFALSA12345"
 
@@ -41,7 +41,7 @@ def _wav(
     return caminho
 
 
-# =================================================================== jarvis/avisos.py
+# =================================================================== stark/avisos.py
 def test_textos_dos_avisos_com_acento() -> None:
     assert avisos.TEXTO_INTERNET == (
         "Desculpe, estou tendo problemas com a sua internet. "
@@ -59,16 +59,16 @@ def test_pasta_dos_avisos_e_a_do_pacote_e_existe_no_repo() -> None:
 
 
 def test_pasta_dos_avisos_congelado(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """No instalador (PyInstaller) os avisos ficam em sys._MEIPASS/jarvis/avisos."""
+    """No instalador (PyInstaller) os avisos ficam em sys._MEIPASS/stark/avisos."""
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path), raising=False)
-    assert avisos.pasta_avisos() == tmp_path / "jarvis" / "avisos"
-    _wav(tmp_path / "jarvis" / "avisos" / "internet_Charon.wav")
+    assert avisos.pasta_avisos() == tmp_path / "stark" / "avisos"
+    _wav(tmp_path / "stark" / "avisos" / "internet_Charon.wav")
     assert avisos.pcm_aviso("internet", "Charon") == b"\x01\x02" * 100
 
 
 def test_modulo_avisos_nao_e_confundido_com_a_pasta() -> None:
-    """``jarvis/avisos.py`` e a pasta ``jarvis/avisos/`` convivem: o import pega o modulo."""
+    """``stark/avisos.py`` e a pasta ``stark/avisos/`` convivem: o import pega o modulo."""
     assert Path(avisos.__file__).name == "avisos.py"
 
 
@@ -154,7 +154,7 @@ def test_tipo_de_queda(genai_errors: ModuleType) -> None:
     import httpx
     from websockets.exceptions import ConnectionClosedError
 
-    from jarvis.errors import SemRespostaError, marcar_dispositivo, tipo_de_queda
+    from stark.errors import SemRespostaError, marcar_dispositivo, tipo_de_queda
 
     assert tipo_de_queda(_api(genai_errors, 1008, "API key not valid")) == "chave"
     assert tipo_de_queda(_api(genai_errors, 401)) == "chave"
@@ -181,7 +181,7 @@ def test_tipo_de_queda(genai_errors: ModuleType) -> None:
 
 
 def test_tipo_de_queda_dentro_do_taskgroup(genai_errors: ModuleType) -> None:
-    from jarvis.errors import (
+    from stark.errors import (
         SemRespostaError,
         dispositivo_do_erro,
         marcar_dispositivo,
@@ -206,7 +206,7 @@ def test_tipo_de_queda_dentro_do_taskgroup(genai_errors: ModuleType) -> None:
 
 
 def test_marcar_dispositivo_nunca_levanta() -> None:
-    from jarvis.errors import dispositivo_do_erro, marcar_dispositivo
+    from stark.errors import dispositivo_do_erro, marcar_dispositivo
 
     class SemAtributo(Exception):
         __slots__ = ()
@@ -299,7 +299,7 @@ def test_gerador_reaproveita_as_amostras_e_textos_batem(gerador: ModuleType) -> 
     assert gerador.TEXTO_INTERNET == avisos.TEXTO_INTERNET
     assert gerador.TEXTO_ELEVENLABS == avisos.TEXTO_ELEVENLABS
     assert gerador.MODELO_PADRAO == gerador.amostras.MODELO_PADRAO
-    assert gerador.PASTA_AVISOS == RAIZ / "src" / "jarvis" / "avisos"
+    assert gerador.PASTA_AVISOS == RAIZ / "src" / "stark" / "avisos"
     ajuda = gerador._parser().format_help()
     for opcao in ("--forcar", "--vozes", "--modelo", "--saida", "--pausa"):
         assert opcao in ajuda
@@ -320,7 +320,7 @@ def test_gerador_faz_os_9_avisos_e_pula_os_prontos(
     esperados = {f"internet_{v}.wav" for v in VOZES} | {"elevenlabs_Charon.wav"}
     assert {p.name for p in saida.glob("*.wav")} == esperados
     for arquivo in saida.glob("*.wav"):
-        assert avisos.ler_pcm(arquivo) is not None  # o Jarvis consegue tocar
+        assert avisos.ler_pcm(arquivo) is not None  # o Stark consegue tocar
     textos = [_texto_pedido(c) for c in cliente.chamadas]
     assert textos.count(avisos.TEXTO_INTERNET) == 8
     assert textos.count(avisos.TEXTO_ELEVENLABS) == 1
@@ -375,13 +375,13 @@ def test_spec_leva_os_avisos() -> None:
     texto = SPEC.read_text(encoding="utf-8")
     ast.parse(texto)
     assert '"avisos"' in texto
-    assert '"jarvis/avisos"' in texto
+    assert '"stark/avisos"' in texto
     assert 'AVISOS.glob("*.wav")' in texto
 
 
 def test_gitignore_versiona_os_avisos() -> None:
     texto = (RAIZ / ".gitignore").read_text(encoding="utf-8")
-    assert "!src/jarvis/avisos/*.wav" in texto
+    assert "!src/stark/avisos/*.wav" in texto
 
 
 # =================================================================== AudioIO
@@ -420,7 +420,7 @@ def audio_io(monkeypatch: pytest.MonkeyPatch):
     falso.PyAudio = _PA  # type: ignore[attr-defined]
     falso.paInt16 = 8  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "pyaudio", falso)
-    from jarvis.assistants import audio
+    from stark.assistants import audio
 
     monkeypatch.setattr(audio, "CLOSE_WAIT_S", 0.2)
     return audio.AudioIO(), fluxos
@@ -480,8 +480,8 @@ class _JanelaFalsa:
 
 @pytest.fixture
 def janela(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
-    from jarvis.ui import preferencias
-    from jarvis.ui.orb_window import OrbWindow
+    from stark.ui import preferencias
+    from stark.ui.orb_window import OrbWindow
 
     falsa = _JanelaFalsa()
     webview = types.ModuleType("webview")
@@ -521,7 +521,7 @@ def test_janela_fechada_e_ignorada(janela) -> None:
     assert _rajada(orb) < 2.0
     time.sleep(0.2)  # a thread da janela engole os erros e continua viva
     falsa.modo = "ok"
-    orb.on_transcript("jarvis", "voltei")
+    orb.on_transcript("stark", "voltei")
     limite = time.monotonic() + 3
     while not any("voltei" in c for c in falsa.js):
         assert time.monotonic() < limite, "a thread da janela morreu"

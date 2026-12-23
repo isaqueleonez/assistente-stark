@@ -11,10 +11,10 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from jarvis.tools import permissoes
-from jarvis.tools.extras_tools import ExtrasTools
-from jarvis.tools.security import PathGuard
-from jarvis.ui import preferencias
+from stark.tools import permissoes
+from stark.tools.extras_tools import ExtrasTools
+from stark.tools.security import PathGuard
+from stark.ui import preferencias
 
 
 def _settings() -> SimpleNamespace:
@@ -52,8 +52,8 @@ def test_sao_50_funcoes_novas_todas_na_lista_fechada() -> None:
 
 
 def test_extras_no_registro_sem_duplicar() -> None:
-    from jarvis.config import Settings
-    from jarvis.tools import ToolRegistry
+    from stark.config import Settings
+    from stark.tools import ToolRegistry
 
     registro = ToolRegistry(Settings(api_key="chave-teste"), permissoes_atuais=lambda: {})
     assert len(registro.names) == len(set(registro.names))
@@ -112,7 +112,7 @@ def test_mudar_tema_cor_e_visual(tmp_path: Path) -> None:
     tools = _tools(tmp_path)
     assert "roxo" in tools.mudar_tema_cor("Roxo")
     assert preferencias.tema_cor_inicial(tmp_path / "preferencias.json") == "roxo"
-    assert "azul" in tools.mudar_tema_cor("azul jarvis")
+    assert "azul" in tools.mudar_tema_cor("azul stark")
     tools.mudar_tema_cor("branco")
     assert preferencias.tema_cor_inicial(tmp_path / "preferencias.json") == "claro"
     assert "Não tenho essa cor" in tools.mudar_tema_cor("marrom")
@@ -356,8 +356,8 @@ def test_jogos_com_estado_local(tmp_path: Path) -> None:
     estado = json.loads((tmp_path / "dados" / "jogos.json").read_text(encoding="utf-8"))
     assert "Isso mesmo" in tools.quiz_capitais(estado["capitais"]["capital"])
 
-    embaralhada = tools.embaralhar_palavra("jarvis")
-    assert "Desafio" in embaralhada and "JARVIS" not in embaralhada
+    embaralhada = tools.embaralhar_palavra("stark")
+    assert "Desafio" in embaralhada and "STARK" not in embaralhada
 
     assert "quanto é" in tools.desafio_matematica_rapido()
     estado = json.loads((tmp_path / "dados" / "jogos.json").read_text(encoding="utf-8"))

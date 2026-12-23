@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from jarvis.assistants.elevenlabs_voice import ElevenLabsError, split_sentences
-from jarvis.assistants.observer import NullObserver
-from jarvis.assistants.voice_output import FALLBACK_NOTICE, VoiceOutput
-from jarvis.config import Settings
+from stark.assistants.elevenlabs_voice import ElevenLabsError, split_sentences
+from stark.assistants.observer import NullObserver
+from stark.assistants.voice_output import FALLBACK_NOTICE, VoiceOutput
+from stark.config import Settings
 
 
 class RecordingObserver(NullObserver):

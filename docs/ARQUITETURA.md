@@ -1,4 +1,4 @@
-# Arquitetura do Jarvis
+# Arquitetura do Stark
 
 Este documento descreve a versão 0.9.0 e explica como as peças se conectam. Se você está começando, leia de cima
 para baixo: primeiro o fluxo, depois o papel de cada arquivo.
@@ -65,7 +65,7 @@ No **modo texto** o caminho é o mesmo, trocando microfone/alto-falante pelo tec
 Gemini Live pelo modelo de texto (`TextAssistant`), com troca automática para o modelo
 reserva quando o principal responde com erro 5xx.
 
-## Inicialização (`jarvis` / `python -m jarvis`)
+## Inicialização (`stark` / `python -m stark`)
 
 1. `__main__.main()` lê os argumentos (`--modo orb|voz|texto`, `--criar-atalho`, `--versao`).
 2. `Settings.from_env()` junta as configurações de todas as fontes (veja
@@ -74,8 +74,8 @@ reserva quando o principal responde com erro 5xx.
      amigável e sai com código 1.
    - No modo **orb** (`exigir_chave=False`), sem chave ele **não sai**: devolve `api_key=""` e
      a janela abre no assistente de configuração.
-3. `setup_logging()` liga o log rotativo (`logs/jarvis.log` do projeto; no programa instalado,
-   `%APPDATA%\Jarvis\logs\jarvis.log`). Todo texto passa por `redigir`, que troca chaves por `…`.
+3. `setup_logging()` liga o log rotativo (`logs/stark.log` do projeto; no programa instalado,
+   `%APPDATA%\Stark\logs\stark.log`). Todo texto passa por `redigir`, que troca chaves por `…`.
 4. Modo escolhido:
    - **orb** (padrão): `_run_orb()` garante uma janela só (`acquire_single_instance`), cria a
      `ApiJs`, a `OrbWindow` (thread principal) e o `Controlador`. Se já houver chave, o
@@ -91,15 +91,15 @@ de exemplo como `cole_sua_chave_aqui` contam como "não definido"):
 
 1. variáveis de ambiente do processo;
 2. `.env` da pasta do projeto (só em desenvolvimento; congelado, não é procurado);
-3. `.env` da pasta do usuário, `%APPDATA%\Jarvis\.env` (`~/.config/jarvis/.env` fora do
+3. `.env` da pasta do usuário, `%APPDATA%\Stark\.env` (`~/.config/stark/.env` fora do
    Windows), que é **onde a janela grava as chaves** (`armazenamento.py`).
 
 Para **voz, nome e fone**, se nenhuma fonte acima definir, vale o `preferencias.json` (escolha
 da janela) e, por fim, o padrão (`Charon`, vazio, sem fone). A **fonte de voz** (`fonte_voz`:
 `google` ou `elevenlabs`) só existe no `preferencias.json`: com `google`, a chave do ElevenLabs
-pode continuar guardada, mas o Jarvis fala com a voz do Google (`Settings.elevenlabs_pausado`).
+pode continuar guardada, mas o Stark fala com a voz do Google (`Settings.elevenlabs_pausado`).
 
-| Configuração | Ambiente | `.env` do projeto | `%APPDATA%\Jarvis\.env` | `preferencias.json` | Padrão |
+| Configuração | Ambiente | `.env` do projeto | `%APPDATA%\Stark\.env` | `preferencias.json` | Padrão |
 |---|---|---|---|---|---|
 | `GEMINI_API_KEY`, `ELEVENLABS_*` | 1º | 2º | 3º | — | vazio |
 | `JARVIS_VOZ`, `JARVIS_NOME_USUARIO`, `JARVIS_FONE` | 1º | 2º | 3º | 4º (`voz`, `nome`, `fone`) | `Charon` / vazio / sem fone |
@@ -129,8 +129,8 @@ a aba **Chave do Google** usa isso para avisar que trocar a chave ali não muda 
                                                                         |-- vozes.py (amostras)
                                                                         |-- microfone.py (teste do microfone)
                                                                         '-- Controlador (iniciar/reiniciar)
- window.jarvis.setMicTeste(n)        <----   OrbWindow (fila "despachante", evaluate_js)
- window.jarvis.avisoChave(msg)       <----   Controlador -> OrbWindow.on_aviso_chave
+ window.stark.setMicTeste(n)        <----   OrbWindow (fila "despachante", evaluate_js)
+ window.stark.avisoChave(msg)       <----   Controlador -> OrbWindow.on_aviso_chave
 ```
 
 - O pywebview executa **qualquer** nome que a página mandar, inclusive atributos internos. Por
@@ -188,7 +188,7 @@ das preferências, para não salvar pela metade) e chama `aplicar_configuracao()
 `salvar_preferencias` aceita `fonte_voz` (`google` | `elevenlabs`); escolher `elevenlabs` sem
 chave e voz do ElevenLabs configuradas é recusado. `elevenlabs_desligar` apaga a chave e a voz do
 `.env` do usuário e marca `fonte_voz=google`; se elas estiverem no `.env` do projeto, ficam lá,
-mas o Jarvis passa a falar com a voz do Google.
+mas o Stark passa a falar com a voz do Google.
 
 ### Controlador
 
@@ -213,14 +213,14 @@ botão **Atualizar chave**. Qualquer outra falha vira uma linha "sistema" na con
 
 ## Modo congelado (instalador)
 
-O instalador empacota o Jarvis com PyInstaller (pasta "onedir", sem console) e Inno Setup
+O instalador empacota o Stark com PyInstaller (pasta "onedir", sem console) e Inno Setup
 (veja [INSTALADOR.md](INSTALADOR.md)). Quando roda assim, `sys.frozen` é verdadeiro e
 `config.congelado()` devolve `True`:
 
-- `pasta_pacote()` aponta para `sys._MEIPASS/jarvis` (onde ficam `ui/orb.html`, `ui/visuais` e
+- `pasta_pacote()` aponta para `sys._MEIPASS/stark` (onde ficam `ui/orb.html`, `ui/visuais` e
   `ui/amostras`); em desenvolvimento, para a pasta do pacote;
-- o `.env` do projeto **não** é procurado (só ambiente e `%APPDATA%\Jarvis\.env`);
-- os logs vão para `%APPDATA%\Jarvis\logs`;
+- o `.env` do projeto **não** é procurado (só ambiente e `%APPDATA%\Stark\.env`);
+- os logs vão para `%APPDATA%\Stark\logs`;
 - `packaging/jarvis_entry.py` chama a mesma `main()` da CLI; sem argumentos, abre a janela;
 - sem console (`sys.stdout` é `None`), as mensagens para o usuário viram uma caixa do Windows.
 
@@ -283,7 +283,7 @@ sobre a superfície dos painéis), acima do mínimo de 4,5:1 para letra pequena.
 
 ```
 LiveAssistant --on_state / on_level / on_transcript--> OrbWindow --evaluate_js--> orb.html
-             --on_tool(nome, ok) / on_latency(s)---->            window.jarvis.setState,
+             --on_tool(nome, ok) / on_latency(s)---->            window.stark.setState,
    ouvindo / pensando / falando / sem conexao        setLevel, addLine, addTool, setLatency
                                                      (no max. 30 atualizacoes de volume por s)
 ```
@@ -306,41 +306,41 @@ lógica de voz.
 
 | Módulo | Responsabilidade |
 |---|---|
-| `jarvis/__main__.py` | Linha de comando. Modo orb abre a janela mesmo sem chave; modos voz/texto tratam `ConfigError` (mensagem amigável) e Ctrl+C ("Até logo, senhor."). Sem console, as mensagens viram caixa do Windows. |
-| `jarvis/config.py` | `Settings`: chave e de onde ela veio, modelos, voz, nome, fone, ElevenLabs (e se está pausado), visual forçado, tempos máximos, pasta do projeto, arquivo de log. Lê as fontes na ordem de prioridade. `congelado()`, `pasta_pacote()`, `raiz_projeto()`, `pasta_logs()`. |
-| `jarvis/armazenamento.py` | `.env` de segredos da pasta do usuário: `salvar_segredos()` (lista fechada de variáveis, valores seguros, escrita atômica, preserva o resto), `ler_texto_env()` (BOM/UTF-16/ANSI) e `final_da_chave()` (`…abcd`). |
-| `jarvis/controlador.py` | `Controlador`: inicia, para e reinicia o `LiveAssistant` numa thread com loop próprio; avisa a janela quando a chave é recusada (`on_aviso_chave`). |
-| `jarvis/verificacao.py` | Testes rápidos das chaves: `testar_chave_gemini`, `listar_vozes_elevenlabs`, `testar_voz_elevenlabs`, verificações de formato. Mensagens curtas em português; a chave nunca vai para log, mensagem ou exceção. Rede injetável para os testes. |
-| `jarvis/microfone.py` | `TesteMicrofone` (volume do microfone para a barra do passo 3, numa thread, com limite de 5 min) e `tocar_pcm` (toca o teste da voz do ElevenLabs). |
-| `jarvis/vozes.py` | Lista fixa das 8 vozes do Google (`VOZES`, `voz_valida`) e as amostras `ui/amostras/<Voz>.wav` (no máximo 3 MB, precisa começar com `RIFF`) entregues como `data:` URL. |
-| `jarvis/errors.py` | `JarvisError`, `ConfigError`, `ChaveInvalidaError`, `friendly_message()` (erro técnico -> frase simples) e `safe_tool()` (embrulha cada ferramenta: nunca levanta exceção, corta resultados longos, preserva nome/docstring/assinatura para a SDK). |
-| `jarvis/logging_setup.py` | Log rotativo (1 MB, 3 cópias, UTF-8) na pasta de logs do modo atual, com `redigir` apagando chaves. |
-| `jarvis/persona.py` | `build_system_prompt()`: a personalidade de mordomo britânico e as regras (agir sem pedir licença, apagar só com confirmação manual, erro em uma frase). |
-| `jarvis/os_integration/shortcut.py` | `create_desktop_shortcut()`: cria `Jarvis.lnk` na Área de Trabalho apontando para o `pythonw.exe` do ambiente (`-m jarvis --modo orb`). Nunca sobrescreve. (O instalador cria os próprios atalhos.) |
-| `jarvis/os_integration/windows.py` | Tudo que fala direto com o Windows: listar janelas do Alt+Tab, fechar janela (WM_CLOSE), encerrar processo, caixa de confirmação Sim/Não, caixa de mensagem, instância única, abrir com o programa padrão. Fora do Windows, devolve valores seguros. |
-| `jarvis/ui/orb_window.py` | `montar_config()` e `montar_html()` (injeção da configuração e dos visuais) e `OrbWindow`: janela do pywebview (WebView2, 1280x760, mínimo 900x600) que implementa o `AssistantObserver`, recebe `on_mic_teste`/`on_aviso_chave` e envia tudo pela fila. Nunca derruba o assistente se a janela falhar. |
-| `jarvis/ui/api_config.py` | `ApiJs` (os 19 métodos que a página chama, incluindo `permissoes_estado` e `salvar_permissoes`), `estado_config()` (resumo sem chaves) e `ponte_js()` (a fachada que o pywebview recebe). |
-| `jarvis/ui/orb.html` | A "casca" da janela: assistente de 6 passos (com o passo Permissões), engrenagem com 5 abas (com a aba Permissões), tela de escolha com prévias, botão "Trocar visual", aviso "Atualizar chave", painel (conversa, volume, latência, camadas, atividade) e legenda. Sem bibliotecas nem internet. |
-| `jarvis/ui/visuais/*.js` | Um arquivo por visual (`galaxia`, `globo`, `cortex`, `reator`, `holograma`, `mapa`, `esfera`, `aura`, `cerebro`), em Canvas 2D puro. Cada um reage aos 5 estados e ao volume. |
-| `jarvis/ui/preferencias.py` | `preferencias.json`: `VISUAIS`, `VISUAL_PADRAO`, chaves `visual`, `voz`, `nome`, `fone`, `configurado`, `fonte_voz`, `elevenlabs_voz_nome`, `permissoes`; `carregar()`, `atualizar()` e `salvar_visual()` (atômicos, nunca levantam), `nome_valido()`, `visual_inicial()`. Arquivo em `%APPDATA%\Jarvis\` no Windows ou `~/.config/jarvis/` nos outros. |
-| `jarvis/avisos.py` e `jarvis/avisos/` | Falas de aviso já gravadas (offline): `internet_<Voz>.wav` nas 8 vozes e `elevenlabs_Charon.wav`. `avisos.py` acha o arquivo certo (cai para Charon) e toca sem travar; o aviso de internet toca no máximo 1 vez a cada 30 s. Gerados por `scripts/gerar_avisos_voz.py`. |
-| `jarvis/ui/amostras/` | `<Voz>.wav` de cada voz do Google (geradas por `scripts/gerar_amostras_voz.py`). |
-| `jarvis/assistants/voice_output.py` | `VoiceOutput`: decide quem fala. Sem ElevenLabs, o áudio do Gemini toca direto; com ElevenLabs, o texto da resposta vira frases (`split_sentences`) faladas pelo ElevenLabs e o áudio do Gemini fica de reserva. Se o ElevenLabs falhar, volta para o Gemini sem travar. Interrupções descartam frases pendentes. |
-| `jarvis/assistants/elevenlabs_voice.py` | `ElevenLabsVoice`: streaming HTTP do ElevenLabs em PCM 24 kHz (mesmo formato do alto-falante), modelo Flash v2.5 por padrão. |
-| `jarvis/assistants/observer.py` | `AssistantObserver` (protocolo: estado, volume, falas, ações e latência), `NullObserver` e `pcm_level()` (volume do áudio). |
-| `jarvis/assistants/audio.py` | `AudioIO`: microfone 16 kHz e saída 24 kHz (PCM16 mono, blocos de 512). |
-| `jarvis/assistants/live_assistant.py` | `LiveAssistant`: sessão do Gemini Live, envio de áudio, fila de reprodução, chamadas de ferramenta em thread com tempo máximo, interrupção, transcrições e reconexão. Vigia o tempo de resposta: se o modelo não responder em `resposta_timeout_s` (12 s) depois da fala, toca o aviso de internet e reconecta. Conectar tem limite de 15 s; fechar microfone e alto-falante, de 1 s. Chave recusada levanta `ChaveInvalidaError` (reconectar não resolve). |
-| `jarvis/assistants/text_assistant.py` | `TextAssistant`: chat no terminal com as mesmas ferramentas e fallback de modelo. |
-| `jarvis/tools/__init__.py` | `ToolRegistry`: cria as classes, aplica o `safe_tool` e a **checagem de permissão na hora da chamada**, protege a pasta do projeto **e** a pasta do usuário (`%APPDATA%\Jarvis`), expõe `functions`, `names`, `get()`, `timeout_for()`. |
-| `jarvis/tools/security.py` | `PathGuard` (atalhos "área de trabalho", "documentos", "downloads"; pastas protegidas), processos protegidos, extensões executáveis, `normalize()`. |
-| `jarvis/tools/permissoes.py` | Modelo das permissões (`arquivos` em 4 níveis, `apps`, `internet`, `email`, `outros_drives`), padrão tudo desligado, mapa ferramenta → exigência (ferramenta fora do mapa = bloqueada), mensagens e a lista "Sempre bloqueado" do painel. |
-| `jarvis/tools/office_tools.py` | `draft_email`: `mailto:` quando cabe, senão `.eml` com `X-Unsent: 1` em `Documentos\Jarvis\Rascunhos`. Nunca envia. |
-| `jarvis/tools/system_tools.py` | `current_time`. |
-| `jarvis/tools/app_tools.py` | `list_open_apps`, `open_app`, `close_app`. |
-| `jarvis/tools/web_tools.py` | `open_website`, `web_search`. |
-| `jarvis/tools/file_tools.py` | `create_folder`, `list_folder`, `find_file`, `open_file`, `move_or_rename`, `copy_item`, `create_text_file`, `read_file` (texto, PDF com texto, Word, Excel; até 25 MB e 20 mil caracteres), `write_word_document` (`.docx` novo, nunca sobrescreve), `delete_to_trash`. |
+| `stark/__main__.py` | Linha de comando. Modo orb abre a janela mesmo sem chave; modos voz/texto tratam `ConfigError` (mensagem amigável) e Ctrl+C ("Até logo, senhor."). Sem console, as mensagens viram caixa do Windows. |
+| `stark/config.py` | `Settings`: chave e de onde ela veio, modelos, voz, nome, fone, ElevenLabs (e se está pausado), visual forçado, tempos máximos, pasta do projeto, arquivo de log. Lê as fontes na ordem de prioridade. `congelado()`, `pasta_pacote()`, `raiz_projeto()`, `pasta_logs()`. |
+| `stark/armazenamento.py` | `.env` de segredos da pasta do usuário: `salvar_segredos()` (lista fechada de variáveis, valores seguros, escrita atômica, preserva o resto), `ler_texto_env()` (BOM/UTF-16/ANSI) e `final_da_chave()` (`…abcd`). |
+| `stark/controlador.py` | `Controlador`: inicia, para e reinicia o `LiveAssistant` numa thread com loop próprio; avisa a janela quando a chave é recusada (`on_aviso_chave`). |
+| `stark/verificacao.py` | Testes rápidos das chaves: `testar_chave_gemini`, `listar_vozes_elevenlabs`, `testar_voz_elevenlabs`, verificações de formato. Mensagens curtas em português; a chave nunca vai para log, mensagem ou exceção. Rede injetável para os testes. |
+| `stark/microfone.py` | `TesteMicrofone` (volume do microfone para a barra do passo 3, numa thread, com limite de 5 min) e `tocar_pcm` (toca o teste da voz do ElevenLabs). |
+| `stark/vozes.py` | Lista fixa das 8 vozes do Google (`VOZES`, `voz_valida`) e as amostras `ui/amostras/<Voz>.wav` (no máximo 3 MB, precisa começar com `RIFF`) entregues como `data:` URL. |
+| `stark/errors.py` | `JarvisError`, `ConfigError`, `ChaveInvalidaError`, `friendly_message()` (erro técnico -> frase simples) e `safe_tool()` (embrulha cada ferramenta: nunca levanta exceção, corta resultados longos, preserva nome/docstring/assinatura para a SDK). |
+| `stark/logging_setup.py` | Log rotativo (1 MB, 3 cópias, UTF-8) na pasta de logs do modo atual, com `redigir` apagando chaves. |
+| `stark/persona.py` | `build_system_prompt()`: a personalidade de mordomo britânico e as regras (agir sem pedir licença, apagar só com confirmação manual, erro em uma frase). |
+| `stark/os_integration/shortcut.py` | `create_desktop_shortcut()`: cria `Stark.lnk` na Área de Trabalho apontando para o `pythonw.exe` do ambiente (`-m stark --modo orb`). Nunca sobrescreve. (O instalador cria os próprios atalhos.) |
+| `stark/os_integration/windows.py` | Tudo que fala direto com o Windows: listar janelas do Alt+Tab, fechar janela (WM_CLOSE), encerrar processo, caixa de confirmação Sim/Não, caixa de mensagem, instância única, abrir com o programa padrão. Fora do Windows, devolve valores seguros. |
+| `stark/ui/orb_window.py` | `montar_config()` e `montar_html()` (injeção da configuração e dos visuais) e `OrbWindow`: janela do pywebview (WebView2, 1280x760, mínimo 900x600) que implementa o `AssistantObserver`, recebe `on_mic_teste`/`on_aviso_chave` e envia tudo pela fila. Nunca derruba o assistente se a janela falhar. |
+| `stark/ui/api_config.py` | `ApiJs` (os 19 métodos que a página chama, incluindo `permissoes_estado` e `salvar_permissoes`), `estado_config()` (resumo sem chaves) e `ponte_js()` (a fachada que o pywebview recebe). |
+| `stark/ui/orb.html` | A "casca" da janela: assistente de 6 passos (com o passo Permissões), engrenagem com 5 abas (com a aba Permissões), tela de escolha com prévias, botão "Trocar visual", aviso "Atualizar chave", painel (conversa, volume, latência, camadas, atividade) e legenda. Sem bibliotecas nem internet. |
+| `stark/ui/visuais/*.js` | Um arquivo por visual (`galaxia`, `globo`, `cortex`, `reator`, `holograma`, `mapa`, `esfera`, `aura`, `cerebro`), em Canvas 2D puro. Cada um reage aos 5 estados e ao volume. |
+| `stark/ui/preferencias.py` | `preferencias.json`: `VISUAIS`, `VISUAL_PADRAO`, chaves `visual`, `voz`, `nome`, `fone`, `configurado`, `fonte_voz`, `elevenlabs_voz_nome`, `permissoes`; `carregar()`, `atualizar()` e `salvar_visual()` (atômicos, nunca levantam), `nome_valido()`, `visual_inicial()`. Arquivo em `%APPDATA%\Stark\` no Windows ou `~/.config/stark/` nos outros. |
+| `stark/avisos.py` e `stark/avisos/` | Falas de aviso já gravadas (offline): `internet_<Voz>.wav` nas 8 vozes e `elevenlabs_Charon.wav`. `avisos.py` acha o arquivo certo (cai para Charon) e toca sem travar; o aviso de internet toca no máximo 1 vez a cada 30 s. Gerados por `scripts/gerar_avisos_voz.py`. |
+| `stark/ui/amostras/` | `<Voz>.wav` de cada voz do Google (geradas por `scripts/gerar_amostras_voz.py`). |
+| `stark/assistants/voice_output.py` | `VoiceOutput`: decide quem fala. Sem ElevenLabs, o áudio do Gemini toca direto; com ElevenLabs, o texto da resposta vira frases (`split_sentences`) faladas pelo ElevenLabs e o áudio do Gemini fica de reserva. Se o ElevenLabs falhar, volta para o Gemini sem travar. Interrupções descartam frases pendentes. |
+| `stark/assistants/elevenlabs_voice.py` | `ElevenLabsVoice`: streaming HTTP do ElevenLabs em PCM 24 kHz (mesmo formato do alto-falante), modelo Flash v2.5 por padrão. |
+| `stark/assistants/observer.py` | `AssistantObserver` (protocolo: estado, volume, falas, ações e latência), `NullObserver` e `pcm_level()` (volume do áudio). |
+| `stark/assistants/audio.py` | `AudioIO`: microfone 16 kHz e saída 24 kHz (PCM16 mono, blocos de 512). |
+| `stark/assistants/live_assistant.py` | `LiveAssistant`: sessão do Gemini Live, envio de áudio, fila de reprodução, chamadas de ferramenta em thread com tempo máximo, interrupção, transcrições e reconexão. Vigia o tempo de resposta: se o modelo não responder em `resposta_timeout_s` (12 s) depois da fala, toca o aviso de internet e reconecta. Conectar tem limite de 15 s; fechar microfone e alto-falante, de 1 s. Chave recusada levanta `ChaveInvalidaError` (reconectar não resolve). |
+| `stark/assistants/text_assistant.py` | `TextAssistant`: chat no terminal com as mesmas ferramentas e fallback de modelo. |
+| `stark/tools/__init__.py` | `ToolRegistry`: cria as classes, aplica o `safe_tool` e a **checagem de permissão na hora da chamada**, protege a pasta do projeto **e** a pasta do usuário (`%APPDATA%\Stark`), expõe `functions`, `names`, `get()`, `timeout_for()`. |
+| `stark/tools/security.py` | `PathGuard` (atalhos "área de trabalho", "documentos", "downloads"; pastas protegidas), processos protegidos, extensões executáveis, `normalize()`. |
+| `stark/tools/permissoes.py` | Modelo das permissões (`arquivos` em 4 níveis, `apps`, `internet`, `email`, `outros_drives`), padrão tudo desligado, mapa ferramenta → exigência (ferramenta fora do mapa = bloqueada), mensagens e a lista "Sempre bloqueado" do painel. |
+| `stark/tools/office_tools.py` | `draft_email`: `mailto:` quando cabe, senão `.eml` com `X-Unsent: 1` em `Documentos\Stark\Rascunhos`. Nunca envia. |
+| `stark/tools/system_tools.py` | `current_time`. |
+| `stark/tools/app_tools.py` | `list_open_apps`, `open_app`, `close_app`. |
+| `stark/tools/web_tools.py` | `open_website`, `web_search`. |
+| `stark/tools/file_tools.py` | `create_folder`, `list_folder`, `find_file`, `open_file`, `move_or_rename`, `copy_item`, `create_text_file`, `read_file` (texto, PDF com texto, Word, Excel; até 25 MB e 20 mil caracteres), `write_word_document` (`.docx` novo, nunca sobrescreve), `delete_to_trash`. |
 | `scripts/gerar_amostras_voz.py` | Gera as amostras das 8 vozes com o TTS do Gemini (uma vez; pula as que existem; nunca mostra a chave). |
-| `packaging/` | `jarvis_entry.py` (ponto de entrada), `jarvis.spec` (PyInstaller), `jarvis.iss` (Inno Setup) e `build.ps1` (faz tudo e mostra o SHA-256). |
+| `packaging/` | `jarvis_entry.py` (ponto de entrada), `stark.spec` (PyInstaller), `stark.iss` (Inno Setup) e `build.ps1` (faz tudo e mostra o SHA-256). |
 
 ## Decisões importantes
 
@@ -348,7 +348,7 @@ lógica de voz.
   método novo + nome em `TOOL_NAMES` + teste. A página da janela também tem a sua lista
   fechada: os 19 métodos da `PonteJs`.
 - **Configuração sem arquivo.** Quem não é programador nunca precisa abrir um `.env`: a janela
-  testa e grava as chaves em `%APPDATA%\Jarvis\.env` e as escolhas em `preferencias.json`,
+  testa e grava as chaves em `%APPDATA%\Stark\.env` e as escolhas em `preferencias.json`,
   fora da pasta do programa (sobrevivem a atualizações e reinstalações).
 - **Live na API `v1beta`.** Na SDK `google-genai` 3.x o padrão é `v1`, e o Live responde
   HTTP 404. O cliente do Live é criado com `HttpOptions(api_version="v1beta")`.
@@ -356,11 +356,11 @@ lógica de voz.
   `asyncio.to_thread` dentro de `asyncio.wait_for`: 20 s para a maioria e 120 s para
   `delete_to_trash` (ela espera o seu clique na janela). A janela de confirmação usa
   `MessageBoxTimeoutW` e fecha sozinha 10 s antes desse limite (conta como "Não"), para
-  que um clique atrasado nunca apague nada depois que o Jarvis já desistiu.
-- **Persona genérica.** O projeto é público: por padrão o Jarvis é "seu assistente pessoal".
+  que um clique atrasado nunca apague nada depois que o Stark já desistiu.
+- **Persona genérica.** O projeto é público: por padrão o Stark é "seu assistente pessoal".
   Quem quiser põe o próprio nome na janela ("Como devo te chamar?"). Ele sempre chama o
   usuário de "senhor".
-- **Erro nunca derruba o Jarvis.** O `safe_tool` registra o erro completo no log e devolve à
+- **Erro nunca derruba o Stark.** O `safe_tool` registra o erro completo no log e devolve à
   IA uma frase curta para ela falar. Na janela, `_seguro` faz o mesmo para o JavaScript.
 - **Nomes em português e inglês (misto).** O código começou em inglês (`LiveAssistant`,
   `ToolRegistry`, `create_folder`...) e os módulos mais novos estão em português

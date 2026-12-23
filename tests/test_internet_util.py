@@ -11,9 +11,9 @@ from pathlib import Path
 import httpx
 import pytest
 
-from jarvis.config import Settings
-from jarvis.tools.internet_tools import InternetTools
-from jarvis.tools.util_tools import UtilTools
+from stark.config import Settings
+from stark.tools.internet_tools import InternetTools
+from stark.tools.util_tools import UtilTools
 
 RSS = """<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel><title>G1</title>
@@ -112,14 +112,14 @@ class ClipboardFalso:
 
 def _provedor_falso(monkeypatch: pytest.MonkeyPatch, resposta: str | None) -> list[str]:
     chamadas: list[str] = []
-    modulo = types.ModuleType("jarvis.provedores")
+    modulo = types.ModuleType("stark.provedores")
 
     def gerar_texto(settings: Settings, prompt: str) -> str | None:
         chamadas.append(prompt)
         return resposta
 
     modulo.gerar_texto = gerar_texto  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "jarvis.provedores", modulo)
+    monkeypatch.setitem(sys.modules, "stark.provedores", modulo)
     return chamadas
 
 
@@ -312,7 +312,7 @@ def test_clipboard_vazio_e_fora_do_windows(settings: Settings, util: UtilTools) 
     ferramentas = UtilTools(settings, clipboard=ClipboardFalso(""))
     assert "Não há texto copiado" in ferramentas.ler_copiado()
     if sys.platform.startswith("linux"):
-        # Sem xclip/wl-clipboard o Jarvis explica; com eles, funciona.
+        # Sem xclip/wl-clipboard o Stark explica; com eles, funciona.
         resposta = util.ler_copiado()
         assert "copiado" in resposta or "xclip" in resposta
     elif not sys.platform.startswith("win"):

@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from jarvis.config import Settings
-from jarvis.tools import ToolRegistry, permissoes
-from jarvis.tools.geral_tools import GeralTools
-from jarvis.tools.security import PathGuard
+from stark.config import Settings
+from stark.tools import ToolRegistry, permissoes
+from stark.tools.geral_tools import GeralTools
+from stark.tools.security import PathGuard
 
-TEXTO_LONGO = "Este é um texto longo o suficiente para ser resumido pelo Jarvis. " * 3
+TEXTO_LONGO = "Este é um texto longo o suficiente para ser resumido pelo Stark. " * 3
 DESLIGADO = {
     "arquivos": "nenhum",
     "apps": False,
@@ -117,7 +117,7 @@ def test_gerador_que_quebra_nao_derruba_a_ferramenta(tmp_path: Path, settings: S
 def test_anotar_cria_o_arquivo_com_data_e_hora(casa: Path, ferramentas: GeralTools) -> None:
     resposta = ferramentas.anotar("comprar pilhas para o controle")
     assert "Anotado" in resposta
-    arquivo = casa / "Documents" / "Jarvis" / "anotacoes.md"
+    arquivo = casa / "Documents" / "Stark" / "anotacoes.md"
     assert arquivo.is_file()
     conteudo = arquivo.read_text(encoding="utf-8")
     assert "comprar pilhas para o controle" in conteudo
@@ -127,7 +127,7 @@ def test_anotar_cria_o_arquivo_com_data_e_hora(casa: Path, ferramentas: GeralToo
 def test_anotar_acrescenta_sem_apagar_o_que_ja_tinha(casa: Path, ferramentas: GeralTools) -> None:
     ferramentas.anotar("primeira anotação")
     ferramentas.anotar("segunda anotação")
-    arquivo = casa / "Documents" / "Jarvis" / "anotacoes.md"
+    arquivo = casa / "Documents" / "Stark" / "anotacoes.md"
     conteudo = arquivo.read_text(encoding="utf-8")
     assert "primeira anotação" in conteudo
     assert "segunda anotação" in conteudo

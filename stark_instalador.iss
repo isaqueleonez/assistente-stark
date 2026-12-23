@@ -4,8 +4,8 @@
 
 #define MyAppName "Stark"
 #define MyAppVersion "1.0.0"
-#define MyAppPublisher "C:\Users\isaqu\Documents\jarvis-thx-main\dist\Stark.exe"
-#define MyAppURL "C:\Users\isaqu\Documents\jarvis-thx-main\.env.example"
+#define MyAppPublisher "C:\Users\isaqu\Documents\stark-thx-main\dist\Stark.exe"
+#define MyAppURL "C:\Users\isaqu\Documents\stark-thx-main\.env.example"
 #define MyAppExeName "Stark.exe"
 #define DoubleAmp(Value) StringChange(Value, "&", "&&")
 #define EscapeConstArgument(Value) StringChange(StringChange(StringChange(Value, "%", "%25"), ",", "%2c"), "}", "%7d")
@@ -45,8 +45,8 @@ Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortugue
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "C:\Users\isaqu\Documents\jarvis-thx-main\dist\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "C:\Users\isaqu\Documents\jarvis-thx-main\.env.example"; DestDir: "{app}"; Flags: ignoreversion
+Source: "C:\Users\isaqu\Documents\stark-thx-main\dist\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "C:\Users\isaqu\Documents\stark-thx-main\.env.example"; DestDir: "{app}"; Flags: ignoreversion
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files.
 
 [Icons]

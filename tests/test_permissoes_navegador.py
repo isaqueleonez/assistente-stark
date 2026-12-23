@@ -14,9 +14,9 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 
-from jarvis.config import Settings  # noqa: E402
-from jarvis.tools import ToolRegistry, permissoes  # noqa: E402
-from jarvis.ui import preferencias  # noqa: E402
+from stark.config import Settings  # noqa: E402
+from stark.tools import ToolRegistry, permissoes  # noqa: E402
+from stark.ui import preferencias  # noqa: E402
 from test_e2e_navegador import (  # noqa: E402
     CHAVE_BOA,
     _Assistente,

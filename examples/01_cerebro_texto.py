@@ -1,4 +1,4 @@
-"""Exemplo 01 - O "cerebro" do Jarvis: chat por texto no terminal, com personalidade.
+"""Exemplo 01 - O "cerebro" do Stark: chat por texto no terminal, com personalidade.
 
 E a primeira camada do projeto, sem voz e sem acoes: so a IA conversando.
 Bom para entender o basico antes de ir para o pacote completo.
@@ -30,7 +30,7 @@ if not CHAVE or CHAVE == "cole_sua_chave_aqui":
     sys.exit("Falta a chave: copie .env.example para .env e cole a sua GEMINI_API_KEY.")
 
 # 2) A personalidade: e so um texto que a IA recebe antes de qualquer conversa.
-PERSONALIDADE = """Voce e o Jarvis, assistente pessoal do senhor.
+PERSONALIDADE = """Voce e o Stark, assistente pessoal do senhor.
 Fala portugues do Brasil, com educacao de mordomo britanico e uma ironia leve.
 Chama o usuario de "senhor". Respostas curtas: no maximo 2 frases,
 porque elas vao virar voz."""
@@ -42,7 +42,7 @@ chat = client.chats.create(
     config=types.GenerateContentConfig(system_instruction=PERSONALIDADE),
 )
 
-print(f"Jarvis pronto (modelo {MODELO}). Digite 'sair' para encerrar.")
+print(f"Stark pronto (modelo {MODELO}). Digite 'sair' para encerrar.")
 
 # 4) O loop: voce escreve, a IA responde, para sempre (ate digitar "sair").
 while True:
@@ -56,9 +56,9 @@ while True:
         break
     try:
         resposta = chat.send_message(fala)
-        print("Jarvis:", resposta.text)
+        print("Stark:", resposta.text)
     except Exception as erro:  # internet caiu, cota acabou, modelo sobrecarregado...
-        print("Jarvis: Perdao, senhor, nao consegui pensar agora. Tente de novo.")
+        print("Stark: Perdao, senhor, nao consegui pensar agora. Tente de novo.")
         print(f"   (detalhe tecnico: {type(erro).__name__})")
 
-print("Jarvis: Ate logo, senhor.")
+print("Stark: Ate logo, senhor.")

@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 import pytest
 
-import jarvis.os_integration.windows as windows
+import stark.os_integration.windows as windows
 
 
 class FakeApi:

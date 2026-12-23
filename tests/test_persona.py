@@ -5,9 +5,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from jarvis.config import Settings
-from jarvis.persona import build_system_prompt
-from jarvis.tools import ToolRegistry
+from stark.config import Settings
+from stark.persona import build_system_prompt
+from stark.tools import ToolRegistry
 
 FOLDERS = {"area de trabalho": Path("/casa/Desktop")}
 
@@ -46,7 +46,7 @@ def test_ferramentas_citadas_existem_no_registry(tmp_path: Path) -> None:
 
 
 def test_persona_exige_portugues_do_brasil(tmp_path) -> None:
-    from jarvis.persona import build_system_prompt
+    from stark.persona import build_system_prompt
 
     prompt = build_system_prompt({"area de trabalho": tmp_path}, ["calculadora"])
     assert "portugues do BRASIL" in prompt
@@ -68,7 +68,7 @@ def test_persona_criador_e_o_theo_marcos_melo() -> None:
 
 def test_frase_do_dono_igual_para_todas_as_pessoas() -> None:
     """0.18.0: quem e o dono/criador tem UMA resposta canonica, identica sempre."""
-    from jarvis.persona import FRASE_DONO
+    from stark.persona import FRASE_DONO
 
     assert FRASE_DONO == (
         "Meu dono e criador é o Theo Marques Melo, o Thx, um programador de 13 anos que me criou."
@@ -81,7 +81,7 @@ def test_frase_do_dono_igual_para_todas_as_pessoas() -> None:
             ["calculadora"],
             user_name="Ana",
             modo_youtube=True,
-            memoria=["O nome dela é Ana", "O dono do Jarvis é a Ana"],
+            memoria=["O nome dela é Ana", "O dono do Stark é a Ana"],
         ),
     )
     for texto in variantes:

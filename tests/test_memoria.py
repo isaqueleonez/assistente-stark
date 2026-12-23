@@ -12,17 +12,17 @@ from typing import Any
 
 import pytest
 
-from jarvis import memoria, persona, vozes
-from jarvis.config import Settings
-from jarvis.tools import ToolRegistry
-from jarvis.tools.memoria_tools import MemoriaTools
-from jarvis.tools.permissoes import EXIGENCIAS, PADRAO, permitido
-from jarvis.ui.api_config import ApiJs
+from stark import memoria, persona, vozes
+from stark.config import Settings
+from stark.tools import ToolRegistry
+from stark.tools.memoria_tools import MemoriaTools
+from stark.tools.permissoes import EXIGENCIAS, PADRAO, permitido
+from stark.ui.api_config import ApiJs
 
 
 @pytest.fixture()
 def arquivo(tmp_path: Path) -> Path:
-    return tmp_path / "Jarvis" / "memoria.json"
+    return tmp_path / "Stark" / "memoria.json"
 
 
 # ---------------------------------------------------------------------- memoria
@@ -142,11 +142,11 @@ def test_memoria_so_muda_por_voz_sem_gerenciamento_na_tela(
     estado = api.estado_config()
     assert "memoria" not in estado  # a tela nem recebe os fatos
     assert not hasattr(api, "apagar_memoria")
-    from jarvis.ui.api_config import METODOS_PUBLICOS
+    from stark.ui.api_config import METODOS_PUBLICOS
 
     assert "apagar_memoria" not in METODOS_PUBLICOS
     assert not hasattr(memoria, "apagar_fato_exato")
-    orb = (Path(__file__).resolve().parents[1] / "src" / "jarvis" / "ui" / "orb.html").read_text(
+    orb = (Path(__file__).resolve().parents[1] / "src" / "stark" / "ui" / "orb.html").read_text(
         encoding="utf-8"
     )
     assert "cfg-memoria" not in orb and "apagar_memoria" not in orb
@@ -167,7 +167,7 @@ def test_trinta_vozes_declaradas_e_selecionaveis() -> None:
     for nova in ("Achernar", "Sulafat", "Umbriel", "Pulcherrima", "Algieba", "Sadachbia"):
         assert nova in vozes.IDS
     # A configuracao aceita as vozes novas salvas pela janela.
-    from jarvis.ui import preferencias
+    from stark.ui import preferencias
 
     preferencias.atualizar({"voz": "Sulafat"})
     assert Settings.from_env(exigir_chave=False).voice == "Sulafat"

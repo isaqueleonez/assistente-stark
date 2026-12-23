@@ -15,8 +15,8 @@ from typing import Any
 
 import pytest
 
-from jarvis import camera
-from jarvis.camera import CapturaCamera, GerenciadorCamera, codificar_quadro
+from stark import camera
+from stark.camera import CapturaCamera, GerenciadorCamera, codificar_quadro
 
 RAIZ = Path(__file__).resolve().parents[1]
 
@@ -269,9 +269,9 @@ def test_gerenciador_desligada_nao_retoma_sozinha() -> None:
 # ------------------------------------------------------------------ sessao Live
 def test_sessao_live_envia_quadros_e_avisa_ligar_desligar(tmp_path: Path) -> None:
     pytest.importorskip("google.genai")
-    from jarvis.assistants.live_assistant import LiveAssistant
-    from jarvis.config import Settings
-    from jarvis.tools import ToolRegistry
+    from stark.assistants.live_assistant import LiveAssistant
+    from stark.config import Settings
+    from stark.tools import ToolRegistry
 
     settings = Settings(api_key="chave-falsa", project_root=tmp_path)
     assistente = LiveAssistant(settings, ToolRegistry(settings, confirm=lambda *_: False))
@@ -315,7 +315,7 @@ def test_sessao_live_envia_quadros_e_avisa_ligar_desligar(tmp_path: Path) -> Non
 
 
 def test_persona_sabe_da_camera_sem_fingir() -> None:
-    from jarvis.persona import build_system_prompt
+    from stark.persona import build_system_prompt
 
     texto = build_system_prompt({"area de trabalho": Path.home()}, ["calculadora"])
     assert "CAMERA" in texto
@@ -325,7 +325,7 @@ def test_persona_sabe_da_camera_sem_fingir() -> None:
 
 # ------------------------------------------------------------------------ ponte
 def test_ponte_camera_alternar_e_estado() -> None:
-    from jarvis.ui.api_config import METODOS_PUBLICOS, ApiJs
+    from stark.ui.api_config import METODOS_PUBLICOS, ApiJs
 
     assert "camera_alternar" in METODOS_PUBLICOS
     gerenciador, _ = _gerenciador()
@@ -342,7 +342,7 @@ def test_ponte_camera_alternar_e_estado() -> None:
 
 
 def test_ponte_sem_gerenciador_avisa_sem_camera() -> None:
-    from jarvis.ui.api_config import ApiJs
+    from stark.ui.api_config import ApiJs
 
     resposta = ApiJs().camera_alternar(True)
     assert resposta["ok"] is False
@@ -350,8 +350,8 @@ def test_ponte_sem_gerenciador_avisa_sem_camera() -> None:
 
 
 def test_preferencia_camera_padrao_desligada(tmp_path: Path) -> None:
-    from jarvis.config import Settings
-    from jarvis.ui import preferencias
+    from stark.config import Settings
+    from stark.ui import preferencias
 
     arquivo = tmp_path / "preferencias.json"
     settings = Settings.from_env(
@@ -381,13 +381,13 @@ def test_dependencia_camera_declarada_e_leve() -> None:
     for pin in ("pygrabber==", "comtypes==", "numpy=="):
         assert pin in pins
 
-    spec = (RAIZ / "packaging" / "jarvis.spec").read_text(encoding="utf-8")
+    spec = (RAIZ / "packaging" / "stark.spec").read_text(encoding="utf-8")
     for pacote in ('"pygrabber"', '"comtypes"', '"numpy"', '"pygrabber.dshow_graph"'):
         assert pacote in spec
 
 
 def test_orb_tem_botao_previa_e_privacidade_da_camera() -> None:
-    orb = (RAIZ / "src" / "jarvis" / "ui" / "orb.html").read_text(encoding="utf-8")
+    orb = (RAIZ / "src" / "stark" / "ui" / "orb.html").read_text(encoding="utf-8")
     assert 'id="btn-camera"' in orb
     assert 'id="camera-previa"' in orb
     assert 'id="cfg-camera"' in orb
@@ -408,7 +408,7 @@ def test_log_da_camera_nao_guarda_quadros(tmp_path: Path) -> None:
 
 
 def test_prontidao_suspende_e_retoma_camera() -> None:
-    from jarvis.prontidao import Prontidao
+    from stark.prontidao import Prontidao
 
     eventos: list[str] = []
 
@@ -458,7 +458,7 @@ def test_prontidao_suspende_e_retoma_camera() -> None:
         def atualizar(self) -> None:
             pass
 
-    from jarvis.config import Settings
+    from stark.config import Settings
 
     prontidao = Prontidao(
         janela=Janela(),
@@ -493,7 +493,7 @@ def test_thread_da_captura_e_daemon() -> None:
     ok, _ = captura.iniciar()
     try:
         assert ok
-        assert any(t.name == "jarvis-camera" and t.daemon for t in threading.enumerate())
+        assert any(t.name == "stark-camera" and t.daemon for t in threading.enumerate())
     finally:
         captura.parar()
 

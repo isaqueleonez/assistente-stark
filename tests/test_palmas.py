@@ -17,14 +17,14 @@ from typing import Any
 
 import pytest
 
-from jarvis import palmas
-from jarvis.bandeja import Bandeja
-from jarvis.config import Settings
-from jarvis.os_integration import inicializacao
-from jarvis.palmas import TAXA, DetectorPalmas, EscutaPalmas
-from jarvis.prontidao import Prontidao
-from jarvis.ui import preferencias
-from jarvis.ui.api_config import ApiJs
+from stark import palmas
+from stark.bandeja import Bandeja
+from stark.config import Settings
+from stark.os_integration import inicializacao
+from stark.palmas import TAXA, DetectorPalmas, EscutaPalmas
+from stark.prontidao import Prontidao
+from stark.ui import preferencias
+from stark.ui.api_config import ApiJs
 
 # --------------------------------------------------------------- audio sintetico
 _RNG = random.Random(7)
@@ -223,11 +223,11 @@ def test_autostart_liga_e_desliga_no_registro() -> None:
 
 def test_comando_inicializacao_congelado_e_codigo() -> None:
     congelado = inicializacao.comando_inicializacao(
-        r"C:\Users\Theo\AppData\Local\Programs\Jarvis\Jarvis.exe", congelado=True
+        r"C:\Users\Theo\AppData\Local\Programs\Stark\Stark.exe", congelado=True
     )
-    assert congelado == r'"C:\Users\Theo\AppData\Local\Programs\Jarvis\Jarvis.exe" --bandeja'
+    assert congelado == r'"C:\Users\Theo\AppData\Local\Programs\Stark\Stark.exe" --bandeja'
     codigo = inicializacao.comando_inicializacao(r"C:\Python312\python.exe", congelado=False)
-    assert codigo == r'"C:\Python312\pythonw.exe" -m jarvis --bandeja'
+    assert codigo == r'"C:\Python312\pythonw.exe" -m stark --bandeja'
 
 
 # --------------------------------------------------------------- bandeja (pystray falso)
@@ -271,13 +271,13 @@ def test_bandeja_inicia_atualiza_e_para() -> None:
     assert "prontidão" in icone.titulo
     ligado["valor"] = False
     bandeja.atualizar()
-    assert icone.titulo == "Jarvis"
+    assert icone.titulo == "Stark"
     bandeja.parar()
     assert bandeja.ativa is False and icone.rodando is False
 
 
 def test_bandeja_sem_pystray_devolve_false(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("jarvis.bandeja.sys.platform", "linux")
+    monkeypatch.setattr("stark.bandeja.sys.platform", "linux")
     bandeja = Bandeja(
         ao_abrir=lambda: None,
         ao_alternar_palmas=lambda _v: None,
@@ -480,7 +480,7 @@ def test_autostart_recusado_nao_salva_nada() -> None:
 
 
 def test_orb_tem_os_interruptores_das_palmas() -> None:
-    html = (Path(__file__).parents[1] / "src/jarvis/ui/orb.html").read_text(encoding="utf-8")
+    html = (Path(__file__).parents[1] / "src/stark/ui/orb.html").read_text(encoding="utf-8")
     for trecho in (
         'id="cfg-palmas"',
         'id="cfg-palmas-sensibilidade"',
@@ -565,19 +565,19 @@ def test_salvar_palmas_sem_bandeja_avisa_o_motivo() -> None:
 
 
 def test_spec_inclui_backend_da_bandeja() -> None:
-    spec = (Path(__file__).parents[1] / "packaging/jarvis.spec").read_text(encoding="utf-8")
+    spec = (Path(__file__).parents[1] / "packaging/stark.spec").read_text(encoding="utf-8")
     for trecho in ('"pystray._win32"', '"pystray._util.win32"', '"six"', '"PIL.IcoImagePlugin"'):
         assert trecho in spec
 
 
 def test_orb_salva_palmas_na_hora_sem_botao_salvar() -> None:
-    html = (Path(__file__).parents[1] / "src/jarvis/ui/orb.html").read_text(encoding="utf-8")
+    html = (Path(__file__).parents[1] / "src/stark/ui/orb.html").read_text(encoding="utf-8")
     assert "aplicarPalmasAgora" in html
     assert 'cx.palmas.addEventListener("change", aplicarPalmasAgora)' in html
 
 
 def test_registrar_log_das_palmas(tmp_path: Path) -> None:
-    from jarvis.palmas import registrar_log
+    from stark.palmas import registrar_log
 
     arquivo = tmp_path / "logs" / "palmas.log"
     registrar_log("bandeja criada e visivel", arquivo)

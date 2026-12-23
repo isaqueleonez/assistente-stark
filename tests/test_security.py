@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from jarvis.tools.security import (
+from stark.tools.security import (
     EXECUTABLE_EXTENSIONS,
     PROTECTED_PROCESSES,
     PathGuard,
@@ -64,7 +64,7 @@ def test_resolve_letra_de_disco_vira_raiz(guard: PathGuard) -> None:
 def test_is_protected_pasta_do_projeto(guard: PathGuard, project_root: Path) -> None:
     assert guard.is_protected(project_root)
     assert guard.is_protected(project_root / ".env")
-    assert guard.is_protected(project_root / "src" / "jarvis")
+    assert guard.is_protected(project_root / "src" / "stark")
 
 
 def test_is_protected_nao_engana_com_ponto_ponto(guard: PathGuard, project_root: Path) -> None:

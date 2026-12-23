@@ -14,11 +14,11 @@ from typing import Any
 
 import pytest
 
-from jarvis.config import Settings
-from jarvis.tools import ToolRegistry, permissoes
-from jarvis.tools.security import MSG_OUTROS_DRIVES, CaminhoRecusado, PathGuard
-from jarvis.ui import preferencias
-from jarvis.ui.api_config import METODOS_PUBLICOS, ApiJs, estado_config, ponte_js
+from stark.config import Settings
+from stark.tools import ToolRegistry, permissoes
+from stark.tools.security import MSG_OUTROS_DRIVES, CaminhoRecusado, PathGuard
+from stark.ui import preferencias
+from stark.ui.api_config import METODOS_PUBLICOS, ApiJs, estado_config, ponte_js
 
 DESLIGADO = {
     "arquivos": "nenhum",
@@ -437,7 +437,7 @@ def test_bloqueada_nao_executa(tmp_path: Path, casa: Path) -> None:
 
 
 def test_registry_preserva_nome_docstring_e_assinatura(tmp_path: Path) -> None:
-    from jarvis.tools.file_tools import FileTools
+    from stark.tools.file_tools import FileTools
 
     reg = _registry(tmp_path)
     func = reg.get("move_or_rename")
@@ -815,7 +815,7 @@ def test_salvar_permissoes_nunca_levanta(prefs: Path, monkeypatch: pytest.Monkey
 
 
 # ================================================================== pagina
-HTML = (Path(__file__).resolve().parents[1] / "src" / "jarvis" / "ui" / "orb.html").read_text(
+HTML = (Path(__file__).resolve().parents[1] / "src" / "stark" / "ui" / "orb.html").read_text(
     encoding="utf-8"
 )
 

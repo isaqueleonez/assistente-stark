@@ -17,17 +17,17 @@ import openpyxl
 import pytest
 from pypdf import PdfWriter
 
-from jarvis.config import Settings
-from jarvis.errors import MAX_RESULT_CHARS, safe_tool
-from jarvis.tools import ToolRegistry, file_tools
-from jarvis.tools.file_tools import (
+from stark.config import Settings
+from stark.errors import MAX_RESULT_CHARS, safe_tool
+from stark.tools import ToolRegistry, file_tools
+from stark.tools.file_tools import (
     MSG_PDF_IMAGEM,
     MSG_PDF_SENHA,
     READ_MAX_CHARS,
     READ_RESULT_MAX_CHARS,
     FileTools,
 )
-from jarvis.tools.security import PathGuard
+from stark.tools.security import PathGuard
 
 
 # ------------------------------------------------------------------ fabrica de arquivos
@@ -101,7 +101,7 @@ def pdf_com_senha(dados: bytes, senha_de_abrir: str) -> bytes:
 # ------------------------------------------------------------------ fixtures
 @pytest.fixture
 def chaves(tmp_path: Path) -> Path:
-    pasta = tmp_path / "AppData_real" / "Jarvis"
+    pasta = tmp_path / "AppData_real" / "Stark"
     pasta.mkdir(parents=True)
     (pasta / ".env").write_text("GEMINI_API_KEY=AIzaSEGREDO_DE_TESTE_123456\n", encoding="utf-8")
     (pasta / "notas.txt").write_text("conteudo protegido", encoding="utf-8")
@@ -230,7 +230,7 @@ def test_pdf_com_senha(ft: FileTools, docs: Path) -> None:
 
 
 def test_pdf_so_com_senha_de_dono_e_lido(ft: FileTools, docs: Path) -> None:
-    """Muitos PDFs de banco sao "protegidos" sem senha para abrir: esses o Jarvis le."""
+    """Muitos PDFs de banco sao "protegidos" sem senha para abrir: esses o Stark le."""
     alvo = docs / "boleto.pdf"
     alvo.write_bytes(pdf_com_senha(pdf_de_texto(["Boleto do condomínio de novembro"]), ""))
     assert "Boleto do condomínio de novembro" in ft.read_file(str(alvo))
@@ -272,7 +272,7 @@ def test_xlsx_por_aba_com_valores(ft: FileTools, docs: Path) -> None:
     aba.append(["Data", "Descrição", "Valor"])
     aba.append([datetime(2026, 1, 5), "Aluguel", 1500.0])
     aba.append([datetime(2026, 1, 9, 14, 30), "Mercado", 312.75])
-    aba["D1"] = "=SUM(C2:C3)"  # formula: o Jarvis nunca devolve a formula
+    aba["D1"] = "=SUM(C2:C3)"  # formula: o Stark nunca devolve a formula
     outra = livro.create_sheet("Fevereiro")
     outra.append(["Luz", 98])
     livro.save(str(docs / "gastos.xlsx"))
@@ -340,7 +340,7 @@ def test_link_para_segredo_nunca(ft: FileTools, docs: Path, chaves: Path) -> Non
 
 
 def test_pasta_protegida(ft: FileTools, chaves: Path, project_root: Path) -> None:
-    (project_root / "leia.txt").write_text("dentro do Jarvis", encoding="utf-8")
+    (project_root / "leia.txt").write_text("dentro do Stark", encoding="utf-8")
     assert "protegida" in ft.read_file(str(chaves / "notas.txt"))
     assert "protegida" in ft.read_file(str(project_root / "leia.txt"))
 

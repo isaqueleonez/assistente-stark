@@ -10,13 +10,13 @@ from pathlib import Path
 
 import pytest
 
-from jarvis.__main__ import _build_parser
-from jarvis.assistants.observer import NullObserver, pcm_level
-from jarvis.config import Settings
-from jarvis.os_integration import shortcut, windows
-from jarvis.tools import ToolRegistry
-from jarvis.ui import preferencias
-from jarvis.ui.orb_window import ICON_FILE, ORB_HTML, VISUAIS_DIR
+from stark.__main__ import _build_parser
+from stark.assistants.observer import NullObserver, pcm_level
+from stark.config import Settings
+from stark.os_integration import shortcut, windows
+from stark.tools import ToolRegistry
+from stark.ui import preferencias
+from stark.ui.orb_window import ICON_FILE, ORB_HTML, VISUAIS_DIR
 
 
 class FakeObserver:
@@ -56,12 +56,12 @@ def test_null_observer_nao_faz_nada() -> None:
     observer = NullObserver()
     observer.on_state("speaking")
     observer.on_level(0.5)
-    observer.on_transcript("jarvis", "oi")
+    observer.on_transcript("stark", "oi")
 
 
 def test_html_do_orb_expoe_a_api_usada_pelo_python() -> None:
     html = ORB_HTML.read_text(encoding="utf-8")
-    for trecho in ("window.jarvis", "setState", "setLevel", "addLine", "addTool", "setLatency"):
+    for trecho in ("window.stark", "setState", "setLevel", "addLine", "addTool", "setLatency"):
         assert trecho in html
     for estado in ("idle", "listening", "thinking", "speaking", "offline"):
         assert estado in html
@@ -99,7 +99,7 @@ def test_instancia_unica_fora_do_windows_libera(monkeypatch: pytest.MonkeyPatch)
 @pytest.fixture
 def live(tmp_path: Path):
     pytest.importorskip("google.genai")
-    from jarvis.assistants.live_assistant import LiveAssistant
+    from stark.assistants.live_assistant import LiveAssistant
 
     settings = Settings(api_key="x", project_root=tmp_path)
     registry = ToolRegistry(settings, confirm=lambda title, message: False)
@@ -114,7 +114,7 @@ def test_live_envia_falas_do_turno_ao_observador(live) -> None:
     assistant, observer = live
     assistant._notify_turn("  que horas sao  ", "Sao dez, senhor.")
     assert ("transcript", ("voce", "que horas sao")) in observer.events
-    assert ("transcript", ("jarvis", "Sao dez, senhor.")) in observer.events
+    assert ("transcript", ("stark", "Sao dez, senhor.")) in observer.events
 
 
 def test_live_queda_avisa_o_orb(live, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -200,7 +200,7 @@ class _FakeWebview:
 def orb(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     import sys
 
-    from jarvis.ui.orb_window import OrbWindow
+    from stark.ui.orb_window import OrbWindow
 
     fake = _FakeWebview()
     monkeypatch.setitem(sys.modules, "webview", fake)
@@ -232,13 +232,13 @@ def test_orb_so_manda_js_depois_de_carregar(orb) -> None:
     window.on_state("listening")
     assert not _wait_js(fake, lambda js: js, timeout=0.1)  # ainda nao carregou
     _load(fake)
-    assert _wait_js(fake, lambda js: js and js[-1] == 'window.jarvis.setState("listening")')
+    assert _wait_js(fake, lambda js: js and js[-1] == 'window.stark.setState("listening")')
 
 
 def test_orb_escapa_texto_da_legenda(orb) -> None:
     window, fake = orb
     _load(fake)
-    window.on_transcript("jarvis", 'Diga "ola" </script>')
+    window.on_transcript("stark", 'Diga "ola" </script>')
     assert _wait_js(fake, lambda js: any('\\"ola\\"' in code for code in js))
 
 
@@ -248,10 +248,10 @@ def test_orb_limita_frequencia_do_volume(orb) -> None:
     assert _wait_js(fake, lambda js: len(js) >= 1)
     for _ in range(50):
         window.on_level(0.5)  # mesmo valor repetido: nao reenvia
-    assert _wait_js(fake, lambda js: "window.jarvis.setLevel(0.500)" in js)
-    assert sum(code.startswith("window.jarvis.setLevel") for code in fake.window.js) == 1
+    assert _wait_js(fake, lambda js: "window.stark.setLevel(0.500)" in js)
+    assert sum(code.startswith("window.stark.setLevel") for code in fake.window.js) == 1
     window.on_level(0.0)  # silencio sempre passa (o orb precisa "desligar")
-    assert _wait_js(fake, lambda js: js[-1] == "window.jarvis.setLevel(0.000)")
+    assert _wait_js(fake, lambda js: js[-1] == "window.stark.setLevel(0.000)")
 
 
 def test_orb_on_nunca_bloqueia_quem_chama(orb) -> None:
@@ -289,7 +289,7 @@ def test_orb_start_roda_o_assistente_em_thread(orb) -> None:
     window.start(lambda: None)
     func, icon = fake.started_with
     assert callable(func)
-    assert icon is None or icon.endswith("jarvis.ico")
+    assert icon is None or icon.endswith("stark.ico")
 
 
 def test_orb_janela_grande_com_api_do_visual(orb) -> None:
@@ -297,7 +297,7 @@ def test_orb_janela_grande_com_api_do_visual(orb) -> None:
     kwargs = fake.created_with
     assert (kwargs["width"], kwargs["height"]) == (1280, 760)
     assert kwargs["min_size"] == (900, 600)
-    from jarvis.ui.api_config import METODOS_PUBLICOS
+    from stark.ui.api_config import METODOS_PUBLICOS
 
     publicos = [n for n in dir(kwargs["js_api"]) if not n.startswith("_")]
     assert publicos == sorted(METODOS_PUBLICOS)
@@ -312,10 +312,10 @@ def test_orb_envia_acoes_e_latencia(orb) -> None:
     window.on_latency(0.91234)
     window.on_latency(float("nan"))  # ignorado
     window.on_latency("lixo")  # type: ignore[arg-type]  # ignorado, sem levantar
-    assert _wait_js(fake, lambda js: "window.jarvis.setLatency(0.912)" in js)
-    assert 'window.jarvis.addTool("abre \\"isso\\"", true)' in fake.window.js
-    assert 'window.jarvis.addTool("delete_to_trash", false)' in fake.window.js
-    assert sum(code.startswith("window.jarvis.setLatency") for code in fake.window.js) == 1
+    assert _wait_js(fake, lambda js: "window.stark.setLatency(0.912)" in js)
+    assert 'window.stark.addTool("abre \\"isso\\"", true)' in fake.window.js
+    assert 'window.stark.addTool("delete_to_trash", false)' in fake.window.js
+    assert sum(code.startswith("window.stark.setLatency") for code in fake.window.js) == 1
 
 
 def test_live_fila_de_textos_envia_na_sessao_e_arma_prazo(live) -> None:
@@ -362,7 +362,7 @@ def test_live_texto_volta_para_fila_se_sessao_cair(live) -> None:
 
 def test_live_estilo_do_perfil_entra_no_prompt(tmp_path: Path) -> None:
     pytest.importorskip("google.genai")
-    from jarvis.assistants.live_assistant import LiveAssistant
+    from stark.assistants.live_assistant import LiveAssistant
 
     settings = Settings(api_key="x", project_root=tmp_path, perfil_voz="mordomo", voice="Charon")
     registry = ToolRegistry(settings, confirm=lambda title, message: False)

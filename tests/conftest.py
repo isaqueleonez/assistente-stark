@@ -35,7 +35,7 @@ except ImportError:  # pragma: no cover
 def _pasta_do_usuario_isolada(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Nenhum teste le ou grava a pasta real do usuario (preferencias.json, .env, logs).
 
-    HOME/APPDATA apontam para uma pasta temporaria; as variaveis do Jarvis do ambiente real
+    HOME/APPDATA apontam para uma pasta temporaria; as variaveis do Stark do ambiente real
     sao removidas para os testes nao dependerem da maquina.
     """
     falso = tmp_path / "_usuario"
@@ -66,7 +66,7 @@ def home(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def project_root(tmp_path: Path) -> Path:
-    """Pasta falsa do projeto Jarvis (deve ser protegida)."""
+    """Pasta falsa do projeto Stark (deve ser protegida)."""
     raiz = tmp_path / "projeto_jarvis"
     raiz.mkdir()
     (raiz / ".env").write_text("GEMINI_API_KEY=segredo", encoding="utf-8")
@@ -75,7 +75,7 @@ def project_root(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def guard(project_root: Path, home: Path):
-    from jarvis.tools.security import PathGuard
+    from stark.tools.security import PathGuard
 
     return PathGuard(project_root=project_root, home=home)
 
@@ -99,7 +99,7 @@ def fake_trash(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
     fake_module.send2trash = _trash  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "send2trash", fake_module)
 
-    import jarvis.tools.file_tools as file_tools
+    import stark.tools.file_tools as file_tools
 
     if hasattr(file_tools, "send2trash"):
         monkeypatch.setattr(file_tools, "send2trash", _trash)
@@ -109,8 +109,8 @@ def fake_trash(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[str]]:
 @pytest.fixture
 def as_windows(monkeypatch: pytest.MonkeyPatch) -> None:
     """Faz o codigo achar que esta no Windows (sem chamar nenhuma API real do Windows)."""
-    import jarvis.os_integration.windows as windows
-    import jarvis.tools.file_tools as file_tools
+    import stark.os_integration.windows as windows
+    import stark.tools.file_tools as file_tools
 
     monkeypatch.setattr(windows, "IS_WINDOWS", True)
     monkeypatch.setattr(windows, "IS_LINUX", False)

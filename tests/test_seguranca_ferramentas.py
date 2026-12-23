@@ -17,11 +17,11 @@ from pathlib import Path
 
 import pytest
 
-from jarvis.os_integration import windows
-from jarvis.tools import app_tools, file_tools
-from jarvis.tools.app_tools import AppTools
-from jarvis.tools.file_tools import FileTools
-from jarvis.tools.security import (
+from stark.os_integration import windows
+from stark.tools import app_tools, file_tools
+from stark.tools.app_tools import AppTools
+from stark.tools.file_tools import FileTools
+from stark.tools.security import (
     EXECUTABLE_EXTENSIONS,
     OPENABLE_EXTENSIONS,
     CaminhoRecusado,
@@ -34,8 +34,8 @@ RAIZ = Path(__file__).resolve().parents[1]
 # ------------------------------------------------------------------ fixtures
 @pytest.fixture
 def chaves(tmp_path: Path) -> Path:
-    """Simula %APPDATA%\\Jarvis com a chave (pasta protegida extra do ToolRegistry)."""
-    pasta = tmp_path / "AppData_real" / "Jarvis"
+    """Simula %APPDATA%\\Stark com a chave (pasta protegida extra do ToolRegistry)."""
+    pasta = tmp_path / "AppData_real" / "Stark"
     pasta.mkdir(parents=True)
     (pasta / ".env").write_text("GEMINI_API_KEY=AIzaSEGREDO_DE_TESTE_123456\n", encoding="utf-8")
     return pasta
@@ -269,7 +269,7 @@ def test_c2_pasta_que_contem_o_projeto_nao_e_copiada(
         r"\\servidor\pasta\k.txt",
         r"\\host@SSL\DavWWWRoot\k",
         r"\\localhost\C$\Users",
-        r"\\?\C:\Users\x\AppData\Roaming\Jarvis\.env",
+        r"\\?\C:\Users\x\AppData\Roaming\Stark\.env",
         r"\\.\C:\x",
         "//servidor/pasta/k.txt",
     ],
@@ -291,13 +291,13 @@ def test_c2_rede_e_dispositivo_recusados(
 def test_c2_sem_expandir_variaveis(guarda: PathGuard, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("JARVIS_POC", "/etc")
     assert guarda.resolve("$JARVIS_POC/x") == Path("$JARVIS_POC/x")
-    assert guarda.resolve("%APPDATA%\\Jarvis\\.env") == Path("%APPDATA%\\Jarvis\\.env")
+    assert guarda.resolve("%APPDATA%\\Stark\\.env") == Path("%APPDATA%\\Stark\\.env")
 
 
 def test_c2_registry_protege_a_pasta_das_configuracoes(tmp_path: Path) -> None:
-    from jarvis.armazenamento import pasta_usuario
-    from jarvis.config import Settings
-    from jarvis.tools import ToolRegistry
+    from stark.armazenamento import pasta_usuario
+    from stark.config import Settings
+    from stark.tools import ToolRegistry
 
     reg = ToolRegistry(Settings(api_key="x", project_root=tmp_path / "p"), confirm=lambda *_: 0)
     assert reg.guard.is_protected(pasta_usuario() / ".env")
@@ -314,7 +314,7 @@ def _nested(obj: object, nome: str) -> object:
 
 
 def _ponte() -> tuple[object, list[str]]:
-    from jarvis.ui.api_config import ApiJs, ponte_js
+    from stark.ui.api_config import ApiJs, ponte_js
 
     abertos: list[str] = []
     return ponte_js(ApiJs(abrir_url=lambda u: abertos.append(u) or True)), abertos
@@ -346,7 +346,7 @@ _FOLHAS = (str, bytes, int, float, bool, type(None), complex)
 
 
 def _proibido(valor: object, modulos_dicts: set[int]) -> str | None:
-    from jarvis.ui.api_config import ApiJs
+    from stark.ui.api_config import ApiJs
 
     if isinstance(valor, types.ModuleType):
         return "modulo"
@@ -405,7 +405,7 @@ def test_a1_getattr_encadeado_nao_alcanca_nada_alem_das_funcoes_publicas() -> No
 
 
 def test_a1_dunders_da_pywebview_nao_servem_para_nada() -> None:
-    from jarvis.ui import api_config
+    from stark.ui import api_config
 
     ponte, abertos = _ponte()
     assert _nested(ponte, "abrir_link.__self__") is None
@@ -421,14 +421,14 @@ def test_a1_dunders_da_pywebview_nao_servem_para_nada() -> None:
     assert _nested(ponte, "abrir_link")("x") is False
     assert dict(vars(api_config)) == globais_antes
     assert _nested(ponte, "abrir_link")("repositorio") is True  # continua funcionando
-    assert abertos == ["https://github.com/theo07119-beep/jarvis-thx"]
+    assert abertos == ["https://github.com/theo07119-beep/stark-thx"]
 
 
 def test_a1_pywebview_enxerga_exatamente_as_funcoes_publicas() -> None:
     """Replica do ``get_functions`` do pywebview: o que vira window.pywebview.api."""
     import inspect
 
-    from jarvis.ui.api_config import METODOS_PUBLICOS
+    from stark.ui.api_config import METODOS_PUBLICOS
 
     ponte, _ = _ponte()
     funcoes = {}
@@ -444,8 +444,8 @@ def test_a1_pywebview_enxerga_exatamente_as_funcoes_publicas() -> None:
 
 
 def test_a1_links_imutaveis_e_so_https_da_lista(monkeypatch: pytest.MonkeyPatch) -> None:
-    from jarvis.ui import api_config
-    from jarvis.ui.api_config import ApiJs, url_segura
+    from stark.ui import api_config
+    from stark.ui.api_config import ApiJs, url_segura
 
     with pytest.raises(TypeError):
         api_config.LINKS["x"] = "C:\\malware.exe"  # type: ignore[index]
@@ -468,7 +468,7 @@ def test_a1_links_imutaveis_e_so_https_da_lista(monkeypatch: pytest.MonkeyPatch)
 
 
 def test_a1_orb_html_tem_csp() -> None:
-    from jarvis.ui.orb_window import ORB_HTML
+    from stark.ui.orb_window import ORB_HTML
 
     texto = ORB_HTML.read_text(encoding="utf-8")
     achado = re.search(r'http-equiv="Content-Security-Policy" content="([^"]+)"', texto)
@@ -488,7 +488,7 @@ def test_a1_csp_no_chrome_bloqueia_rede_e_deixa_o_pywebview_funcionar(tmp_path: 
     chrome = Path("/usr/bin/google-chrome")
     if not chrome.exists():
         pytest.skip("Chrome nao encontrado")
-    from jarvis.ui.orb_window import montar_config, montar_html
+    from stark.ui.orb_window import montar_config, montar_html
 
     arquivo = tmp_path / "orb.html"
     arquivo.write_text(montar_html(montar_config(None)), encoding="utf-8")
@@ -524,7 +524,7 @@ def test_a1_csp_no_chrome_bloqueia_rede_e_deixa_o_pywebview_funcionar(tmp_path: 
 _JANELAS = [
     windows.Window("WINWORD.EXE", "Tese_final.docx - Word", 1),
     windows.Window("chrome.exe", "Banco - Google Chrome", 2),
-    windows.Window("Jarvis.exe", "Jarvis", 3),
+    windows.Window("Stark.exe", "Stark", 3),
     windows.Window("sihost.exe", "x", 4),
     windows.Window("msedge.exe", "Notas da Tese - Edge", 5),
     windows.Window("notepad.exe", "lista.txt - Bloco de Notas", 6),
@@ -577,7 +577,7 @@ def test_a2_forcar_um_programa_so(janelas) -> None:
 
 def test_a2_jarvis_e_sistema_nunca(janelas) -> None:
     fechadas, mortos = janelas
-    for nome in ("jarvis", "Jarvis.exe", "sihost"):
+    for nome in ("stark", "Stark.exe", "sihost"):
         assert "Nao achei" in AppTools().close_app(nome, forcar=True)
     assert fechadas == [] and mortos == []
 
@@ -878,7 +878,7 @@ def test_b1_copia_grande_recusada(
 
 
 def test_b1_tempo_esgotado_manda_conferir() -> None:
-    from jarvis.errors import friendly_message
+    from stark.errors import friendly_message
 
     texto = friendly_message(TimeoutError())
     assert "pode ter terminado" in texto and "confira antes de repetir" in texto
@@ -899,18 +899,18 @@ def test_b2_build_usa_versoes_fixas() -> None:
 
 
 def test_b3_instalador_recusa_outra_pasta() -> None:
-    iss = (RAIZ / "packaging" / "jarvis.iss").read_text(encoding="utf-8-sig")
+    iss = (RAIZ / "packaging" / "stark.iss").read_text(encoding="utf-8-sig")
     codigo = iss[iss.index("[Code]") :]
     assert "function PrepareToInstall" in codigo and "function InitializeUninstall" in codigo
-    assert "{localappdata}\\Programs\\Jarvis" in codigo
+    assert "{localappdata}\\Programs\\Stark" in codigo
     assert codigo.count("PastaDoAppValida()") >= 3
 
 
 # ================================================================== B4 log
 def test_b4_log_apaga_o_valor_exato_das_chaves(tmp_path: Path) -> None:
-    from jarvis.config import Settings
-    from jarvis.logging_setup import redigir, registrar_segredos
-    from jarvis.tools import ToolRegistry
+    from stark.config import Settings
+    from stark.logging_setup import redigir, registrar_segredos
+    from stark.tools import ToolRegistry
 
     chave = "chave-formato-novo-0123456789"
     el = "xi_formato_diferente_abcdef"

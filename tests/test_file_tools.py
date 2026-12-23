@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from jarvis.tools.file_tools import FileTools
-from jarvis.tools.security import PathGuard
+from stark.tools.file_tools import FileTools
+from stark.tools.security import PathGuard
 
 
 class ConfirmSpy:
@@ -211,7 +211,7 @@ def test_recusa_copiar_para_protegido(guard: PathGuard, desktop: Path, project_r
 
 # ------------------------------------------------------------------ abrir
 def test_nao_abre_executavel(guard: PathGuard, desktop: Path, monkeypatch, as_windows) -> None:
-    import jarvis.os_integration.windows as windows
+    import stark.os_integration.windows as windows
 
     chamadas: list[object] = []
     monkeypatch.setattr(windows, "open_with_shell", lambda alvo: chamadas.append(alvo))
@@ -275,7 +275,7 @@ def test_apagar_com_janela_real_passa_o_prazo(
     as_windows: None,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import jarvis.os_integration.windows as windows
+    import stark.os_integration.windows as windows
 
     chamadas: list[float | None] = []
 
@@ -296,7 +296,7 @@ def test_apagar_com_janela_real_passa_o_prazo(
 def test_apagar_fora_do_windows_sem_confirm_injetado_recusa(
     guard: PathGuard, desktop: Path, fake_trash: list[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import jarvis.os_integration.windows as windows
+    import stark.os_integration.windows as windows
 
     monkeypatch.setattr(windows, "IS_WINDOWS", False)
     monkeypatch.setattr(windows, "IS_LINUX", False)

@@ -1,6 +1,6 @@
 """Testes de ponta a ponta da janela num Chrome de verdade (sem pywebview, sem rede, sem audio).
 
-A pagina e a de ``montar_html(montar_config(...))``, a mesma que o Jarvis entrega ao WebView2.
+A pagina e a de ``montar_html(montar_config(...))``, a mesma que o Stark entrega ao WebView2.
 ``window.pywebview.api`` chama a ``ApiJs`` REAL (Python) por ``expose_binding``; a ``OrbWindow``
 REAL (com um ``webview`` falso) manda o JavaScript de volta para a pagina. O Google, o
 ElevenLabs, o microfone e o assistente de voz sao falsos.
@@ -32,12 +32,12 @@ CHROME = Path(os.environ.get("JARVIS_CHROME", "/usr/bin/google-chrome"))
 if not CHROME.exists():  # pragma: no cover - depende da maquina
     pytest.skip("Chrome nao encontrado (defina JARVIS_CHROME)", allow_module_level=True)
 
-from jarvis import config  # noqa: E402
-from jarvis.config import Settings  # noqa: E402
-from jarvis.controlador import Controlador  # noqa: E402
-from jarvis.errors import ChaveInvalidaError  # noqa: E402
-from jarvis.ui import preferencias  # noqa: E402
-from jarvis.ui.api_config import METODOS_PUBLICOS, ApiJs  # noqa: E402
+from stark import config  # noqa: E402
+from stark.config import Settings  # noqa: E402
+from stark.controlador import Controlador  # noqa: E402
+from stark.errors import ChaveInvalidaError  # noqa: E402
+from stark.ui import preferencias  # noqa: E402
+from stark.ui.api_config import METODOS_PUBLICOS, ApiJs  # noqa: E402
 
 CHAVE_BOA = "AIzaSyBOABOABOABOABOABOABOABOABOABOA"
 CHAVE_RUIM = "AIzaSyRUIMRUIMRUIMRUIMRUIMRUIMRUIMRUIM"
@@ -145,16 +145,16 @@ class _Assistente:
         if _Assistente.recusar_chave:
             raise ChaveInvalidaError("recusada")
         self.observer.on_state("listening")
-        self.observer.on_transcript("jarvis", f"Pronto, voz {self.settings.voice}.")
+        self.observer.on_transcript("stark", f"Pronto, voz {self.settings.voice}.")
         await asyncio.sleep(3600)
 
 
 # ------------------------------------------------------------------ mesa de teste
 class Mesa:
-    """Uma abertura do Jarvis: ApiJs + OrbWindow + Controlador reais e uma aba do Chrome."""
+    """Uma abertura do Stark: ApiJs + OrbWindow + Controlador reais e uma aba do Chrome."""
 
     def __init__(self, navegador: Any, pastas: dict[str, Path], largura: int, altura: int) -> None:
-        from jarvis.ui.orb_window import OrbWindow
+        from stark.ui.orb_window import OrbWindow
 
         self.pastas = pastas
         self.erros: list[str] = []
@@ -276,7 +276,7 @@ def navegador() -> Iterator[Any]:
 def pastas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     """Pasta do usuario com acento e espaco (como C:\\Users\\Joao Silva) e projeto sem .env."""
     raiz = tmp_path / "João Silva"
-    usuario = raiz / "AppData" / "Roaming" / "Jarvis"
+    usuario = raiz / "AppData" / "Roaming" / "Stark"
     projeto = raiz / "projeto"
     projeto.mkdir(parents=True)
     monkeypatch.setattr(preferencias, "caminho_preferencias", lambda: usuario / "preferencias.json")
@@ -393,7 +393,7 @@ def test_amostras_de_voz_tocam_na_pagina(abrir: Any) -> None:
 
 
 def _configurar(pastas: dict[str, Path], **prefs: Any) -> None:
-    from jarvis import armazenamento
+    from stark import armazenamento
 
     assert armazenamento.salvar_segredos({armazenamento.GEMINI_API_KEY: CHAVE_BOA})
     assert preferencias.atualizar({"configurado": True, **prefs})
@@ -411,7 +411,7 @@ def test_troca_dos_9_visuais_persiste_e_sem_erros(abrir: Any, pastas: dict[str, 
         m.bombear(450)  # fade da troca
         assert preferencias.carregar()["visual"] == id_visual
         for estado in ("listening", "thinking", "speaking", "offline", "idle"):
-            m.pg.evaluate(f"window.jarvis.setState('{estado}'); window.jarvis.setLevel(0.7)")
+            m.pg.evaluate(f"window.stark.setState('{estado}'); window.stark.setLevel(0.7)")
             m.pg.wait_for_timeout(60)
     # Voltar e Esc nao mudam nada
     m.pg.click("#btn-trocar")
@@ -467,7 +467,7 @@ def test_engrenagem_abas_salvar_e_aplicar(abrir: Any, pastas: dict[str, Path]) -
     for botao in ("#cfg-abrir-repo", "#cfg-abrir-config", "#cfg-abrir-logs"):
         m.pg.click(botao)
     assert m.ate("true", 200)
-    assert m.links[0] == "https://github.com/theo07119-beep/jarvis-thx"
+    assert m.links[0] == "https://github.com/theo07119-beep/stark-thx"
     assert "João Silva" in m.links[1]
     # fechar com mudanca pendente pede confirmacao
     m.pg.click("#cfg-aba-geral")
@@ -576,7 +576,7 @@ def test_hud_com_centenas_de_falas_e_rajadas(abrir: Any, pastas: dict[str, Path]
     _configurar(pastas, visual="cortex")
     m = abrir()
     for i in range(400):
-        m.janela.on_transcript("voce" if i % 2 else "jarvis", f"fala {i} " + "palavra " * (i % 30))
+        m.janela.on_transcript("voce" if i % 2 else "stark", f"fala {i} " + "palavra " * (i % 30))
         m.janela.on_tool(f"ferramenta_{i % 17}", i % 5 != 0)
         m.janela.on_latency(0.3 + (i % 10) / 10)
         m.janela.on_level((i % 100) / 100)
@@ -592,8 +592,8 @@ def test_hud_com_centenas_de_falas_e_rajadas(abrir: Any, pastas: dict[str, Path]
     assert "fala 399" in m.texto("legenda-grande") or "fala 398" in m.texto("legenda-grande")
     # rajada direta de setLevel/setState: nada quebra e o quadro continua andando
     m.pg.evaluate(
-        "for (let i = 0; i < 20000; i++) { window.jarvis.setLevel(Math.random());"
-        " window.jarvis.setState(['idle','listening','thinking','speaking'][i % 4]); }"
+        "for (let i = 0; i < 20000; i++) { window.stark.setLevel(Math.random());"
+        " window.stark.setState(['idle','listening','thinking','speaking'][i % 4]); }"
     )
     quadros = m.pg.evaluate(
         "new Promise(r => { let n = 0; const f = () => { n++; if (n < 30) requestAnimationFrame(f);"
@@ -605,7 +605,7 @@ def test_hud_com_centenas_de_falas_e_rajadas(abrir: Any, pastas: dict[str, Path]
 
 def test_pagina_fora_do_app_nao_quebra(navegador: Any, pastas: dict[str, Path]) -> None:
     """Abrindo o orb.html cru no navegador (sem pywebview e sem os marcadores substituidos)."""
-    from jarvis.ui.orb_window import ORB_HTML
+    from stark.ui.orb_window import ORB_HTML
 
     pg = navegador.new_page(viewport={"width": 900, "height": 600})
     erros: list[str] = []

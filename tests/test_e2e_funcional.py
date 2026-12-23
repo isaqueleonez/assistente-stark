@@ -1,4 +1,4 @@
-"""Testes funcionais de ponta a ponta e de borda do Jarvis 0.8.0 (lado Python).
+"""Testes funcionais de ponta a ponta e de borda do Stark 0.8.0 (lado Python).
 
 Cobrem o caminho que a pessoa faz (primeira vez, segunda abertura, engrenagem, ElevenLabs,
 chave recusada) e o que costuma quebrar no Windows de verdade: .env com BOM/CRLF/UTF-16/ANSI,
@@ -24,13 +24,13 @@ from typing import Any
 
 import pytest
 
-from jarvis import armazenamento, config, vozes
-from jarvis.config import Settings
-from jarvis.controlador import Controlador
-from jarvis.errors import ChaveInvalidaError
-from jarvis.microfone import TesteMicrofone as _MedidorMic
-from jarvis.ui import preferencias
-from jarvis.ui.api_config import METODOS_PUBLICOS, ApiJs, ponte_js
+from stark import armazenamento, config, vozes
+from stark.config import Settings
+from stark.controlador import Controlador
+from stark.errors import ChaveInvalidaError
+from stark.microfone import TesteMicrofone as _MedidorMic
+from stark.ui import preferencias
+from stark.ui.api_config import METODOS_PUBLICOS, ApiJs, ponte_js
 
 CHAVE = "AIzaSyE2E_chave_de_teste_000000000000000"
 CHAVE_PROJETO = "AIzaSyE2E_chave_do_projeto_11111111111"
@@ -44,8 +44,8 @@ VOZ_PROJETO = "VozDoProjeto12345"
 @pytest.fixture
 def pastas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     """Pasta do usuario com acento e espaco (como C:\\Users\\Joao Silva\\AppData\\Roaming)."""
-    usuario = tmp_path / "João Silva" / "AppData" / "Roaming" / "Jarvis"
-    projeto = tmp_path / "Meus Projetos" / "jarvis"
+    usuario = tmp_path / "João Silva" / "AppData" / "Roaming" / "Stark"
+    projeto = tmp_path / "Meus Projetos" / "stark"
     projeto.mkdir(parents=True)
     monkeypatch.setattr(preferencias, "caminho_preferencias", lambda: usuario / "preferencias.json")
     monkeypatch.setattr(config, "raiz_projeto", lambda: projeto)
@@ -105,7 +105,7 @@ def _esperar(condicao: Any, tempo: float = 3.0) -> bool:
 # ------------------------------------------------------------------ fluxo completo
 def test_primeira_vez_ate_segunda_abertura(pastas: dict[str, Path]) -> None:
     """Assistente da primeira vez pela API do JS, como a pagina faz, e depois reabrir."""
-    from jarvis.ui.orb_window import montar_config
+    from stark.ui.orb_window import montar_config
 
     inicio = montar_config(_settings())
     assert inicio["precisaConfigurar"] is True and inicio["config"]["tem_chave"] is False
@@ -205,7 +205,7 @@ def test_preferencias_estragadas_nao_derrubam(pastas: dict[str, Path], bruto: by
     arquivo.write_bytes(bruto)
     s = _settings()
     assert s.voice == vozes.VOZ_PADRAO and s.headphones is False
-    from jarvis.ui.orb_window import montar_config
+    from stark.ui.orb_window import montar_config
 
     assert montar_config(s)["visual"] == preferencias.VISUAL_PADRAO
     assert preferencias.salvar_visual("reator") is True
@@ -230,7 +230,7 @@ def test_preferencias_virou_pasta(pastas: dict[str, Path]) -> None:
 
 
 def test_visual_salvo_que_nao_existe_mais(pastas: dict[str, Path]) -> None:
-    from jarvis.ui.orb_window import montar_config
+    from stark.ui.orb_window import montar_config
 
     preferencias.atualizar({"visual": "visual_de_uma_versao_antiga"})
     config_js = montar_config(_settings())
@@ -247,9 +247,9 @@ def test_appdata_ausente_no_windows(monkeypatch: pytest.MonkeyPatch, tmp_path: P
         else:
             monkeypatch.setenv("APPDATA", valor)
         caminho = preferencias.caminho_preferencias()
-        assert caminho == casa / "AppData" / "Roaming" / "Jarvis" / "preferencias.json"
+        assert caminho == casa / "AppData" / "Roaming" / "Stark" / "preferencias.json"
     monkeypatch.setenv("APPDATA", str(tmp_path / "Roaming"))
-    assert preferencias.caminho_preferencias().parent == tmp_path / "Roaming" / "Jarvis"
+    assert preferencias.caminho_preferencias().parent == tmp_path / "Roaming" / "Stark"
     assert preferencias.salvar_visual("cortex") and preferencias.carregar()["visual"] == "cortex"
 
 
@@ -307,7 +307,7 @@ def test_elevenlabs_no_env_do_projeto_cenario_do_theo(pastas: dict[str, Path]) -
     api = _api()
     estado = api.estado_config()
     assert estado["chave_origem"] == "projeto" and estado["fonte_voz"] == "elevenlabs"
-    # desligar: o .env do projeto nao e mexido, mas o Jarvis passa a usar a voz do Google
+    # desligar: o .env do projeto nao e mexido, mas o Stark passa a usar a voz do Google
     resposta = api.elevenlabs_desligar()
     assert resposta["ok"] and "projeto" in resposta["mensagem"]
     assert not _settings().uses_elevenlabs
@@ -333,7 +333,7 @@ def test_chave_recusada_avisa_a_janela_mesmo_antes_de_carregar(
     import importlib
 
     teste_orb = importlib.import_module("test_orb")
-    from jarvis.ui.orb_window import OrbWindow
+    from stark.ui.orb_window import OrbWindow
 
     falso = teste_orb._FakeWebview()
     monkeypatch.setitem(sys.modules, "webview", falso)
@@ -410,13 +410,13 @@ def test_controlador_repetido_e_concorrente(contado: Any) -> None:
     assert ctrl.parar()
     assert _esperar(lambda: contado.vivos == 0)
     assert contado.maximo <= 1  # nunca dois assistentes ao mesmo tempo
-    assert not [t for t in threading.enumerate() if t.name == "jarvis-assistente"]
+    assert not [t for t in threading.enumerate() if t.name == "stark-assistente"]
 
 
 def test_controlador_nao_comeca_outro_enquanto_o_velho_nao_parou(
     contado: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import jarvis.controlador as controlador
+    import stark.controlador as controlador
 
     monkeypatch.setattr(controlador, "ESPERA_PARAR_S", 0.2)
     contado.demora_para_fechar = 1.0
@@ -536,7 +536,7 @@ def test_rajada_de_volume_e_falas_nao_entope_a_janela(
     import importlib
 
     teste_orb = importlib.import_module("test_orb")
-    from jarvis.ui.orb_window import OrbWindow
+    from stark.ui.orb_window import OrbWindow
 
     falso = teste_orb._FakeWebview()
     monkeypatch.setitem(sys.modules, "webview", falso)
@@ -547,13 +547,13 @@ def test_rajada_de_volume_e_falas_nao_entope_a_janela(
         janela.on_level((i % 97) / 97)
     for i in range(300):
         janela.on_tool(f"acao_{i}", i % 4 != 0)
-        janela.on_transcript("jarvis", f"fala {i} 😀 </script>")
+        janela.on_transcript("stark", f"fala {i} 😀 </script>")
         janela.on_latency(float("nan") if i % 50 == 0 else 0.5)
     assert time.monotonic() - inicio < 2.0  # quem chama nunca espera a janela
     assert teste_orb._wait_js(falso, lambda js: any("fala 299" in c for c in js), 3.0)
     js = falso.window.js
-    assert sum(c.startswith("window.jarvis.setLevel") for c in js) < 200  # volume agrupado
-    assert sum(c.startswith("window.jarvis.addTool") for c in js) == 300
+    assert sum(c.startswith("window.stark.setLevel") for c in js) < 200  # volume agrupado
+    assert sum(c.startswith("window.stark.addTool") for c in js) == 300
     assert not any("NaN" in c for c in js)
 
 
@@ -577,7 +577,7 @@ def test_api_aguenta_argumentos_estranhos_do_js(pastas: dict[str, Path]) -> None
 def test_modo_terminal_sem_chave_explica(
     pastas: dict[str, Path], monkeypatch: pytest.MonkeyPatch, modo: str
 ) -> None:
-    import jarvis.__main__ as principal
+    import stark.__main__ as principal
 
     mensagens: list[str] = []
     monkeypatch.setattr(principal, "_tell_user", mensagens.append)
@@ -591,13 +591,13 @@ def test_modo_terminal_sem_chave_explica(
 def test_modo_terminal_com_chave_roda_o_assistente(
     pastas: dict[str, Path], monkeypatch: pytest.MonkeyPatch, modo: str, onde: str
 ) -> None:
-    import jarvis.__main__ as principal
-    import jarvis.tools as ferramentas
-    from jarvis.assistants import live_assistant, text_assistant
+    import stark.__main__ as principal
+    import stark.tools as ferramentas
+    from stark.assistants import live_assistant, text_assistant
 
     if onde == "ambiente":
         monkeypatch.setenv("GEMINI_API_KEY", CHAVE)
-    else:  # a chave que a janela salvou em %APPDATA%\Jarvis\.env tambem vale no terminal
+    else:  # a chave que a janela salvou em %APPDATA%\Stark\.env tambem vale no terminal
         armazenamento.salvar_segredos({armazenamento.GEMINI_API_KEY: CHAVE})
     rodou: list[tuple[str, str]] = []
 
@@ -623,9 +623,9 @@ def test_modo_terminal_com_chave_roda_o_assistente(
 def test_modo_terminal_ctrl_c_sai_limpo(
     pastas: dict[str, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    import jarvis.__main__ as principal
-    import jarvis.tools as ferramentas
-    from jarvis.assistants import text_assistant
+    import stark.__main__ as principal
+    import stark.tools as ferramentas
+    from stark.assistants import text_assistant
 
     monkeypatch.setenv("GEMINI_API_KEY", CHAVE)
 

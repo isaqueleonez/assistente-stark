@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from jarvis.mute import GerenciadorMute
+from stark.mute import GerenciadorMute
 
 RAIZ = Path(__file__).resolve().parents[1]
 NOVOS_VISUAIS = ("onda", "aurora", "codigo", "aneis")
@@ -36,7 +36,7 @@ def test_mute_comeca_aberto_e_alterna() -> None:
 
 
 def test_mute_log_so_eventos(tmp_path: Path) -> None:
-    from jarvis import mute
+    from stark import mute
 
     arquivo = tmp_path / "mute.log"
     mute.registrar_log("microfone mutado pelo botao", arquivo)
@@ -47,9 +47,9 @@ def test_mute_log_so_eventos(tmp_path: Path) -> None:
 # ------------------------------------------------------------------ sessao Live
 def _assistente(tmp_path: Path) -> Any:
     pytest.importorskip("google.genai")
-    from jarvis.assistants.live_assistant import LiveAssistant
-    from jarvis.config import Settings
-    from jarvis.tools import ToolRegistry
+    from stark.assistants.live_assistant import LiveAssistant
+    from stark.config import Settings
+    from stark.tools import ToolRegistry
 
     settings = Settings(api_key="chave-falsa", project_root=tmp_path, headphones=True)
     return LiveAssistant(settings, ToolRegistry(settings, confirm=lambda *_: False))
@@ -131,7 +131,7 @@ def test_sessao_avisa_modelo_em_silencio_ao_mutar_e_desmutar(tmp_path: Path) -> 
 
 
 def test_persona_sabe_do_mute_sem_fingir() -> None:
-    from jarvis.persona import build_system_prompt
+    from stark.persona import build_system_prompt
 
     texto = build_system_prompt({"area de trabalho": Path.home()}, ["calculadora"])
     assert "MICROFONE MUTADO" in texto
@@ -141,7 +141,7 @@ def test_persona_sabe_do_mute_sem_fingir() -> None:
 
 # ------------------------------------------------------------------------ ponte
 def test_ponte_microfone_mutar_e_estado() -> None:
-    from jarvis.ui.api_config import METODOS_PUBLICOS, ApiJs
+    from stark.ui.api_config import METODOS_PUBLICOS, ApiJs
 
     assert "microfone_mutar" in METODOS_PUBLICOS
     gerenciador = GerenciadorMute()
@@ -158,7 +158,7 @@ def test_ponte_microfone_mutar_e_estado() -> None:
 
 
 def test_orb_tem_botao_mute_e_ctrl_m_sem_urls_externas() -> None:
-    orb = (RAIZ / "src" / "jarvis" / "ui" / "orb.html").read_text(encoding="utf-8")
+    orb = (RAIZ / "src" / "stark" / "ui" / "orb.html").read_text(encoding="utf-8")
     assert 'id="btn-mute"' in orb
     assert "microfone_mutar" in orb
     assert "Ctrl+M" in orb
@@ -167,13 +167,13 @@ def test_orb_tem_botao_mute_e_ctrl_m_sem_urls_externas() -> None:
 
 # ------------------------------------------------------------------ visuais novos
 def test_visuais_novos_declarados_e_selecionaveis() -> None:
-    from jarvis.ui import preferencias
+    from stark.ui import preferencias
 
-    orb = (RAIZ / "src" / "jarvis" / "ui" / "orb.html").read_text(encoding="utf-8")
+    orb = (RAIZ / "src" / "stark" / "ui" / "orb.html").read_text(encoding="utf-8")
     for id_visual in NOVOS_VISUAIS:
         assert id_visual in preferencias.VISUAIS
         assert preferencias.visual_valido(id_visual)
-        arquivo = RAIZ / "src" / "jarvis" / "ui" / "visuais" / f"{id_visual}.js"
+        arquivo = RAIZ / "src" / "stark" / "ui" / "visuais" / f"{id_visual}.js"
         codigo = arquivo.read_text(encoding="utf-8")
         assert f'id: "{id_visual}"' in codigo
         assert "descricao:" in codigo

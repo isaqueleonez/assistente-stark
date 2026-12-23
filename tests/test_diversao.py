@@ -5,8 +5,8 @@ from __future__ import annotations
 import random
 import re
 
-from jarvis.tools import permissoes
-from jarvis.tools.diversao_tools import DiversaoTools
+from stark.tools import permissoes
+from stark.tools.diversao_tools import DiversaoTools
 
 
 def _ferramentas() -> DiversaoTools:

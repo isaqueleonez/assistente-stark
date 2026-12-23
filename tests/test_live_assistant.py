@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from jarvis.config import Settings
-from jarvis.tools import ToolRegistry
+from stark.config import Settings
+from stark.tools import ToolRegistry
 
 pytest.importorskip("google.genai")
 
-from jarvis.assistants.live_assistant import LiveAssistant  # noqa: E402
+from stark.assistants.live_assistant import LiveAssistant  # noqa: E402
 
 
 @pytest.fixture

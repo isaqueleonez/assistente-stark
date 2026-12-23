@@ -1,7 +1,7 @@
-"""Gera as amostras de voz do Jarvis (um WAV por voz do Google) com o TTS do Gemini.
+"""Gera as amostras de voz do Stark (um WAV por voz do Google) com o TTS do Gemini.
 
 Roda UMA vez, antes do build do instalador. As amostras tocam no botao "Ouvir" da
-configuracao e vao junto no pacote (src/jarvis/ui/amostras/<Voz>.wav).
+configuracao e vao junto no pacote (src/stark/ui/amostras/<Voz>.wav).
 
 Uso (na raiz do projeto, com o ambiente ativado):
 
@@ -11,7 +11,7 @@ Uso (na raiz do projeto, com o ambiente ativado):
     python scripts/gerar_amostras_voz.py --modelo gemini-3.8-flash-lite-tts
 
 A chave vem, nesta ordem: variavel de ambiente GEMINI_API_KEY > .env da raiz do projeto >
-%APPDATA%\\Jarvis\\.env (outros sistemas: ~/.config/jarvis/.env). A chave NUNCA e impressa.
+%APPDATA%\\Stark\\.env (outros sistemas: ~/.config/stark/.env). A chave NUNCA e impressa.
 
 Codigos de saida: 0 = tudo certo; 1 = alguma voz falhou; 2 = erro de configuracao
 (sem chave, voz desconhecida).
@@ -32,9 +32,9 @@ from pathlib import Path
 from typing import Any
 
 RAIZ_PROJETO = Path(__file__).resolve().parents[1]
-PASTA_AMOSTRAS = RAIZ_PROJETO / "src" / "jarvis" / "ui" / "amostras"
+PASTA_AMOSTRAS = RAIZ_PROJETO / "src" / "stark" / "ui" / "amostras"
 
-# Mesma lista do contrato (jarvis/vozes.py). Ordem = ordem dos cartoes na tela.
+# Mesma lista do contrato (stark/vozes.py). Ordem = ordem dos cartoes na tela.
 # No programa, as amostras das vozes novas tambem sao geradas na hora do clique em
 # "Ouvir"; gerar aqui e opcional (so para ja irem prontas no instalador).
 VOZES: tuple[str, ...] = (
@@ -70,7 +70,7 @@ VOZES: tuple[str, ...] = (
     "Sadachbia",
 )
 
-FRASE = "Olá, senhor. Eu sou o Jarvis, seu assistente pessoal."
+FRASE = "Olá, senhor. Eu sou o Stark, seu assistente pessoal."
 ESTILO = (
     "mordomo britânico educado, calmo e cordial, falando português do Brasil com sotaque brasileiro"
 )
@@ -100,8 +100,8 @@ def pasta_usuario() -> Path:
     """Pasta de configuracao do usuario (a mesma do preferencias.json)."""
     appdata = os.environ.get("APPDATA")
     if os.name == "nt" and appdata:
-        return Path(appdata) / "Jarvis"
-    return Path.home() / ".config" / "jarvis"
+        return Path(appdata) / "Stark"
+    return Path.home() / ".config" / "stark"
 
 
 def _chave_valida(valor: str | None) -> str:
@@ -271,7 +271,7 @@ def _parse_vozes(texto: str | None) -> list[str]:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="gerar_amostras_voz",
-        description="Gera as amostras WAV das vozes do Google para o botao 'Ouvir' do Jarvis.",
+        description="Gera as amostras WAV das vozes do Google para o botao 'Ouvir' do Stark.",
     )
     parser.add_argument(
         "--vozes", help=f"vozes separadas por virgula (padrao: todas — {', '.join(VOZES)})"
@@ -318,7 +318,7 @@ def main(argv: Sequence[str] | None = None, cliente: Any = None) -> int:
         if not chave:
             print(
                 "Erro: nao encontrei a GEMINI_API_KEY. Defina a variavel de ambiente, ponha no "
-                ".env do projeto ou configure o Jarvis pela janela e rode de novo.",
+                ".env do projeto ou configure o Stark pela janela e rode de novo.",
                 file=sys.stderr,
             )
             return 2

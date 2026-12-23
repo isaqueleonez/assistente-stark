@@ -25,7 +25,7 @@ Se for uma falha de segurança, leia o SECURITY.md antes de abrir esta issue.
 ## Meu computador
 
 - Como instalei: [ ] instalador (.exe)  [ ] pelo código (pip install -e .)
-- Versão do Jarvis (engrenagem > Sobre, ou `jarvis --versao`):
+- Versão do Stark (engrenagem > Sobre, ou `stark --versao`):
 - Windows (10 ou 11):
 - Versão do Python (só se instalou pelo código, `python --version`):
 - Uso fone de ouvido? [ ] sim  [ ] não
@@ -35,7 +35,7 @@ Se for uma falha de segurança, leia o SECURITY.md antes de abrir esta issue.
 ## Log
 
 <!--
-Engrenagem > Sobre > Logs > "Abrir pasta" e abra o jarvis.log.
+Engrenagem > Sobre > Logs > "Abrir pasta" e abra o stark.log.
 Cole só as linhas do horário do problema, entre as três crases abaixo.
 Revise antes: tire caminhos com o seu nome de usuário. Chave nunca.
 -->

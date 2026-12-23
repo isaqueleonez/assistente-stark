@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from jarvis.config import Settings
-from jarvis.os_integration import entrada as entrada_windows
-from jarvis.tools import ToolRegistry, permissoes
-from jarvis.tools.controle_tools import (
+from stark.config import Settings
+from stark.os_integration import entrada as entrada_windows
+from stark.tools import ToolRegistry, permissoes
+from stark.tools.controle_tools import (
     ATALHOS,
     PROGRAMAS,
     ControleTools,
@@ -30,7 +30,7 @@ CTRL = 0x11
 
 
 class EntradaFalsa:
-    """Registra tudo que o Jarvis "apertaria/clicaria" sem tocar no PC."""
+    """Registra tudo que o Stark "apertaria/clicaria" sem tocar no PC."""
 
     def __init__(self, janela_aparece: bool = True) -> None:
         self.teclas: list[tuple[int, ...]] = []
@@ -232,7 +232,7 @@ def test_pressionar_teclas_aperta_os_vks_certos() -> None:
 
 
 def test_todos_os_atalhos_tem_vk() -> None:
-    from jarvis.tools.controle_tools import _VK
+    from stark.tools.controle_tools import _VK
 
     for atalho in ATALHOS:
         for parte in atalho.split("+"):

@@ -1,6 +1,6 @@
 """Testes das correcoes de qualidade da 0.8.x (sem rede, sem microfone, sem sleeps fixos).
 
-- voz do ElevenLabs nunca deixa o Jarvis mudo (interrupcao no meio do stream, erro generico);
+- voz do ElevenLabs nunca deixa o Stark mudo (interrupcao no meio do stream, erro generico);
 - o controlador fecha o loop tambem no Python 3.11 (sem ``shutdown_default_executor(timeout)``);
 - os lacos do ``LiveAssistant`` (_listen, _receive, _speak, run) com sessao e audio falsos;
 - mensagens que a pessoa ve, com acento.
@@ -19,8 +19,8 @@ from typing import Any
 
 import pytest
 
-from jarvis.assistants.observer import NullObserver
-from jarvis.assistants.voice_output import _END, FALLBACK_NOTICE, VoiceOutput, _fecha_fila
+from stark.assistants.observer import NullObserver
+from stark.assistants.voice_output import _END, FALLBACK_NOTICE, VoiceOutput, _fecha_fila
 
 ESPERA_MAX_S = 3.0
 
@@ -189,7 +189,7 @@ def test_aviso_de_voz_reserva_tem_acento_e_fala_do_google() -> None:
 # =================================================================== controlador
 def test_fechar_loop_funciona_sem_timeout_do_python_312(monkeypatch: pytest.MonkeyPatch) -> None:
     """No 3.11 ``shutdown_default_executor`` nao aceita ``timeout`` (e espera para sempre)."""
-    from jarvis import controlador
+    from stark import controlador
 
     class Loop311(asyncio.SelectorEventLoop):
         async def shutdown_default_executor(self) -> None:  # type: ignore[override]
@@ -210,7 +210,7 @@ def test_fechar_loop_funciona_sem_timeout_do_python_312(monkeypatch: pytest.Monk
 
 
 def test_fechar_loop_espera_threads_que_terminam(monkeypatch: pytest.MonkeyPatch) -> None:
-    from jarvis import controlador
+    from stark import controlador
 
     monkeypatch.setattr(controlador, "sys", SimpleNamespace(version_info=(3, 11, 9)))
     loop = asyncio.new_event_loop()
@@ -225,7 +225,7 @@ def test_fechar_loop_espera_threads_que_terminam(monkeypatch: pytest.MonkeyPatch
 
 
 def test_fechar_loop_inteiro_nao_levanta() -> None:
-    from jarvis import controlador
+    from stark import controlador
 
     loop = asyncio.new_event_loop()
     loop.run_until_complete(asyncio.to_thread(lambda: None))
@@ -238,9 +238,9 @@ pytest.importorskip("google.genai")
 
 from google.genai import types  # noqa: E402
 
-from jarvis.assistants import live_assistant as live  # noqa: E402
-from jarvis.config import Settings  # noqa: E402
-from jarvis.tools import ToolRegistry  # noqa: E402
+from stark.assistants import live_assistant as live  # noqa: E402
+from stark.config import Settings  # noqa: E402
+from stark.tools import ToolRegistry  # noqa: E402
 
 
 class AudioFalso:
@@ -303,8 +303,8 @@ def assistente(tmp_path: Path) -> live.LiveAssistant:
     registry = ToolRegistry(settings, confirm=lambda title, message: False)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        jarvis = live.LiveAssistant(settings, registry, observer=Gravador())
-    return jarvis
+        stark = live.LiveAssistant(settings, registry, observer=Gravador())
+    return stark
 
 
 def _audio(data: bytes) -> types.LiveServerMessage:
@@ -333,7 +333,7 @@ def test_receive_toca_audio_e_mostra_as_falas_do_turno(assistente: live.LiveAssi
     assert assistente.audio_queue.get_nowait() == b"\x10\x00" * 8
     falas = assistente.observer.falas  # type: ignore[attr-defined]
     assert ("voce", "Que horas são?") in falas
-    assert ("jarvis", "São dez horas, senhor.") in falas
+    assert ("stark", "São dez horas, senhor.") in falas
 
 
 def test_receive_interrompido_esvazia_o_audio(assistente: live.LiveAssistant) -> None:
@@ -444,8 +444,8 @@ def test_queda_avisa_com_acento_e_reconecta(
 
 # =================================================================== mensagens
 def test_mensagens_visiveis_tem_acento() -> None:
-    from jarvis import config
-    from jarvis.os_integration import shortcut
+    from stark import config
+    from stark.os_integration import shortcut
 
     assert "Não encontrei" in config._MISSING_KEY_MESSAGE
     assert "está errada" in live.INVALID_KEY_MESSAGE
@@ -457,8 +457,8 @@ def test_mensagens_visiveis_tem_acento() -> None:
 
 def test_jarvis_ja_aberto_explica_onde_esta(monkeypatch: pytest.MonkeyPatch) -> None:
 
-    from jarvis import __main__ as cli
-    from jarvis.os_integration import windows
+    from stark import __main__ as cli
+    from stark.os_integration import windows
 
     avisos: list[str] = []
     monkeypatch.setattr(cli, "_tell_user", avisos.append)
@@ -466,20 +466,20 @@ def test_jarvis_ja_aberto_explica_onde_esta(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(windows, "sinalizar_mostrar", lambda: False)
     cli._run_orb(Settings(api_key=""))
     assert avisos == [
-        "O Jarvis já está aberto, senhor. Procure a janela dele na barra de tarefas "
+        "O Stark já está aberto, senhor. Procure a janela dele na barra de tarefas "
         "ou o ícone perto do relógio."
     ]
 
 
 def test_pasta_usuario_tem_uma_so_implementacao(monkeypatch: pytest.MonkeyPatch) -> None:
-    from jarvis import armazenamento, config
+    from stark import armazenamento, config
 
-    monkeypatch.setattr(armazenamento, "pasta_usuario", lambda: Path("/tmp/jarvis-teste"))
-    assert config.pasta_usuario() == Path("/tmp/jarvis-teste")
+    monkeypatch.setattr(armazenamento, "pasta_usuario", lambda: Path("/tmp/stark-teste"))
+    assert config.pasta_usuario() == Path("/tmp/stark-teste")
 
 
 def test_vozes_dizem_o_genero() -> None:
-    from jarvis import vozes
+    from stark import vozes
 
     for id_voz, descricao in vozes.VOZES:
         assert descricao.startswith(("Masculina", "Feminina")), id_voz

@@ -1,0 +1,2 @@
+[console_scripts]
+stark = stark.__main__:main

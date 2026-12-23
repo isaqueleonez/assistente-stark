@@ -26,14 +26,14 @@ import httpx  # noqa: E402
 from google.genai import errors as genai_errors  # noqa: E402
 from google.genai import types  # noqa: E402
 
-from jarvis import avisos  # noqa: E402
-from jarvis.assistants import live_assistant as live  # noqa: E402
-from jarvis.assistants.elevenlabs_voice import ElevenLabsVoice  # noqa: E402
-from jarvis.assistants.observer import NullObserver  # noqa: E402
-from jarvis.assistants.voice_output import FALLBACK_NOTICE, VoiceOutput  # noqa: E402
-from jarvis.config import Settings  # noqa: E402
-from jarvis.errors import ChaveInvalidaError, SemRespostaError  # noqa: E402
-from jarvis.tools import ToolRegistry  # noqa: E402
+from stark import avisos  # noqa: E402
+from stark.assistants import live_assistant as live  # noqa: E402
+from stark.assistants.elevenlabs_voice import ElevenLabsVoice  # noqa: E402
+from stark.assistants.observer import NullObserver  # noqa: E402
+from stark.assistants.voice_output import FALLBACK_NOTICE, VoiceOutput  # noqa: E402
+from stark.config import Settings  # noqa: E402
+from stark.errors import ChaveInvalidaError, SemRespostaError  # noqa: E402
+from stark.tools import ToolRegistry  # noqa: E402
 
 TEMPO_MAX_S = 10.0  # nenhum cenario pode passar disso: passou = congelou
 ESPERA_S = 4.0
@@ -286,14 +286,14 @@ class Cena:
         self.observador = observer if observer is not None else Gravador()
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            self.jarvis = live.LiveAssistant(settings, registry, observer=self.observador)
+            self.stark = live.LiveAssistant(settings, registry, observer=self.observador)
         self.cliente = ClienteFalso()
-        self.jarvis.client = self.cliente  # type: ignore[assignment]
-        self.jarvis.avisos_dir = pasta_avisos
+        self.stark.client = self.cliente  # type: ignore[assignment]
+        self.stark.avisos_dir = pasta_avisos
         self.tarefa: asyncio.Task[None] | None = None
 
     async def iniciar(self) -> None:
-        self.tarefa = asyncio.create_task(self.jarvis.run())
+        self.tarefa = asyncio.create_task(self.stark.run())
         await self.conectou(1)
 
     async def conectou(self, n: int) -> SessaoFalsa:
@@ -333,7 +333,7 @@ def test_internet_cai_e_ele_avisa_e_reconecta(cena: Callable[..., Cena], momento
             s1.por(_audio_msg(), _texto_jarvis("São dez "))
         if momento == "depois":
             s1.por(_texto_jarvis("horas."), _fim())
-            await _esperar(lambda: ("jarvis", "São dez horas.") in c.observador.falas)
+            await _esperar(lambda: ("stark", "São dez horas.") in c.observador.falas)
         s1.por(_api_error(1006, "abnormal closure"))
         s2 = await c.conectou(2)
         assert s1.fechada
@@ -413,7 +413,7 @@ def test_transcricao_atrasada_no_meio_da_resposta_nao_rearma(cena: Callable[...,
 def test_aviso_de_internet_no_maximo_1_vez_a_cada_30_s(cena: Callable[..., Cena]) -> None:
     c = cena()
     relogio = [1_000.0]
-    c.jarvis._clock = lambda: relogio[0]
+    c.stark._clock = lambda: relogio[0]
 
     async def cenario() -> None:
         await c.iniciar()
@@ -485,7 +485,7 @@ def test_conectar_pendurado_estoura_o_tempo(
     c.cliente.falhas_ao_conectar = ["pendurar", OSError(11001, "getaddrinfo failed")]
 
     async def cenario() -> None:
-        c.tarefa = asyncio.create_task(c.jarvis.run())
+        c.tarefa = asyncio.create_task(c.stark.run())
         await c.conectou(1)  # duas tentativas falham, a terceira conecta
         assert c.audio.tocou(MARCA_INTERNET) > 0  # tocou (uma vez) enquanto estava sem rede
         await c.parar()
@@ -587,8 +587,8 @@ def test_ferramenta_que_trava_vira_frase_e_o_laco_segue(
 ) -> None:
     c = cena(resposta_timeout_s=0.2)
     soltar = threading.Event()
-    monkeypatch.setattr(c.jarvis.registry, "get", lambda nome: lambda: soltar.wait(3) and "ok")
-    monkeypatch.setattr(c.jarvis.registry, "timeout_for", lambda nome, settings: 0.5)
+    monkeypatch.setattr(c.stark.registry, "get", lambda nome: lambda: soltar.wait(3) and "ok")
+    monkeypatch.setattr(c.stark.registry, "timeout_for", lambda nome, settings: 0.5)
 
     async def cenario() -> None:
         await c.iniciar()
@@ -615,11 +615,11 @@ def test_vigia_espera_acao_lenta_e_depois_cobra_resposta(cena: Callable[..., Cen
 
     async def cenario() -> None:
         acao = asyncio.create_task(asyncio.sleep(0.5))
-        c.jarvis._tool_tasks.add(acao)
-        c.jarvis._arm_reply_deadline()
+        c.stark._tool_tasks.add(acao)
+        c.stark._arm_reply_deadline()
         inicio = time.monotonic()
         with pytest.raises(SemRespostaError):
-            await c.jarvis._watch_reply()
+            await c.stark._watch_reply()
         assert time.monotonic() - inicio >= 0.5  # so depois que a acao terminou
         assert acao.done()
 
@@ -634,7 +634,7 @@ def test_ferramenta_com_erro_inesperado_sempre_responde(
     def quebrado(nome: str) -> Any:
         raise RuntimeError("registro quebrado")
 
-    monkeypatch.setattr(c.jarvis.registry, "get", quebrado)
+    monkeypatch.setattr(c.stark.registry, "get", quebrado)
 
     async def cenario() -> None:
         await c.iniciar()
@@ -656,7 +656,7 @@ def test_excecao_inesperada_em_qualquer_tarefa_reconecta(
     chamadas = [0]
 
     if onde == "voz":
-        original = c.jarvis.voice.run
+        original = c.stark.voice.run
 
         async def voz_quebrada() -> None:
             chamadas[0] += 1
@@ -664,10 +664,10 @@ def test_excecao_inesperada_em_qualquer_tarefa_reconecta(
                 raise ValueError("bug na voz")
             await original()
 
-        monkeypatch.setattr(c.jarvis.voice, "run", voz_quebrada)
+        monkeypatch.setattr(c.stark.voice, "run", voz_quebrada)
 
     async def cenario() -> None:
-        c.tarefa = asyncio.create_task(c.jarvis.run())
+        c.tarefa = asyncio.create_task(c.stark.run())
         if onde == "voz":
             await c.conectou(2)
         else:
@@ -690,7 +690,7 @@ def test_janela_quebrada_nao_derruba_o_assistente(
     c = Cena(monkeypatch, tmp_path, pasta_avisos, observer=ObservadorQuebrado())
 
     async def cenario() -> None:
-        c.tarefa = asyncio.create_task(c.jarvis.run())
+        c.tarefa = asyncio.create_task(c.stark.run())
         await _esperar(lambda: len(c.cliente.sessoes) == 1)
         s1 = c.cliente.atual
         s1.por(_fala("oi"), _audio_msg(), _texto_jarvis("Olá."), _fim(), _acao("current_time"))
@@ -714,7 +714,7 @@ def test_receive_que_termina_vazio_nao_congela_o_loop(cena: Callable[..., Cena])
 
     async def cenario() -> None:
         sessao = SessaoVazia()
-        tarefa = asyncio.create_task(c.jarvis._receive(sessao))
+        tarefa = asyncio.create_task(c.stark._receive(sessao))
         batidas = 0
         for _ in range(20):
             await asyncio.sleep(0.005)  # se o _receive girasse sem ceder, isto nunca voltaria
@@ -756,14 +756,14 @@ def test_elevenlabs_falha_avisa_uma_vez_e_segue_na_voz_do_google(
     c = cena(elevenlabs_api_key="k", elevenlabs_voice_id="v", voice="Puck")
 
     async def cenario() -> None:
-        assert c.jarvis.voice.uses_elevenlabs
-        await c.jarvis.voice.close()  # o cliente de verdade nao e usado
-        c.jarvis.voice._elevenlabs = ElevenLabsVoice("k", "v", "m", transport=_transporte(tipo))
+        assert c.stark.voice.uses_elevenlabs
+        await c.stark.voice.close()  # o cliente de verdade nao e usado
+        c.stark.voice._elevenlabs = ElevenLabsVoice("k", "v", "m", transport=_transporte(tipo))
         await c.iniciar()
         s1 = c.cliente.atual
         s1.por(_fala("Oi"), _audio_msg(), _texto_jarvis("Pois não, senhor. Em que posso"))
         s1.por(_texto_jarvis(" ajudar?"), _fim())
-        await _esperar(lambda: not c.jarvis.voice.uses_elevenlabs)
+        await _esperar(lambda: not c.stark.voice.uses_elevenlabs)
         await _esperar(lambda: c.audio.tocou(MARCA_ELEVEN) == 2_400)
         if tipo != "meio":  # nada foi falado pelo ElevenLabs: toca a reserva do Google
             await _esperar(lambda: c.audio.tocou(MARCA_MODELO) > 0)
@@ -783,7 +783,7 @@ def test_elevenlabs_falha_avisa_uma_vez_e_segue_na_voz_do_google(
 
 
 def test_elevenlabs_aviso_gravado_toca_so_uma_vez_mesmo_com_duas_falhas() -> None:
-    from jarvis.assistants.elevenlabs_voice import ElevenLabsError
+    from stark.assistants.elevenlabs_voice import ElevenLabsError
 
     class VozRuim:
         def __init__(self) -> None:
@@ -823,7 +823,7 @@ def test_elevenlabs_aviso_gravado_toca_so_uma_vez_mesmo_com_duas_falhas() -> Non
 
 
 def test_elevenlabs_sem_aviso_gravado_so_mostra_texto() -> None:
-    from jarvis.assistants.elevenlabs_voice import ElevenLabsError
+    from stark.assistants.elevenlabs_voice import ElevenLabsError
 
     class VozRuim:
         async def stream(self, text: str) -> AsyncIterator[bytes]:
@@ -889,13 +889,13 @@ def test_voz_sem_aviso_proprio_usa_o_charon(
 def test_controlador_liga_e_desliga_o_live_de_verdade_sem_travar(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, pasta_avisos: Path
 ) -> None:
-    from jarvis.controlador import Controlador
+    from stark.controlador import Controlador
 
     c = Cena(monkeypatch, tmp_path, pasta_avisos)
     observador: Gravador = c.observador
 
     controlador = Controlador(
-        observador, lambda: c.jarvis.settings, fabrica=lambda settings, obs: c.jarvis
+        observador, lambda: c.stark.settings, fabrica=lambda settings, obs: c.stark
     )
     assert controlador.iniciar()
     limite = time.monotonic() + ESPERA_S

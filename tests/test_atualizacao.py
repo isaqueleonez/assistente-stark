@@ -11,20 +11,20 @@ from typing import Any
 
 import pytest
 
-from jarvis import atualizacao
-from jarvis.config import Settings
-from jarvis.ui import preferencias
-from jarvis.ui.api_config import ApiJs
+from stark import atualizacao
+from stark.config import Settings
+from stark.ui import preferencias
+from stark.ui.api_config import ApiJs
 
 VERSAO_NOVA = "0.12.0"
-INSTALADOR = b"instalador falso do Jarvis"
+INSTALADOR = b"instalador falso do Stark"
 SHA = hashlib.sha256(INSTALADOR).hexdigest()
 
 
 @pytest.fixture(autouse=True)
 def _windows_simulado(monkeypatch: pytest.MonkeyPatch) -> None:
     """Estes testes sao do instalador Windows; o Linux tem os seus."""
-    from jarvis.os_integration import windows
+    from stark.os_integration import windows
 
     monkeypatch.setattr(windows, "IS_LINUX", False)
 
@@ -37,11 +37,11 @@ def _log_em_tmp(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def _url(nome: str, versao: str = VERSAO_NOVA) -> str:
-    return f"https://github.com/theo07119-beep/jarvis-thx/releases/download/v{versao}/{nome}"
+    return f"https://github.com/theo07119-beep/stark-thx/releases/download/v{versao}/{nome}"
 
 
 def _release(versao: str = VERSAO_NOVA, assets: list[dict[str, Any]] | None = None) -> dict:
-    nome = f"Jarvis-Setup-{versao}.exe"
+    nome = f"Stark-Setup-{versao}.exe"
     return {
         "tag_name": f"v{versao}",
         "assets": assets
@@ -121,7 +121,7 @@ def _atualizacao() -> atualizacao.Atualizacao:
 def _cliente_download(
     sha_texto: str | None = None, instalador: bytes = INSTALADOR
 ) -> _ClienteFalso:
-    nome = f"Jarvis-Setup-{VERSAO_NOVA}.exe"
+    nome = f"Stark-Setup-{VERSAO_NOVA}.exe"
     return _ClienteFalso(
         {
             _url(f"{nome}.sha256.txt"): _Resposta(
@@ -163,8 +163,8 @@ def test_versao_mais_nova() -> None:
 def test_analisar_release_ok() -> None:
     resultado = _atualizacao()
     assert resultado.versao == VERSAO_NOVA
-    assert resultado.url_instalador == _url(f"Jarvis-Setup-{VERSAO_NOVA}.exe")
-    assert resultado.url_sha256 == _url(f"Jarvis-Setup-{VERSAO_NOVA}.exe.sha256.txt")
+    assert resultado.url_instalador == _url(f"Stark-Setup-{VERSAO_NOVA}.exe")
+    assert resultado.url_sha256 == _url(f"Stark-Setup-{VERSAO_NOVA}.exe.sha256.txt")
 
 
 @pytest.mark.parametrize(
@@ -185,11 +185,11 @@ def test_analisar_release_recusa(dados: object) -> None:
 
 
 def test_analisar_release_recusa_asset_de_outro_lugar() -> None:
-    nome = f"Jarvis-Setup-{VERSAO_NOVA}.exe"
+    nome = f"Stark-Setup-{VERSAO_NOVA}.exe"
     for url_ruim in (
-        f"https://github.com/outra-pessoa/jarvis-thx/releases/download/v{VERSAO_NOVA}/{nome}",
-        f"https://exemplo.com/theo07119-beep/jarvis-thx/releases/download/v{VERSAO_NOVA}/{nome}",
-        f"http://github.com/theo07119-beep/jarvis-thx/releases/download/v{VERSAO_NOVA}/{nome}",
+        f"https://github.com/outra-pessoa/stark-thx/releases/download/v{VERSAO_NOVA}/{nome}",
+        f"https://exemplo.com/theo07119-beep/stark-thx/releases/download/v{VERSAO_NOVA}/{nome}",
+        f"http://github.com/theo07119-beep/stark-thx/releases/download/v{VERSAO_NOVA}/{nome}",
     ):
         dados = _release(
             assets=[
@@ -252,7 +252,7 @@ def test_baixar_confere_sha_e_executa(tmp_path: Path) -> None:
         instalado=True,
     )
     assert resultado.ok is True and resultado.fechar is True
-    assert executados == [tmp_path / f"Jarvis-Setup-{VERSAO_NOVA}.exe"]
+    assert executados == [tmp_path / f"Stark-Setup-{VERSAO_NOVA}.exe"]
     assert executados[0].read_bytes() == INSTALADOR
 
 
@@ -260,7 +260,7 @@ def test_baixar_sha_nao_confere_nao_executa_e_apaga(tmp_path: Path) -> None:
     executados: list[Path] = []
     resultado = atualizacao.baixar_e_instalar(
         _atualizacao(),
-        _cliente_download(sha_texto="0" * 64 + "  Jarvis-Setup-0.12.0.exe\n"),
+        _cliente_download(sha_texto="0" * 64 + "  Stark-Setup-0.12.0.exe\n"),
         executar=executados.append,
         pasta_temp=tmp_path,
         instalado=True,
@@ -297,8 +297,8 @@ def test_baixar_pelo_codigo_fonte_nao_baixa(tmp_path: Path) -> None:
 def test_baixar_url_adulterada_recusada(tmp_path: Path) -> None:
     adulterada = atualizacao.Atualizacao(
         versao=VERSAO_NOVA,
-        url_instalador="https://exemplo.com/Jarvis-Setup-0.12.0.exe",
-        url_sha256=_url(f"Jarvis-Setup-{VERSAO_NOVA}.exe.sha256.txt"),
+        url_instalador="https://exemplo.com/Stark-Setup-0.12.0.exe",
+        url_sha256=_url(f"Stark-Setup-{VERSAO_NOVA}.exe.sha256.txt"),
     )
     cliente = _cliente_download()
     resultado = atualizacao.baixar_e_instalar(
@@ -399,7 +399,7 @@ def test_ajudante_timeout_nao_trava_para_sempre() -> None:
 
 
 def test_lancar_ajudante_fora_da_pasta_do_app(tmp_path: Path) -> None:
-    instalador = tmp_path / "download" / "Jarvis-Setup-0.12.1.exe"
+    instalador = tmp_path / "download" / "Stark-Setup-0.12.1.exe"
     instalador.parent.mkdir()
     instalador.write_bytes(INSTALADOR)
     log = tmp_path / "dados" / "logs" / "atualizacao.log"
@@ -427,7 +427,7 @@ def test_lancar_ajudante_no_windows_sem_janela_preta(
 ) -> None:
     # Regressao: DETACHED_PROCESS deixava o cmd sem console e os filhos do script
     # (tasklist/find) abriam uma janela preta visivel na tela do usuario.
-    instalador = tmp_path / "download" / "Jarvis-Setup-0.13.1.exe"
+    instalador = tmp_path / "download" / "Stark-Setup-0.13.1.exe"
     instalador.parent.mkdir()
     instalador.write_bytes(INSTALADOR)
     chamadas: list[dict[str, Any]] = []
@@ -468,7 +468,7 @@ def test_log_registra_download_sha_e_ajudante(tmp_path: Path, _log_em_tmp: Path)
 def test_log_registra_erro_de_sha(tmp_path: Path, _log_em_tmp: Path) -> None:
     resultado = atualizacao.baixar_e_instalar(
         _atualizacao(),
-        _cliente_download(sha_texto="0" * 64 + "  Jarvis-Setup-0.12.0.exe\n"),
+        _cliente_download(sha_texto="0" * 64 + "  Stark-Setup-0.12.0.exe\n"),
         executar=lambda caminho: None,
         pasta_temp=tmp_path / "download",
         instalado=True,
@@ -480,8 +480,8 @@ def test_log_registra_erro_de_sha(tmp_path: Path, _log_em_tmp: Path) -> None:
 def test_limpeza_nao_apaga_download_recente(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    recente = tmp_path / "jarvis-atualizacao-recente"
-    antigo = tmp_path / "jarvis-atualizacao-antigo"
+    recente = tmp_path / "stark-atualizacao-recente"
+    antigo = tmp_path / "stark-atualizacao-antigo"
     recente.mkdir()
     antigo.mkdir()
     velho = time.time() - 7200
@@ -493,7 +493,7 @@ def test_limpeza_nao_apaga_download_recente(
 
 
 def test_ui_mostra_baixando_desabilitado_sem_clique_duplo() -> None:
-    orb = (Path(__file__).resolve().parents[1] / "src" / "jarvis" / "ui" / "orb.html").read_text(
+    orb = (Path(__file__).resolve().parents[1] / "src" / "stark" / "ui" / "orb.html").read_text(
         encoding="utf-8"
     )
     assert 'ocupar(btnAtualizarAgora, "Baixando atualização…")' in orb

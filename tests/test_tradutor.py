@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from jarvis import tradutor
-from jarvis.tradutor import GerenciadorTradutor
+from stark import tradutor
+from stark.tradutor import GerenciadorTradutor
 
 
 def _gerenciador(salvo: dict | None = None) -> tuple[GerenciadorTradutor, list[dict]]:

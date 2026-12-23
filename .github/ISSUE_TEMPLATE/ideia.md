@@ -5,9 +5,9 @@ title: "[ideia] "
 labels: ideia
 ---
 
-## O que você gostaria que o Jarvis fizesse
+## O que você gostaria que o Stark fizesse
 
-<!-- Ex.: "Jarvis, aumenta o volume" deveria aumentar o volume do Windows. -->
+<!-- Ex.: "Stark, aumenta o volume" deveria aumentar o volume do Windows. -->
 
 ## Por que isso ajudaria
 
@@ -18,7 +18,7 @@ labels: ideia
 ## Segurança
 
 <!--
-O Jarvis só faz ações de uma lista fechada (veja docs/SEGURANCA.md).
+O Stark só faz ações de uma lista fechada (veja docs/SEGURANCA.md).
 Se a ideia mexe em arquivos, apps ou no sistema: o que poderia dar errado
 e como evitar? Ex.: pedir confirmação, não funcionar em pastas do sistema.
 -->

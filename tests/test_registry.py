@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from jarvis.config import Settings
-from jarvis.tools import ToolRegistry, confirm_timeout_for
-from jarvis.tools.security import PathGuard
+from stark.config import Settings
+from stark.tools import ToolRegistry, confirm_timeout_for
+from stark.tools.security import PathGuard
 
 EXPECTED_NAMES = [
     "current_time",
@@ -314,7 +314,7 @@ def test_prazo_padrao_da_janela(settings: Settings) -> None:
 def test_registry_sem_confirm_usa_janela_com_prazo(
     settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import jarvis.os_integration.windows as windows
+    import stark.os_integration.windows as windows
 
     chamadas: list[float | None] = []
 

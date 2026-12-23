@@ -3,15 +3,15 @@ requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "jarvis-thx"
+name = "stark-thx"
 version = "0.25.0"
-description = "Jarvis: assistente de voz e texto em português com Gemini Live e uma lista fechada de ações seguras no Windows e no Linux."
+description = "Stark: assistente de voz e texto em português com Gemini Live e uma lista fechada de ações seguras no Windows e no Linux."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Theo Marques Melo" }]
-keywords = ["jarvis", "gemini", "assistente de voz", "ia"]
+keywords = ["stark", "gemini", "assistente de voz", "ia"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
@@ -38,14 +38,14 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/theo07119-beep/jarvis-thx"
-Issues = "https://github.com/theo07119-beep/jarvis-thx/issues"
+Repository = "https://github.com/theo07119-beep/stark-thx"
+Issues = "https://github.com/theo07119-beep/stark-thx/issues"
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]
 
 [project.scripts]
-jarvis = "jarvis.__main__:main"
+stark = "stark.__main__:main"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
@@ -54,8 +54,8 @@ package-dir = { "" = "src" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-jarvis = [
-    "ui/orb.html", "ui/jarvis.ico", "ui/visuais/*.js", "ui/amostras/*.wav", "ui/amostras/LEIA.md",
+stark = [
+    "ui/orb.html", "ui/stark.ico", "ui/visuais/*.js", "ui/amostras/*.wav", "ui/amostras/LEIA.md",
     "avisos/*.wav",
     "avisos/LEIA.md",
 ]

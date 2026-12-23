@@ -1,6 +1,6 @@
 # Changelog
 
-Todas as mudanças importantes do Jarvis ficam registradas aqui.
+Todas as mudanças importantes do Stark ficam registradas aqui.
 
 O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa
 [Versionamento Semântico](https://semver.org/lang/pt-BR/). O dia a dia do desenvolvimento está
@@ -35,17 +35,17 @@ em [docs/DIARIO.md](docs/DIARIO.md).
   (respiração e alongamento guiados, descrever imagem), internet (CEP, DDD,
   feriados, cotação de cripto, chuva nas próximas horas) e diversão (forca,
   quiz de capitais). Agora são **200 ferramentas**, todas grátis.
-- **Linux**: o Jarvis funciona no Linux além do Windows — pacote portátil
-  `Jarvis-Linux-<versão>.tar.gz` nas Releases (extrair e rodar, sem root),
-  dados em `~/.config/jarvis`, câmera via OpenCV, abrir apps pelo menu
+- **Linux**: o Stark funciona no Linux além do Windows — pacote portátil
+  `Stark-Linux-<versão>.tar.gz` nas Releases (extrair e rodar, sem root),
+  dados em `~/.config/stark`, câmera via OpenCV, abrir apps pelo menu
   (.desktop) e xdg-open, teclado/mouse via xdotool (X11; no Wayland ele
   explica o limite), bandeja, iniciar com o sistema, atalhos, lixeira
   freedesktop, confirmações com zenity/kdialog e atualização automática
   pelo pacote Linux com SHA-256.
-- **Chat por texto** na janela principal: escreva para o Jarvis e leia a
+- **Chat por texto** na janela principal: escreva para o Stark e leia a
   resposta na tela, sem precisar falar (acessibilidade para quem é mudo ou
   está sem microfone). As respostas também aparecem em texto sempre.
-- **Temas de cores** da interface (azul Jarvis, verde, roxo, vermelho,
+- **Temas de cores** da interface (azul Stark, verde, roxo, vermelho,
   dourado, rosa e claro) nas configurações ou por voz ("muda a cor pra
   roxo"), com a preferência salva.
 - **Mais visuais do orbe e perfis de voz**: novos visuais e 12 perfis de voz
@@ -65,7 +65,7 @@ em [docs/DIARIO.md](docs/DIARIO.md).
   dados da loja, agenda de clientes, vendas/pedidos, caixa do dia, estoque
   com aviso de estoque baixo e respostas prontas para o WhatsApp) agora são
   gratuitas para todo mundo, sem ativação nenhuma — é só falar. Os dados já
-  salvos em `%APPDATA%\Jarvis\comercio.json` continuam valendo. A aba
+  salvos em `%APPDATA%\Stark\comercio.json` continuam valendo. A aba
   **Comércios** da engrenagem virou a tela dessas funções, com o tutorial
   completo e um indicador simples e honesto de uso: quantos downloads o
   instalador já teve (contagem pública das releases no GitHub, com cache
@@ -113,7 +113,7 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Adicionado
 
-- **Controle do PC: o Jarvis agora digita pra você** (atrás da permissão
+- **Controle do PC: o Stark agora digita pra você** (atrás da permissão
   "Abrir, fechar e controlar programas", desligada por padrão): peça
   "abre o bloco de notas e digita minha lista" que ele abre o programa,
   espera a janela, clica nela e digita o texto exato, com acentos.
@@ -137,7 +137,7 @@ em [docs/DIARIO.md](docs/DIARIO.md).
   brincadeira), nome de pet, rimas, conversor de tempo, números primos e
   emoji do dia. Agora são **120 ferramentas** na lista fechada.
 - **Resposta fixa sobre o dono/criador**: perguntando "quem é seu dono?" ou
-  "quem te criou?", o Jarvis responde sempre a mesma frase, igual para todas
+  "quem te criou?", o Stark responde sempre a mesma frase, igual para todas
   as pessoas: "Meu dono e criador é o Theo Marques Melo, o Thx, um
   programador de 13 anos que me criou."
 
@@ -152,7 +152,7 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 - **Seção Memória das configurações** (engrenagem › Geral): não dá mais para
   ver nem apagar a memória clicando na tela. A memória agora só muda
-  conversando com o Jarvis: conte algo e ele guarda; peça "esquece..." para
+  conversando com o Stark: conte algo e ele guarda; peça "esquece..." para
   apagar; pergunte "o que você lembra de mim?" para ouvir a lista. As
   lembranças já guardadas continuam valendo normalmente.
 
@@ -162,7 +162,7 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 - **30 funções novas de diversão e utilidades rápidas** (tudo local, sem
   internet): piada, charada, fato curioso, cara ou coroa, rolar dado,
-  número aleatório, pedra-papel-tesoura contra o Jarvis, sorteio de nomes,
+  número aleatório, pedra-papel-tesoura contra o Stark, sorteio de nomes,
   trava-língua, frase motivacional, gerador de senha forte (só mostra, não
   salva), contar/inverter/transformar texto, soletrar, sortear cor, paleta
   de cores, idade exata, dias até uma data, dia da semana de uma data, IMC,
@@ -223,7 +223,7 @@ em [docs/DIARIO.md](docs/DIARIO.md).
   com a sua voz clonada, continua valendo a voz personalizada do ElevenLabs.
   Em compensação, são 30 vozes do Google para escolher.
 - Contas de IA (Groq, OpenRouter, OpenAI, Anthropic) geralmente pedem 18 anos:
-  a chave deve ser de um responsável. O Jarvis nunca traz chave embutida.
+  a chave deve ser de um responsável. O Stark nunca traz chave embutida.
 
 ## [0.15.0] - 2026-12-12
 
@@ -232,7 +232,7 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 - **Botão de mutar o microfone**: botão **Microfone** no topo da janela, ao
   lado do botão Câmera, com atalho **Ctrl+M**. Mutado, o botão fica vermelho
   escrito **Mutado** e o áudio do microfone **não vai** para a sessão (os
-  quadros são descartados, não é só baixar o volume); o Jarvis continua
+  quadros são descartados, não é só baixar o volume); o Stark continua
   falando e a câmera continua como estiver. Desmutar volta a ouvir na hora,
   sem reiniciar a sessão. O modelo é avisado em silêncio ao mutar/desmutar
   para não ficar esperando resposta, e a persona manda nunca fingir que
@@ -252,7 +252,7 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Adicionado
 
-- **O Jarvis enxerga pela webcam**: botão **Câmera** no topo da janela (e
+- **O Stark enxerga pela webcam**: botão **Câmera** no topo da janela (e
   interruptor na engrenagem › Geral). Ligando, ele passa a ver você, quem
   estiver com você e o que você mostrar para a câmera — pergunte "o que você
   está vendo?" ou "olha isso aqui". A janela mostra uma **prévia pequena** do
@@ -274,7 +274,7 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 - **Acordar com duas palmas não ficava na bandeja**: ligar o interruptor só
   valia depois de clicar em **Salvar e aplicar** — fechar o painel descartava
-  a opção e o X encerrava o Jarvis. Agora o interruptor (e a sensibilidade)
+  a opção e o X encerrava o Stark. Agora o interruptor (e a sensibilidade)
   valem **na hora**, a bandeja sobe imediatamente e a tela confirma
   ("Pronto! Feche a janela no X e bata duas palmas") ou avisa o motivo se a
   bandeja não subir. A bandeja passou a confirmar que o ícone ficou visível
@@ -288,7 +288,7 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 ### Corrigido
 
 - **Nome do criador**: o nome completo correto é **Theo Marques Melo** (Thx). A
-  biografia na aba Sobre, o que o Jarvis sabe sobre o criador, o instalador e a
+  biografia na aba Sobre, o que o Stark sabe sobre o criador, o instalador e a
   documentação foram corrigidos.
 
 ## [0.13.1] - 2026-12-11
@@ -297,7 +297,7 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 - **Janela preta durante a atualização automática**: ao clicar em **Atualizar agora**,
   uma janela de console preta (com título parecido com `find "5604"`) aparecia na tela
-  enquanto o ajudante esperava o Jarvis fechar. O ajudante agora é lançado com um
+  enquanto o ajudante esperava o Stark fechar. O ajudante agora é lançado com um
   console oculto herdado pelos comandos internos, então nenhuma janela aparece; a
   espera, os logs e a instalação silenciosa continuam iguais.
 
@@ -305,17 +305,17 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Adicionado
 
-- **Acordar com duas palmas**: ligando na engrenagem › Geral, o Jarvis fica escondido na
+- **Acordar com duas palmas**: ligando na engrenagem › Geral, o Stark fica escondido na
   bandeja do Windows (perto do relógio) e, ao ouvir duas palmas, abre a janela já com a
-  sessão de voz ouvindo — igual ao Jarvis do Homem de Ferro. Fechar a janela (X) esconde
-  na bandeja; o menu do ícone tem **Abrir Jarvis**, ligar/desligar as palmas e **Sair de
+  sessão de voz ouvindo — igual ao Stark do Homem de Ferro. Fechar a janela (X) esconde
+  na bandeja; o menu do ícone tem **Abrir Stark**, ligar/desligar as palmas e **Sair de
   verdade**. Clicar no atalho de novo também mostra a janela escondida.
 - **Privacidade da escuta**: a detecção das palmas é 100% local (transientes curtos de
   banda larga, com rejeição de fala, teclado, porta e ruído contínuo) — nada é gravado,
   salvo ou enviado, e o assistente de voz (que fala com o Google) fica **desligado**
   enquanto a janela está escondida. Sensibilidade ajustável (baixa/média/alta).
 - **Iniciar com o Windows** (engrenagem › Geral): grava a chave `Run` do usuário atual
-  (sem administrador, reversível) para o Jarvis já nascer escondido na bandeja, de
+  (sem administrador, reversível) para o Stark já nascer escondido na bandeja, de
   prontidão. As duas opções começam **desligadas**.
 - Novas dependências gratuitas só no Windows: `pystray` e `Pillow` (ícone da bandeja).
 
@@ -325,12 +325,12 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 ### Corrigido
 
 - **Atualização automática que fechava sem atualizar**: o instalador silencioso começava
-  com o Jarvis ainda aberto e, por causa do `AppMutex`, desistia sem instalar nada e sem
+  com o Stark ainda aberto e, por causa do `AppMutex`, desistia sem instalar nada e sem
   reabrir o programa. O instalador não usa mais `AppMutex` (o Restart Manager fecha o
-  Jarvis aberto, instala por cima e reabre atualizado, preservando `%APPDATA%\Jarvis`) e o
-  aplicativo agora lança um ajudante destacado que espera o Jarvis fechar (até 30 segundos)
+  Stark aberto, instala por cima e reabre atualizado, preservando `%APPDATA%\Stark`) e o
+  aplicativo agora lança um ajudante destacado que espera o Stark fechar (até 30 segundos)
   antes de rodar o instalador. Cada tentativa grava diagnóstico em
-  `%APPDATA%\Jarvis\logs\atualizacao.log` (e o log do instalador em `instalador.log`).
+  `%APPDATA%\Stark\logs\atualizacao.log` (e o log do instalador em `instalador.log`).
   Ao clicar em **Atualizar agora**, o botão mostra "Baixando atualização…" desabilitado,
   sem clique duplo.
 
@@ -338,27 +338,27 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Adicionado
 
-- **Biografia do criador**: a aba Sobre mostra quem criou o Jarvis — Theo Marques Melo (Thx),
+- **Biografia do criador**: a aba Sobre mostra quem criou o Stark — Theo Marques Melo (Thx),
   13 anos (faz 14 em 14 de fevereiro), gosta de programar e já fez cursos de programação,
-  TEA nível 1, QI 128 — e o Jarvis sabe responder se perguntarem quem o criou.
+  TEA nível 1, QI 128 — e o Stark sabe responder se perguntarem quem o criou.
 
-- **Memória persistente**: o Jarvis guarda coisas simples que você conta (nome, cidade,
-  gostos) em `%APPDATA%\Jarvis\memoria.json` e lembra mesmo depois de fechar e abrir o
+- **Memória persistente**: o Stark guarda coisas simples que você conta (nome, cidade,
+  gostos) em `%APPDATA%\Stark\memoria.json` e lembra mesmo depois de fechar e abrir o
   programa. Novas ferramentas da lista fechada: `lembrar`, `esquecer` e `o_que_voce_lembra`
   (funcionam de cara, sem permissão de arquivos — só tocam a pasta de dados do próprio
-  Jarvis). Na engrenagem › Geral › **Memória** dá para ver tudo que ele lembra e apagar um
+  Stark). Na engrenagem › Geral › **Memória** dá para ver tudo que ele lembra e apagar um
   item ou tudo. Limites: até 100 fatos curtos; arquivo corrompido não quebra nada.
 - **12 vozes novas do Google** (20 no total): Achernar, Algenib, Autonoe, Callirhoe,
   Enceladus, Gacrux, Iapetus, Laomedeia, Pulcherrima, Sadaltager, Sulafat e Umbriel. Ao
   clicar em **Ouvir** numa voz nova, a amostra é gerada na hora com o TTS do Gemini usando
-  a sua própria chave e guardada em `%APPDATA%\Jarvis\amostras\` para as próximas vezes
+  a sua própria chave e guardada em `%APPDATA%\Stark\amostras\` para as próximas vezes
   (sem chave ou sem internet, o botão avisa em vez de sumir).
 
 ### Alterado
 
 - **Design renovado** da janela e das configurações: cartões de vidro com brilho suave,
   cantos arredondados, abas em pílula, interruptores e botões mais refinados, faixa de
-  atualização animada e barras de rolagem discretas — mesma identidade Jarvis (escuro,
+  atualização animada e barras de rolagem discretas — mesma identidade Stark (escuro,
   brilho ciano/verde), sem nenhuma URL externa na página.
 
 ### Adicionado
@@ -366,35 +366,35 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 - **Atualização automática (0.11.0).** O programa instalado procura versão nova ao abrir
   (interruptor na engrenagem › Sobre › Atualizações, ligado por padrão) e avisa na janela;
   **Atualizar agora** baixa o instalador da release mais recente do repositório oficial
-  (theo07119-beep/jarvis-thx), confere o SHA-256 publicado antes de executar qualquer
+  (theo07119-beep/stark-thx), confere o SHA-256 publicado antes de executar qualquer
   coisa, instala em silêncio por cima e reabre já atualizado, preservando as
-  configurações em `%APPDATA%\Jarvis`. Na aba Sobre também há o botão **Verificar
+  configurações em `%APPDATA%\Stark`. Na aba Sobre também há o botão **Verificar
   atualizações**. Rodando pelo código-fonte, nada é baixado. Vale a partir da 0.11.0:
   quem está na 0.10.0 instala esta uma vez pelo instalador e depois recebe as próximas
   sozinho.
-- Versão 0.11.0 (`pyproject.toml` e `jarvis/__init__.py`).
+- Versão 0.11.0 (`pyproject.toml` e `stark/__init__.py`).
 
 - **Ferramentas de YouTube.** Seis ferramentas novas (todas começam desligadas, na permissão "Abrir sites, pesquisar e YouTube"): `ideia_video`, `titulo_video`, `roteiro_shorts`, `descricao_hashtags`, `abrir_youtube_studio` e `abrir_meu_canal` (abre o canal configurado na engrenagem › Geral › "Seu canal no YouTube"). O roteiro e as ideias podem ser salvos num `.md` novo com `create_text_file` (nunca sobrescreve).
 - **Mais YouTube.** Três ferramentas novas na mesma permissão: `ideia_thumbnail` (5 textos curtos para thumbnail), `roteiro_video_longo` (roteiro de 8 a 10 minutos) e `planejar_semana` (plano de 1 semana: 3 Shorts + 1 vídeo longo).
-- **Ferramentas gerais.** `resumir_texto` e `traduzir` (na permissão "Abrir sites, pesquisar e YouTube") e `anotar` (salva anotações com data e hora em `Documentos/Jarvis/anotacoes.md`, acrescentando no final; exige Arquivos em "Ler e gravar").
-- **Modo YouTube.** Opção nova na engrenagem › Geral: com ele ligado, o Jarvis responde já pensando no seu canal — ideias, títulos e roteiros de Shorts sem precisar pedir o modo. Vale depois de "Salvar e aplicar".
-- **Guia do Jarvis** em `docs/guia/index.html`: passo a passo interativo para quem não programa,
+- **Ferramentas gerais.** `resumir_texto` e `traduzir` (na permissão "Abrir sites, pesquisar e YouTube") e `anotar` (salva anotações com data e hora em `Documentos/Stark/anotacoes.md`, acrescentando no final; exige Arquivos em "Ler e gravar").
+- **Modo YouTube.** Opção nova na engrenagem › Geral: com ele ligado, o Stark responde já pensando no seu canal — ideias, títulos e roteiros de Shorts sem precisar pedir o modo. Vale depois de "Salvar e aplicar".
+- **Guia do Stark** em `docs/guia/index.html`: passo a passo interativo para quem não programa,
   do download até a primeira conversa (instalação, aviso do Windows, chave grátis, primeira
   configuração, permissões, o que pedir e o que fazer se algo der errado).
-- **Curso "Por dentro do Jarvis"** em `docs/curso/index.html`: 6 módulos interativos, em
-  português e para quem não programa, mostrando como o Jarvis funciona por dentro (com
+- **Curso "Por dentro do Stark"** em `docs/curso/index.html`: 6 módulos interativos, em
+  português e para quem não programa, mostrando como o Stark funciona por dentro (com
   animações, conversas entre as peças, código explicado e quizzes).
-- README: seções "Curso: como o Jarvis funciona por dentro" e "Ideias para contribuir" (modo
+- README: seções "Curso: como o Stark funciona por dentro" e "Ideias para contribuir" (modo
   local com Whisper, Ollama e Piper).
-- Log detalhado ao rodar pelo código: o que a pessoa disse, o que o Jarvis respondeu e cada ação
+- Log detalhado ao rodar pelo código: o que a pessoa disse, o que o Stark respondeu e cada ação
   com argumentos, resultado e tempo (`JARVIS_LOG_DETALHADO`).
 
 ### Corrigido
 
-- O Jarvis abria a Calculadora (e outros apps modernos do Windows) mas não a via para listar ou
+- O Stark abria a Calculadora (e outros apps modernos do Windows) mas não a via para listar ou
   fechar: a janela desses apps pertence ao `ApplicationFrameHost.exe`, que é protegido. Agora ele
   acha o processo real dentro da moldura.
-- O Jarvis dizia "fechando" depois de já ter fechado; agora confirma no passado. Contas: ele faz
+- O Stark dizia "fechando" depois de já ter fechado; agora confirma no passado. Contas: ele faz
   a conta e diz o resultado.
 - docs/ARQUITETURA.md: 17 métodos na ponte da janela, 6 passos no assistente e 5 abas.
 
@@ -403,7 +403,7 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 ### Adicionado
 
 - **Permissões.** Aba nova **Permissões** na engrenagem e um passo novo no assistente da
-  primeira vez (agora são 6). **Tudo começa desligado**, inclusive para quem já usava o Jarvis.
+  primeira vez (agora são 6). **Tudo começa desligado**, inclusive para quem já usava o Stark.
   Arquivos em 4 níveis (Nenhum / Só ler / Ler e gravar / Ler, gravar e excluir — apagar continua
   pedindo o clique em "Sim"), mais Abrir e fechar programas, Abrir sites e pesquisar, Preparar
   e-mails e Outros discos. A checagem é feita na hora de cada ação e vale sem reiniciar. Lista
@@ -413,22 +413,22 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 - **Documento do Word** (`write_word_document`): cria um `.docx` novo (nunca sobrescreve) e
   abre no Word.
 - **E-mail pronto para enviar** (`draft_email`): abre no programa de e-mail padrão ou como
-  rascunho `.eml`. O Jarvis nunca envia.
+  rascunho `.eml`. O Stark nunca envia.
 - **Nunca fica mudo esperando:** se o Google não responder em 12 s depois da fala, ou a internet
-  cair, o Jarvis toca uma fala já gravada ("Desculpe, estou tendo problemas com a sua
+  cair, o Stark toca uma fala já gravada ("Desculpe, estou tendo problemas com a sua
   internet...") na voz escolhida, no máximo uma vez a cada 30 s, e reconecta sozinho. Funciona
   sem internet. Se o ElevenLabs falhar, avisa com uma fala gravada e continua na voz do Google.
 - Script `scripts/gerar_avisos_voz.py` para gerar as falas de aviso.
 
 ### Corrigido
 
-- O Jarvis podia travar ao fechar microfone ou alto-falante com o driver preso; reabrir deixava o
+- O Stark podia travar ao fechar microfone ou alto-falante com o driver preso; reabrir deixava o
   aparelho anterior aberto; um `print` com emoji em terminal sem UTF-8 derrubava a sessão; erro
   na janela durante uma queda matava o laço; conectar não tinha tempo máximo; ferramenta com erro
   inesperado não devolvia resposta à IA; reconexão podia entrar em laço rápido sem fim.
 - Segurança (teste de ataque da rodada): PDF malicioso pequeno que prendia a CPU (agora a
   leitura tem prazo próprio e para de verdade); Word por caminho relativo podia escapar de
-  "Outros discos"; texto de arquivo lido não pode mais mandar o Jarvis abrir dezenas de sites ou
+  "Outros discos"; texto de arquivo lido não pode mais mandar o Stark abrir dezenas de sites ou
   vazar conteúdo pelo endereço (sites só http/https, endereço e pesquisa com limite, no máximo 8
   ações por pedido, e a IA é instruída a tratar texto de arquivo como informação, nunca como ordem).
 
@@ -438,9 +438,9 @@ em [docs/DIARIO.md](docs/DIARIO.md).
   no meio e não começam com `AIza`; a tela de configuração dizia "Essa chave não parece
   completa" para todas elas. O formato novo é aceito (o antigo continua valendo) e também é
   apagado do log.
-- **Jarvis mudo com o ElevenLabs.** Se o senhor interrompesse no meio de uma frase (ou o
+- **Stark mudo com o ElevenLabs.** Se o senhor interrompesse no meio de uma frase (ou o
   cliente do ElevenLabs desse um erro inesperado), a fila de áudio da frase nunca terminava e
-  o Jarvis parava de falar até reiniciar. Agora a fila sempre fecha; erro inesperado cai para
+  o Stark parava de falar até reiniciar. Agora a fila sempre fecha; erro inesperado cai para
   a voz do Google, como os outros erros do ElevenLabs.
 - **Python 3.11.** Parar o assistente usava um parâmetro que só existe no 3.12
   (`shutdown_default_executor(timeout=...)`); no 3.11 o fechamento agora espera no máximo 3 s
@@ -451,7 +451,7 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 - README: seção **Permissões da chave do ElevenLabs** (Text to Speech e Voices: read, como
   liberar numa chave nova ou já existente) e três linhas novas em Problemas comuns.
 - Mensagens que aparecem para a pessoa com acento e mais claras: perda de conexão ("Senhor,
-  perdi a conexão. Tento de novo em 4 s…"), troca para a voz do Google, "O Jarvis já está
+  perdi a conexão. Tento de novo em 4 s…"), troca para a voz do Google, "O Stark já está
   aberto", chave ausente e criação do atalho.
 - Persona: "assistente pessoal **de** {nome}".
 - Vozes do Google mostram o gênero (ex.: "Masculina, grave e calma"), conferido na
@@ -482,18 +482,18 @@ Correção das falhas encontradas no teste de ataque de 25/11/2026 (regras compl
   executáveis do PATH/pasta atual nem `cmd`, `powershell`, `regedit`, `mshta`, `logoff`,
   `shutdown` e afins, mesmo com atalho (o alvo do `.lnk` é conferido).
 - **`close_app`** exige 3 letras, casa por palavra inteira, pergunta quando casa mais de um
-  programa, força só um por vez e protege o próprio Jarvis e mais processos do Windows.
+  programa, força só um por vez e protege o próprio Stark e mais processos do Windows.
 - **Apagar**: nenhuma outra alteração de arquivo enquanto a janela está aberta; se o item mudar
   até o clique, nada é apagado; pendrive e rede (sem Lixeira) são recusados.
 - Pastas pessoais inteiras (Documentos, Área de Trabalho, a pasta do usuário…) não são movidas
   nem apagadas.
 - **Janela**: a ponte do pywebview não expõe mais `__globals__`/closures (a página não alcança
   o Python), `LINKS` é somente leitura e só abre `https://` da lista; o `orb.html` ganhou CSP.
-- Cópia limitada a 2 GB / 20 mil itens; quando uma ação passa do tempo, o Jarvis avisa que
+- Cópia limitada a 2 GB / 20 mil itens; quando uma ação passa do tempo, o Stark avisa que
   ela pode ter terminado e pede para conferir antes de repetir.
 - O log apaga o valor exato das chaves em uso, de qualquer formato.
 - Build com versões fixas (`packaging/requirements-build.txt` + `pip check`); o instalador
-  recusa `/DIR=` fora de `%LOCALAPPDATA%\Programs\Jarvis` e o desinstalador não apaga pasta
+  recusa `/DIR=` fora de `%LOCALAPPDATA%\Programs\Stark` e o desinstalador não apaga pasta
   inesperada.
 
 ### Adicionado
@@ -520,10 +520,10 @@ Correção das falhas encontradas no teste de ataque de 25/11/2026 (regras compl
   ElevenLabs sem apagar a chave do ElevenLabs.
 - Aviso **"Atualizar chave"** na janela quando o Google recusa a chave; o assistente para em
   vez de ficar reconectando.
-- Chaves salvas pela janela em `%APPDATA%\Jarvis\.env` (`~/.config/jarvis/.env` fora do
+- Chaves salvas pela janela em `%APPDATA%\Stark\.env` (`~/.config/stark/.env` fora do
   Windows), com escrita atômica e só caracteres seguros.
-- **Instalador para Windows** (`Jarvis-Setup-<versão>.exe`): PyInstaller (pasta onedir, sem
-  console) + Inno Setup 6, sem pedir administrador, em `%LOCALAPPDATA%\Programs\Jarvis`, com
+- **Instalador para Windows** (`Stark-Setup-<versão>.exe`): PyInstaller (pasta onedir, sem
+  console) + Inno Setup 6, sem pedir administrador, em `%LOCALAPPDATA%\Programs\Stark`, com
   atalhos na Área de Trabalho e no Menu Iniciar. O desinstalador pergunta antes de apagar as
   configurações. `packaging/build.ps1` gera tudo num comando e mostra o SHA-256.
 - `scripts/gerar_amostras_voz.py`: gera as amostras das 8 vozes com o TTS do Gemini.
@@ -534,15 +534,15 @@ Correção das falhas encontradas no teste de ataque de 25/11/2026 (regras compl
 
 ### Mudado
 
-- `jarvis` (modo orb) **abre a janela mesmo sem chave**, para ela mesma pedir a configuração.
+- `stark` (modo orb) **abre a janela mesmo sem chave**, para ela mesma pedir a configuração.
   Os modos `--modo voz` e `--modo texto` continuam exigindo a chave.
 - Ordem de leitura das configurações: variáveis de ambiente > `.env` do projeto >
-  `%APPDATA%\Jarvis\.env`; para voz, nome e fone, depois disso vale a escolha da janela
+  `%APPDATA%\Stark\.env`; para voz, nome e fone, depois disso vale a escolha da janela
   (`preferencias.json`) e, por fim, o padrão.
 - No programa instalado não existe `.env` de projeto, e os logs ficam em
-  `%APPDATA%\Jarvis\logs\jarvis.log`.
+  `%APPDATA%\Stark\logs\stark.log`.
 - A janela recebe só uma ponte com 15 funções (`ponte_js`), e não o objeto da API inteiro.
-- A pasta das configurações (`%APPDATA%\Jarvis`) passou a ser protegida contra as ações da IA.
+- A pasta das configurações (`%APPDATA%\Stark`) passou a ser protegida contra as ações da IA.
 - O log apaga chaves de API de qualquer texto antes de gravar.
 - `.env` lido à mão aceita UTF-8 com BOM, UTF-16 e ANSI (Bloco de Notas/PowerShell).
 - **README reescrito**: caminho 1 (instalador, para leigos) e caminho 2 (código, Python 3.12);
@@ -578,8 +578,8 @@ Correção das falhas encontradas no teste de ataque de 25/11/2026 (regras compl
 ### Adicionado
 
 - **Visuais escolhíveis**: 7 visuais para a janela (globo, córtex, reator, holograma, mapa,
-  esfera, aura), tela "Escolha o visual do Jarvis" com prévia animada e botão "Trocar visual".
-- Escolha salva fora do projeto, em `%APPDATA%\Jarvis\preferencias.json`.
+  esfera, aura), tela "Escolha o visual do Stark" com prévia animada e botão "Trocar visual".
+- Escolha salva fora do projeto, em `%APPDATA%\Stark\preferencias.json`.
 - `JARVIS_VISUAL` no `.env` para forçar um visual.
 - Painéis com dados reais: conversa, volume do microfone, latência até cada resposta,
   ações executadas, linha do tempo dos estados, ranking de ferramentas.
@@ -593,16 +593,16 @@ Correção das falhas encontradas no teste de ataque de 25/11/2026 (regras compl
 
 ### Adicionado
 
-- Projeto reorganizado em pacote (`src/jarvis`), com o comando `jarvis`, testes com pytest,
+- Projeto reorganizado em pacote (`src/stark`), com o comando `stark`, testes com pytest,
   lint com ruff e documentação em `docs/`.
 - Modo voz em tempo real com o Gemini Live, modo texto no terminal e lista fechada de ações
   no Windows (apps, sites, arquivos e pastas, Lixeira com confirmação manual).
-- Janela animada (orb) com pywebview e atalho na Área de Trabalho (`jarvis --criar-atalho`).
+- Janela animada (orb) com pywebview e atalho na Área de Trabalho (`stark --criar-atalho`).
 - Voz opcional do ElevenLabs (o Gemini ouve e pensa, o ElevenLabs fala), com volta automática
   para a voz do Google se falhar.
 
-[Não publicado]: https://github.com/theo07119-beep/jarvis-thx/compare/v0.8.0...HEAD
-[0.8.0]: https://github.com/theo07119-beep/jarvis-thx/compare/v0.7.0...v0.8.0
-[0.7.0]: https://github.com/theo07119-beep/jarvis-thx/compare/v0.6.0...v0.7.0
-[0.6.0]: https://github.com/theo07119-beep/jarvis-thx/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/theo07119-beep/jarvis-thx/releases/tag/v0.5.0
+[Não publicado]: https://github.com/theo07119-beep/stark-thx/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/theo07119-beep/stark-thx/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/theo07119-beep/stark-thx/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/theo07119-beep/stark-thx/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/theo07119-beep/stark-thx/releases/tag/v0.5.0

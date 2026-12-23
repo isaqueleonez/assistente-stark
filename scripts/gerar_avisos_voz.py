@@ -1,7 +1,7 @@
-"""Gera os avisos gravados do Jarvis (WAV) com o TTS do Gemini.
+"""Gera os avisos gravados do Stark (WAV) com o TTS do Gemini.
 
 Roda UMA vez, antes do build do instalador. Os avisos tocam sem internet quando algo da
-errado e vao junto no pacote (src/jarvis/avisos/):
+errado e vao junto no pacote (src/stark/avisos/):
 
 - internet_<Voz>.wav, uma para cada voz do Google (8 arquivos);
 - elevenlabs_Charon.wav (a voz personalizada falhou; sempre na voz Charon).
@@ -34,7 +34,7 @@ from types import ModuleType
 from typing import Any
 
 RAIZ_PROJETO = Path(__file__).resolve().parents[1]
-PASTA_AVISOS = RAIZ_PROJETO / "src" / "jarvis" / "avisos"
+PASTA_AVISOS = RAIZ_PROJETO / "src" / "stark" / "avisos"
 
 
 def _carregar_amostras() -> ModuleType:
@@ -62,7 +62,7 @@ PAUSA_PADRAO_S: float = amostras.PAUSA_PADRAO_S
 ESPERA_COTA_S: float = amostras.ESPERA_COTA_S
 TAXA_ESPERADA = 24_000
 
-# Mesmos textos de jarvis/avisos.py (o teste confere que batem).
+# Mesmos textos de stark/avisos.py (o teste confere que batem).
 TEXTO_INTERNET = (
     "Desculpe, estou tendo problemas com a sua internet. Aguarde um momento ou tente daqui a pouco."
 )
@@ -130,19 +130,19 @@ def gerar_audio(cliente: Any, modelo: str, voz: str, frase: str) -> tuple[bytes,
 
 
 def conferir_formato(arquivo: Path) -> None:
-    """O Jarvis so toca aviso PCM 16-bit 24 kHz mono: outro formato vira erro aqui."""
+    """O Stark so toca aviso PCM 16-bit 24 kHz mono: outro formato vira erro aqui."""
     with wave.open(str(arquivo), "rb") as w:
         formato = (w.getnchannels(), w.getsampwidth(), w.getframerate())
     if formato != (1, 2, TAXA_ESPERADA):
         raise ValueError(
-            f"formato {formato} (canais, bytes, taxa); o Jarvis precisa de (1, 2, 24000)"
+            f"formato {formato} (canais, bytes, taxa); o Stark precisa de (1, 2, 24000)"
         )
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="gerar_avisos_voz",
-        description="Gera os avisos gravados (internet e ElevenLabs) do Jarvis.",
+        description="Gera os avisos gravados (internet e ElevenLabs) do Stark.",
     )
     parser.add_argument(
         "--vozes",
@@ -192,7 +192,7 @@ def main(argv: Sequence[str] | None = None, cliente: Any = None) -> int:
         if not chave:
             print(
                 "Erro: nao encontrei a GEMINI_API_KEY. Defina a variavel de ambiente, ponha no "
-                ".env do projeto ou configure o Jarvis pela janela e rode de novo.",
+                ".env do projeto ou configure o Stark pela janela e rode de novo.",
                 file=sys.stderr,
             )
             return 2

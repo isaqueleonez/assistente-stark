@@ -6,8 +6,8 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from jarvis.tools.financas_tools import DICAS_FIXAS, FinancasTools
-from jarvis.tools.tempo_tools import TempoTools
+from stark.tools.financas_tools import DICAS_FIXAS, FinancasTools
+from stark.tools.tempo_tools import TempoTools
 
 
 def _esperar(condicao, limite: float = 3.0) -> bool:
@@ -123,9 +123,9 @@ def test_lembrete_grava_lista_apaga_e_sobrevive(tmp_path: Path) -> None:
     tempo = TempoTools(pasta=tmp_path, tocar=lambda: None)
     resposta = tempo.criar_lembrete("tomar água", 30)
     assert "tomar água" in resposta
-    assert "só toca com o Jarvis aberto" in resposta
+    assert "só toca com o Stark aberto" in resposta
     assert "tomar água" in tempo.listar_lembretes()
-    # Nova instancia (fechou e abriu o Jarvis) enxerga o lembrete salvo.
+    # Nova instancia (fechou e abriu o Stark) enxerga o lembrete salvo.
     outro = TempoTools(pasta=tmp_path, tocar=lambda: None)
     assert "tomar água" in outro.listar_lembretes()
     assert "apagado" in outro.apagar_lembrete("água")

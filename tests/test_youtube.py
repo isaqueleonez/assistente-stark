@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from jarvis.config import Settings
-from jarvis.tools import ToolRegistry, permissoes
-from jarvis.tools.youtube_tools import CANAL_PADRAO_URL, STUDIO_URL, YouTubeTools
+from stark.config import Settings
+from stark.tools import ToolRegistry, permissoes
+from stark.tools.youtube_tools import CANAL_PADRAO_URL, STUDIO_URL, YouTubeTools
 
 TEMA = "placa de vídeo barata"
 DESLIGADO = {

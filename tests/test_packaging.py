@@ -18,11 +18,11 @@ import pytest
 
 RAIZ = Path(__file__).resolve().parents[1]
 PACKAGING = RAIZ / "packaging"
-SPEC = PACKAGING / "jarvis.spec"
-ISS = PACKAGING / "jarvis.iss"
+SPEC = PACKAGING / "stark.spec"
+ISS = PACKAGING / "stark.iss"
 BUILD = PACKAGING / "build.ps1"
 SCRIPT = RAIZ / "scripts" / "gerar_amostras_voz.py"
-UI = RAIZ / "src" / "jarvis" / "ui"
+UI = RAIZ / "src" / "stark" / "ui"
 
 CHAVE_FALSA = "AIzaSyTESTE_chave_super_secreta_1234567890"
 
@@ -98,10 +98,10 @@ def test_spec_e_python_valido() -> None:
 
 def test_spec_referencia_arquivos_que_existem() -> None:
     texto = _ler(SPEC)
-    for trecho in ('"orb.html"', '"visuais"', '"jarvis.ico"', '"amostras"', "jarvis_entry.py"):
+    for trecho in ('"orb.html"', '"visuais"', '"stark.ico"', '"amostras"', "jarvis_entry.py"):
         assert trecho in texto
     assert (UI / "orb.html").is_file()
-    assert (UI / "jarvis.ico").is_file()
+    assert (UI / "stark.ico").is_file()
     assert list((UI / "visuais").glob("*.js"))
     assert (UI / "amostras" / "LEIA.md").is_file()
     assert (PACKAGING / "jarvis_entry.py").is_file()
@@ -111,7 +111,7 @@ def test_spec_onedir_sem_console_e_coleta_dependencias() -> None:
     texto = _ler(SPEC)
     assert "console=False" in texto
     assert "COLLECT(" in texto  # onedir
-    assert 'name="Jarvis"' in texto
+    assert 'name="Stark"' in texto
     for pacote in ("google.genai", "webview", "send2trash", "pyaudio"):
         assert f'"{pacote}"' in texto
     assert "webview.platforms.edgechromium" in texto
@@ -121,7 +121,7 @@ def test_spec_onedir_sem_console_e_coleta_dependencias() -> None:
 def test_entry_chama_main() -> None:
     texto = _ler(PACKAGING / "jarvis_entry.py")
     ast.parse(texto)
-    assert "from jarvis.__main__ import main" in texto
+    assert "from stark.__main__ import main" in texto
 
 
 # ------------------------------------------------------------------ Inno Setup
@@ -130,7 +130,7 @@ def test_entry_chama_main() -> None:
 def test_iss_sem_admin_e_na_pasta_do_usuario() -> None:
     texto = _ler(ISS)
     assert re.search(r"^PrivilegesRequired=lowest\s*$", texto, re.MULTILINE)
-    assert re.search(r"^DefaultDirName=\{localappdata\}\\Programs\\Jarvis\s*$", texto, re.MULTILINE)
+    assert re.search(r"^DefaultDirName=\{localappdata\}\\Programs\\Stark\s*$", texto, re.MULTILINE)
     assert "BrazilianPortuguese.isl" in texto
     assert "AppVersion={#AppVersion}" in texto
     assert "#ifndef AppVersion" in texto
@@ -153,7 +153,7 @@ def test_iss_nao_apaga_configuracao_sem_perguntar() -> None:
         assert "appdata" not in linha.lower()
     assert 'Name: "{app}"' in secao
     codigo = _secao(texto, "Code")
-    assert "{userappdata}\\Jarvis" in codigo
+    assert "{userappdata}\\Stark" in codigo
     # O DelTree so roda dentro do "if MsgBox(...) = IDYES".
     assert codigo.index("MsgBox(") < codigo.index("IDYES") < codigo.index("DelTree(")
     assert "MB_DEFBUTTON2" in codigo  # "Nao" e o botao padrao
@@ -171,8 +171,8 @@ def test_iss_pasta_fixa_porque_o_desinstalador_apaga_app_inteiro() -> None:
 
 def test_build_referencia_spec_iss_e_versao() -> None:
     texto = _ler(BUILD)
-    assert "jarvis.spec" in texto
-    assert "jarvis.iss" in texto
+    assert "stark.spec" in texto
+    assert "stark.iss" in texto
     assert "pyproject.toml" in texto
     assert "/DAppVersion=" in texto
     assert "ISCC.exe" in texto
@@ -202,11 +202,11 @@ def test_script_importa_sem_chave_e_tem_opcoes(gerador: ModuleType, sem_chave: N
     assert "--vozes" in ajuda
     assert "--modelo" in ajuda
     assert len(gerador.VOZES) == 30 and gerador.VOZES[:2] == ("Charon", "Puck")
-    assert gerador.FRASE == "Olá, senhor. Eu sou o Jarvis, seu assistente pessoal."
+    assert gerador.FRASE == "Olá, senhor. Eu sou o Stark, seu assistente pessoal."
 
 
 def test_vozes_do_script_batem_com_jarvis_vozes(gerador: ModuleType) -> None:
-    vozes = pytest.importorskip("jarvis.vozes")
+    vozes = pytest.importorskip("stark.vozes")
     texto = Path(vozes.__file__).read_text(encoding="utf-8")
     for voz in gerador.VOZES:
         assert f'"{voz}"' in texto
@@ -378,7 +378,7 @@ def test_gerar_icone_ico_valido_multi_tamanho(gerador_icone: ModuleType, tmp_pat
     import struct
     import zlib
 
-    destino = tmp_path / "jarvis.ico"
+    destino = tmp_path / "stark.ico"
     assert gerador_icone.main(["--saida", str(destino)]) == 0
     dados = destino.read_bytes()
     reservado, tipo, quantidade = struct.unpack_from("<HHH", dados, 0)
@@ -408,7 +408,7 @@ def test_gerar_icone_ico_valido_multi_tamanho(gerador_icone: ModuleType, tmp_pat
 
 
 def test_gerar_icone_nao_sobrescreve_sem_forcar(gerador_icone: ModuleType, tmp_path: Path) -> None:
-    destino = tmp_path / "jarvis.ico"
+    destino = tmp_path / "stark.ico"
     destino.write_bytes(b"icone antigo")
     assert gerador_icone.main(["--saida", str(destino)]) == 0
     assert destino.read_bytes() == b"icone antigo"
@@ -419,13 +419,13 @@ def test_gerar_icone_nao_sobrescreve_sem_forcar(gerador_icone: ModuleType, tmp_p
 def test_build_gera_icone_se_faltar() -> None:
     texto = _ler(BUILD)
     assert "gerar_icone.py" in texto
-    assert "jarvis.ico" in texto
+    assert "stark.ico" in texto
 
 
 def test_iss_atualizacao_silenciosa_nao_aborta_com_app_aberto() -> None:
     texto = _ler(ISS)
     setup = _secao(texto, "Setup")
-    # Sem AppMutex: era ele que fazia o instalador silencioso desistir com o Jarvis aberto.
+    # Sem AppMutex: era ele que fazia o instalador silencioso desistir com o Stark aberto.
     assert not re.search(r"^AppMutex=", setup, re.MULTILINE)
     assert re.search(r"^CloseApplications=yes\s*$", setup, re.MULTILINE)
     assert re.search(r"^RestartApplications=yes\s*$", setup, re.MULTILINE)
@@ -438,7 +438,7 @@ def test_iss_atualizacao_silenciosa_nao_aborta_com_app_aberto() -> None:
 def test_atualizar_preserva_todos_os_dados_do_usuario() -> None:
     """0.18.0: memoria, preferencias, financas e conexoes sobrevivem a atualizacao.
 
-    Os dados vivem em %APPDATA%\\Jarvis; o programa, em {localappdata}\\Programs\\Jarvis.
+    Os dados vivem em %APPDATA%\\Stark; o programa, em {localappdata}\\Programs\\Stark.
     Instalar/atualizar so escreve na pasta do programa. O unico DelTree da pasta de
     dados fica na desinstalacao MANUAL, atras de pergunta com "Nao" padrao, e nunca
     roda no modo silencioso (o da atualizacao automatica).
@@ -461,8 +461,8 @@ def test_atualizar_preserva_todos_os_dados_do_usuario() -> None:
     assert codigo.index("not UninstallSilent") < codigo.index("DelTree(")
     assert "MB_DEFBUTTON2" in codigo
     # O atualizador em Python so limpa a pasta TEMPORARIA de download.
-    atualizacao = (RAIZ / "src" / "jarvis" / "atualizacao.py").read_text(encoding="utf-8")
-    assert 'glob("jarvis-atualizacao-*")' in atualizacao
+    atualizacao = (RAIZ / "src" / "stark" / "atualizacao.py").read_text(encoding="utf-8")
+    assert 'glob("stark-atualizacao-*")' in atualizacao
     assert "gettempdir" in atualizacao
     assert "rmtree(pasta_usuario" not in atualizacao
     assert "pasta_usuario()" in atualizacao  # so para o log, nunca para apagar

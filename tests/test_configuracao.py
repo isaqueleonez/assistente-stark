@@ -18,14 +18,14 @@ from typing import Any
 import httpx
 import pytest
 
-from jarvis import armazenamento, config, verificacao, vozes
-from jarvis.config import Settings
-from jarvis.controlador import MSG_CHAVE_PAROU, Controlador
-from jarvis.errors import ChaveInvalidaError, ConfigError
-from jarvis.logging_setup import redigir
-from jarvis.microfone import TesteMicrofone as _MedidorMic
-from jarvis.ui import api_config, preferencias
-from jarvis.ui.api_config import METODOS_PUBLICOS, ApiJs
+from stark import armazenamento, config, verificacao, vozes
+from stark.config import Settings
+from stark.controlador import MSG_CHAVE_PAROU, Controlador
+from stark.errors import ChaveInvalidaError, ConfigError
+from stark.logging_setup import redigir
+from stark.microfone import TesteMicrofone as _MedidorMic
+from stark.ui import api_config, preferencias
+from stark.ui.api_config import METODOS_PUBLICOS, ApiJs
 
 CHAVE = "AIzaSyTESTE_segredo_super_secreto_12345678"
 CHAVE_NOVA = "AIzaSyNOVA_chave_outra_coisa_abcdefgh9876"
@@ -37,7 +37,7 @@ VOZ_EL = "21m00Tcm4TlvDq8ikWAM"
 @pytest.fixture
 def pastas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Path]:
     """Pasta do usuario e do projeto falsas (nada toca no disco real)."""
-    usuario = tmp_path / "AppData" / "Jarvis"
+    usuario = tmp_path / "AppData" / "Stark"
     projeto = tmp_path / "projeto"
     projeto.mkdir()
     monkeypatch.setattr(preferencias, "caminho_preferencias", lambda: usuario / "preferencias.json")
@@ -231,7 +231,7 @@ def test_modo_dev_do_theo_continua_igual(pastas: dict[str, Path]) -> None:
     settings = Settings.from_env()
     assert (settings.voice, settings.user_name, settings.headphones) == ("Orus", "Theo", True)
     assert settings.uses_elevenlabs and settings.silence_ms == 700
-    assert settings.log_file == pastas["projeto"] / "logs" / "jarvis.log"
+    assert settings.log_file == pastas["projeto"] / "logs" / "stark.log"
 
 
 # ------------------------------------------------------------------ preferencias novas
@@ -355,11 +355,11 @@ def test_pasta_amostras_em_desenvolvimento() -> None:
 # ------------------------------------------------------------------ modo congelado
 @pytest.fixture
 def congelado(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    meipass = tmp_path / "Jarvis" / "_internal"
+    meipass = tmp_path / "Stark" / "_internal"
     meipass.mkdir(parents=True)
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "_MEIPASS", str(meipass), raising=False)
-    monkeypatch.setattr(sys, "executable", str(tmp_path / "Jarvis" / "Jarvis.exe"))
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "Stark" / "Stark.exe"))
     monkeypatch.setattr(
         preferencias, "caminho_preferencias", lambda: tmp_path / "AppData" / "preferencias.json"
     )
@@ -367,33 +367,33 @@ def congelado(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_congelado_acha_arquivos_no_meipass(congelado: Path) -> None:
-    from jarvis.logging_setup import caminho_log_padrao
+    from stark.logging_setup import caminho_log_padrao
 
     assert config.congelado() is True
-    assert config.pasta_pacote() == congelado / "Jarvis" / "_internal" / "jarvis"
+    assert config.pasta_pacote() == congelado / "Stark" / "_internal" / "stark"
     assert (
-        vozes.pasta_amostras() == congelado / "Jarvis" / "_internal" / "jarvis" / "ui" / "amostras"
+        vozes.pasta_amostras() == congelado / "Stark" / "_internal" / "stark" / "ui" / "amostras"
     )
-    assert config.raiz_projeto() == congelado / "Jarvis"
+    assert config.raiz_projeto() == congelado / "Stark"
     assert config.pasta_logs() == congelado / "AppData" / "logs"
-    assert caminho_log_padrao() == congelado / "AppData" / "logs" / "jarvis.log"
+    assert caminho_log_padrao() == congelado / "AppData" / "logs" / "stark.log"
 
 
 def test_congelado_ignora_env_de_projeto_e_loga_no_appdata(congelado: Path) -> None:
-    (congelado / "Jarvis" / ".env").write_text(f"GEMINI_API_KEY={CHAVE}\n", "utf-8")
+    (congelado / "Stark" / ".env").write_text(f"GEMINI_API_KEY={CHAVE}\n", "utf-8")
     settings = _settings()
     assert settings.api_key == ""
-    assert settings.log_file == congelado / "AppData" / "logs" / "jarvis.log"
+    assert settings.log_file == congelado / "AppData" / "logs" / "stark.log"
     armazenamento.salvar_segredos({"GEMINI_API_KEY": CHAVE_NOVA})
     assert _settings().api_key == CHAVE_NOVA
 
 
 def test_setup_logging_congelado_cria_pasta_e_redige(congelado: Path) -> None:
-    from jarvis.logging_setup import setup_logging
+    from stark.logging_setup import setup_logging
 
     caminho = setup_logging()
-    assert caminho == congelado / "AppData" / "logs" / "jarvis.log"
-    log = logging.getLogger("jarvis.teste_redacao")
+    assert caminho == congelado / "AppData" / "logs" / "stark.log"
+    log = logging.getLogger("stark.teste_redacao")
     log.warning("url wss://x/ws?key=%s&alt=1 e %s", CHAVE, CHAVE_EL)
     for handler in logging.getLogger().handlers:
         handler.flush()
@@ -487,7 +487,7 @@ def test_estado_config_com_tudo_nunca_mostra_chave(pastas: dict[str, Path]) -> N
 
 
 def test_montar_config_tem_config_e_precisa_configurar(pastas: dict[str, Path]) -> None:
-    from jarvis.ui.orb_window import montar_config
+    from stark.ui.orb_window import montar_config
 
     sem = montar_config(_settings())
     assert sem["precisaConfigurar"] is True and sem["config"]["tem_chave"] is False
@@ -1008,7 +1008,7 @@ def test_elevenlabs_desligar_quando_o_projeto_define(pastas: dict[str, Path]) ->
     resultado = _api().elevenlabs_desligar()
     assert resultado["ok"] is True
     assert "projeto" in resultado["mensagem"]
-    # a chave continua no .env do projeto, mas o Jarvis passa a usar a voz do Google
+    # a chave continua no .env do projeto, mas o Stark passa a usar a voz do Google
     assert _settings().elevenlabs_configurado
     assert not _settings().uses_elevenlabs
     assert "ELEVENLABS_API_KEY" in (pastas["projeto"] / ".env").read_text("utf-8")
@@ -1050,7 +1050,7 @@ def test_abrir_link_lista_fechada(pastas: dict[str, Path]) -> None:
     assert urls == [
         "https://aistudio.google.com/apikey",
         "https://elevenlabs.io",
-        "https://github.com/theo07119-beep/jarvis-thx",
+        "https://github.com/theo07119-beep/stark-thx",
     ]
     assert api.abrir_link("pasta_config") is True
     assert api.abrir_link("pasta_logs") is True
@@ -1268,8 +1268,8 @@ def test_erro_de_autenticacao_reconhece_live_e_rest() -> None:
 
 def _live_falso(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, erro: Exception) -> Any:
     pytest.importorskip("google.genai")
-    from jarvis.assistants import live_assistant
-    from jarvis.tools import ToolRegistry
+    from stark.assistants import live_assistant
+    from stark.tools import ToolRegistry
 
     class AudioFalso:
         def close(self) -> None:
@@ -1327,7 +1327,7 @@ def test_orb_envia_mic_teste_e_aviso_chave(monkeypatch: pytest.MonkeyPatch, tmp_
     import importlib
 
     teste_orb = importlib.import_module("test_orb")
-    from jarvis.ui.orb_window import OrbWindow
+    from stark.ui.orb_window import OrbWindow
 
     fake = teste_orb._FakeWebview()
     monkeypatch.setitem(sys.modules, "webview", fake)
@@ -1345,18 +1345,18 @@ def test_orb_envia_mic_teste_e_aviso_chave(monkeypatch: pytest.MonkeyPatch, tmp_
     janela.on_aviso_chave('A chave "parou" </script>')
     janela.abrir_configuracao("chave")
     janela.abrir_configuracao("javascript:alert(1)")
-    assert teste_orb._wait_js(fake, lambda js: "window.jarvis.setMicTeste(0.300)" in js)
-    assert teste_orb._wait_js(fake, lambda js: 'window.jarvis.abrirConfiguracao("chave")' in js)
+    assert teste_orb._wait_js(fake, lambda js: "window.stark.setMicTeste(0.300)" in js)
+    assert teste_orb._wait_js(fake, lambda js: 'window.stark.abrirConfiguracao("chave")' in js)
     js = fake.window.js
-    assert 'window.jarvis.avisoChave("A chave \\"parou\\" </script>")' in js
-    assert "window.jarvis.abrirConfiguracao()" in js  # aba desconhecida = sem aba
-    assert sum(c.startswith("window.jarvis.setMicTeste") for c in js) <= 3
+    assert 'window.stark.avisoChave("A chave \\"parou\\" </script>")' in js
+    assert "window.stark.abrirConfiguracao()" in js  # aba desconhecida = sem aba
+    assert sum(c.startswith("window.stark.setMicTeste") for c in js) <= 3
 
 
 def test_cli_orb_sem_chave_abre_a_janela(
     pastas: dict[str, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import jarvis.__main__ as principal
+    import stark.__main__ as principal
 
     chamadas: list[Settings] = []
     monkeypatch.setattr(
@@ -1370,7 +1370,7 @@ def test_cli_orb_sem_chave_abre_a_janela(
 def test_cli_voz_sem_chave_explica(
     pastas: dict[str, Path], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import jarvis.__main__ as principal
+    import stark.__main__ as principal
 
     mensagens: list[str] = []
     monkeypatch.setattr(principal, "_tell_user", mensagens.append)
@@ -1380,8 +1380,8 @@ def test_cli_voz_sem_chave_explica(
 
 
 def test_tell_user_sem_console_nao_quebra(monkeypatch: pytest.MonkeyPatch) -> None:
-    import jarvis.__main__ as principal
-    from jarvis.os_integration import windows
+    import stark.__main__ as principal
+    from stark.os_integration import windows
 
     def explode(titulo: str, mensagem: str) -> None:
         raise OSError("sem janela")
@@ -1393,7 +1393,7 @@ def test_tell_user_sem_console_nao_quebra(monkeypatch: pytest.MonkeyPatch) -> No
 
 
 def test_ferramentas_protegem_a_pasta_do_usuario(pastas: dict[str, Path], tmp_path: Path) -> None:
-    from jarvis.tools import ToolRegistry
+    from stark.tools import ToolRegistry
 
     registry = ToolRegistry(
         Settings(api_key="x", project_root=tmp_path / "p"), confirm=lambda t, m: False
@@ -1403,7 +1403,7 @@ def test_ferramentas_protegem_a_pasta_do_usuario(pastas: dict[str, Path], tmp_pa
 
 def test_ponte_js_so_expoe_o_contrato() -> None:
     """A janela recebe uma fachada: nada de nomes privados nem atributos da ApiJs."""
-    from jarvis.ui.api_config import METODOS_PUBLICOS, ApiJs, ponte_js
+    from stark.ui.api_config import METODOS_PUBLICOS, ApiJs, ponte_js
 
     chamadas: list[tuple[str, tuple]] = []
 
@@ -1503,7 +1503,7 @@ def test_enviar_texto_validacao_e_sem_chave(pastas: dict[str, Path]) -> None:
     controlador = _ControladorFalso()
     api = _api(controlador=controlador)
     # Sem chave: mensagem amigavel, nada enviado.
-    resultado = api.enviar_texto("oi, Jarvis")
+    resultado = api.enviar_texto("oi, Stark")
     assert resultado["ok"] is False and "chave do Google" in resultado["mensagem"]
     assert controlador.textos == []
     # Invalidos recusam antes de qualquer coisa.

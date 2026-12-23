@@ -9,19 +9,19 @@ from pathlib import Path
 
 import pytest
 
-from jarvis import atualizacao
-from jarvis.os_integration import entrada, inicializacao, linux, shortcut
-from jarvis.tools.app_tools import AppTools, desktop_is_safe, ler_desktop
-from jarvis.tools.controle_tools import ControleTools
-from jarvis.tools.util_tools import _ClipboardLinux
-from jarvis.ui import preferencias
+from stark import atualizacao
+from stark.os_integration import entrada, inicializacao, linux, shortcut
+from stark.tools.app_tools import AppTools, desktop_is_safe, ler_desktop
+from stark.tools.controle_tools import ControleTools
+from stark.tools.util_tools import _ClipboardLinux
+from stark.ui import preferencias
 
 
 # ------------------------------------------------------------------ caminhos
 def test_preferencias_respeita_xdg(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
     assert preferencias.caminho_preferencias() == (
-        tmp_path / "config" / "jarvis" / "preferencias.json"
+        tmp_path / "config" / "stark" / "preferencias.json"
     )
 
 
@@ -37,7 +37,7 @@ def test_analisar_wmctrl(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_kill_process_recusa_sistema_e_nome_estranho() -> None:
     assert linux.kill_process("systemd") is False
-    assert linux.kill_process("jarvis") is False
+    assert linux.kill_process("stark") is False
     assert linux.kill_process("a; rm -rf /") is False
     assert linux.kill_process("") is False
 
@@ -54,7 +54,7 @@ def test_instancia_unica_e_sinal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     # abertura do arquivo nao consegue travar.
     import fcntl
 
-    outro = (tmp_path / "jarvis.lock").open("a+")
+    outro = (tmp_path / "stark.lock").open("a+")
     with pytest.raises(OSError):
         fcntl.flock(outro.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
     outro.close()
@@ -106,7 +106,7 @@ def test_ler_desktop_e_seguranca(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     )
     app = ler_desktop(bom)
     assert app is not None and app.exec_argv == ("firefox",)
-    monkeypatch.setattr("jarvis.tools.app_tools.shutil.which", lambda nome: f"/usr/bin/{nome}")
+    monkeypatch.setattr("stark.tools.app_tools.shutil.which", lambda nome: f"/usr/bin/{nome}")
     assert desktop_is_safe(app) is True
 
     terminal = _desktop(
@@ -140,9 +140,9 @@ def test_open_app_linux_conhecido_e_menu(tmp_path: Path, monkeypatch: pytest.Mon
         "[Desktop Entry]\nType=Application\nName=OBS Studio\nExec=obs\n",
     )
     abertos: list[list[str]] = []
-    monkeypatch.setattr("jarvis.tools.app_tools.shutil.which", lambda nome: f"/usr/bin/{nome}")
+    monkeypatch.setattr("stark.tools.app_tools.shutil.which", lambda nome: f"/usr/bin/{nome}")
     monkeypatch.setattr(
-        "jarvis.tools.app_tools.linux_os.abrir_programa",
+        "stark.tools.app_tools.linux_os.abrir_programa",
         lambda comando: abertos.append(comando) or True,
     )
     ferramentas = AppTools(pastas_linux=[tmp_path], eh_linux=True)
@@ -165,10 +165,10 @@ def test_clipboard_linux_sem_ferramenta(monkeypatch: pytest.MonkeyPatch) -> None
 
 # ------------------------------------------------------------------ autostart/atalho
 def test_autostart_linux(tmp_path: Path) -> None:
-    arquivo = tmp_path / "autostart" / "jarvis.desktop"
-    assert inicializacao._definir_linux(True, caminho=arquivo, comando="/opt/Jarvis --bandeja")
+    arquivo = tmp_path / "autostart" / "stark.desktop"
+    assert inicializacao._definir_linux(True, caminho=arquivo, comando="/opt/Stark --bandeja")
     conteudo = arquivo.read_text(encoding="utf-8")
-    assert "Exec=/opt/Jarvis --bandeja" in conteudo
+    assert "Exec=/opt/Stark --bandeja" in conteudo
     assert inicializacao._ligado_linux(arquivo) is True
     assert inicializacao._definir_linux(False, caminho=arquivo)
     assert not arquivo.exists()
@@ -176,15 +176,15 @@ def test_autostart_linux(tmp_path: Path) -> None:
 
 
 def test_conteudo_desktop_linux() -> None:
-    conteudo = shortcut.conteudo_desktop_linux('"/home/eu/Jarvis/Jarvis"')
-    assert "Name=Jarvis" in conteudo
-    assert 'Exec="/home/eu/Jarvis/Jarvis"' in conteudo
+    conteudo = shortcut.conteudo_desktop_linux('"/home/eu/Stark/Stark"')
+    assert "Name=Stark" in conteudo
+    assert 'Exec="/home/eu/Stark/Stark"' in conteudo
     assert "Terminal=false" in conteudo
 
 
 # ------------------------------------------------------------------ camera
 def test_camera_linux_adapter() -> None:
-    from jarvis.camera import _GrafoOpenCV
+    from stark.camera import _GrafoOpenCV
 
     class CapturaFalsa:
         def isOpened(self) -> bool:  # noqa: N802 - cara do OpenCV
@@ -222,8 +222,8 @@ def test_camera_linux_adapter() -> None:
 
 # ------------------------------------------------------------------ atualizacao
 def _release_linux(versao: str = "0.25.0") -> dict:
-    nome = f"Jarvis-Linux-{versao}.tar.gz"
-    base = f"https://github.com/theo07119-beep/jarvis-thx/releases/download/v{versao}"
+    nome = f"Stark-Linux-{versao}.tar.gz"
+    base = f"https://github.com/theo07119-beep/stark-thx/releases/download/v{versao}"
     return {
         "tag_name": f"v{versao}",
         "assets": [
@@ -236,7 +236,7 @@ def _release_linux(versao: str = "0.25.0") -> dict:
 def test_analisar_release_linux() -> None:
     resultado = atualizacao.analisar_release(_release_linux(), "0.24.0", plataforma="linux")
     assert resultado is not None
-    assert resultado.nome_instalador == "Jarvis-Linux-0.25.0.tar.gz"
+    assert resultado.nome_instalador == "Stark-Linux-0.25.0.tar.gz"
     assert resultado.plataforma == "linux"
     # Release so com asset Windows nao serve para o Linux.
     assert atualizacao.analisar_release(_release_linux(), "0.24.0", plataforma="win32") is None
@@ -254,11 +254,11 @@ def _tar_gz(membros: dict[str, bytes]) -> bytes:
 
 def test_pacote_linux_seguro(tmp_path: Path) -> None:
     bom = tmp_path / "bom.tar.gz"
-    bom.write_bytes(_tar_gz({"Jarvis/Jarvis": b"exe", "Jarvis/_internal/x": b"y"}))
+    bom.write_bytes(_tar_gz({"Stark/Stark": b"exe", "Stark/_internal/x": b"y"}))
     assert atualizacao._pacote_linux_seguro(bom) is True
-    for nome_ruim in ("../fora", "/etc/passwd", "Outro/Jarvis", "Jarvis/../../x"):
+    for nome_ruim in ("../fora", "/etc/passwd", "Outro/Stark", "Stark/../../x"):
         ruim = tmp_path / "ruim.tar.gz"
-        ruim.write_bytes(_tar_gz({"Jarvis/Jarvis": b"exe", nome_ruim: b"x"}))
+        ruim.write_bytes(_tar_gz({"Stark/Stark": b"exe", nome_ruim: b"x"}))
         assert atualizacao._pacote_linux_seguro(ruim) is False, nome_ruim
 
 

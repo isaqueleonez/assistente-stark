@@ -1,6 +1,6 @@
 """Apps modernos do Windows (Calculadora etc.) e log detalhado.
 
-Bug real (26/11): o Jarvis abria a Calculadora mas nao a via para fechar, porque a janela
+Bug real (26/11): o Stark abria a Calculadora mas nao a via para fechar, porque a janela
 dos apps modernos pertence ao ApplicationFrameHost.exe (processo protegido). Agora o
 list_windows troca a moldura pelo processo real (CalculatorApp.exe) ou, se nao der (app
 minimizado), por "app do Windows", que ainda fecha pelo titulo.
@@ -12,10 +12,10 @@ import logging
 
 import pytest
 
-from jarvis.assistants import live_assistant
-from jarvis.config import Settings
-from jarvis.os_integration import windows
-from jarvis.tools.app_tools import AppTools
+from stark.assistants import live_assistant
+from stark.config import Settings
+from stark.os_integration import windows
+from stark.tools.app_tools import AppTools
 
 
 def _janelas(monkeypatch: pytest.MonkeyPatch, lista: list[windows.Window]):
@@ -69,7 +69,7 @@ def test_log_detalhado_ligado_pelo_codigo_e_desligavel(
     monkeypatch: pytest.MonkeyPatch, tmp_path
 ) -> None:
     monkeypatch.delenv("JARVIS_LOG_DETALHADO", raising=False)
-    monkeypatch.setattr("jarvis.config.congelado", lambda: False)
+    monkeypatch.setattr("stark.config.congelado", lambda: False)
     assert _carregar(tmp_path).log_detalhado is True
     monkeypatch.setenv("JARVIS_LOG_DETALHADO", "0")
     assert _carregar(tmp_path).log_detalhado is False
@@ -77,7 +77,7 @@ def test_log_detalhado_ligado_pelo_codigo_e_desligavel(
 
 def test_log_detalhado_desligado_no_instalador(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
     monkeypatch.delenv("JARVIS_LOG_DETALHADO", raising=False)
-    monkeypatch.setattr("jarvis.config.congelado", lambda: True)
+    monkeypatch.setattr("stark.config.congelado", lambda: True)
     assert _carregar(tmp_path).log_detalhado is False
     monkeypatch.setenv("JARVIS_LOG_DETALHADO", "1")
     assert _carregar(tmp_path).log_detalhado is True
@@ -114,7 +114,7 @@ def test_execute_registra_acao_com_tempo_e_resultado(
     assistente.registry = _Reg()
     assistente.settings = Settings(api_key="x", log_detalhado=True)
     assistente._notify_tool = lambda *a, **k: None
-    with caplog.at_level(logging.INFO, logger="jarvis.assistants.live_assistant"):
+    with caplog.at_level(logging.INFO, logger="stark.assistants.live_assistant"):
         r = asyncio.run(assistente._execute("close_app", {"nome": "calculadora"}))
     assert r.startswith("Fechei")
     texto = caplog.text

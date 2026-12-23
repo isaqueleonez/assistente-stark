@@ -1,13 +1,13 @@
-# Segurança do Jarvis
+# Segurança do Stark
 
-O Jarvis mexe no seu computador. Por isso ele segue regras fixas, escritas no código, que a
+O Stark mexe no seu computador. Por isso ele segue regras fixas, escritas no código, que a
 IA **não consegue mudar** — nem se alguém pedir com jeitinho. Estas regras valem para todo
 mundo que baixar o projeto, seja pelo instalador, seja pelo código.
 
 ## 1. Lista fechada de ações
 
 - A IA só pode escolher entre as ferramentas registradas no `ToolRegistry`
-  (`src/jarvis/tools/__init__.py`). Qualquer outro nome é recusado.
+  (`src/stark/tools/__init__.py`). Qualquer outro nome é recusado.
 - **Nunca** existe uma ferramenta de "rodar comando no terminal".
 - Ferramentas que existem: data e hora; listar, abrir e fechar apps; abrir sites e pesquisar;
   criar, listar, localizar, abrir, mover/renomear e copiar arquivos e pastas; criar arquivo de
@@ -17,7 +17,7 @@ mundo que baixar o projeto, seja pelo instalador, seja pelo código.
 
 ## 1.1 Permissões (tudo começa desligado)
 
-Por cima da lista fechada, a pessoa escolhe na aba **Permissões** o que o Jarvis pode fazer.
+Por cima da lista fechada, a pessoa escolhe na aba **Permissões** o que o Stark pode fazer.
 O padrão é **tudo desligado** (vale também para quem já usava uma versão anterior). A checagem
 acontece **na hora de cada chamada**, dentro do `ToolRegistry`, lendo as preferências atuais:
 a IA não consegue contornar, e mudar no painel vale na hora. Ferramenta que não está no mapa
@@ -28,24 +28,24 @@ pasta do usuário e do OneDrive (depois de seguir links e `..`).
 Ler arquivos (`read_file`) segue as mesmas regras de `open_file` (lista positiva de
 extensões, sem `.env`/segredos, sem pastas protegidas, sem rede), com limite de tamanho e de
 descompactação para `.docx`/`.xlsx`. O texto lido vai para o Google, e isso está avisado no
-README. E-mail (`draft_email`) **nunca é enviado**: o Jarvis só abre o e-mail pronto (`mailto:`
+README. E-mail (`draft_email`) **nunca é enviado**: o Stark só abre o e-mail pronto (`mailto:`
 ou `.eml` com `X-Unsent: 1`); quebra de linha em destinatário ou assunto é recusada.
 
 ## 2. Apagar exige ação manual
 
-- `delete_to_trash` abre uma **janela do Windows** ("Jarvis - confirmação manual") com
+- `delete_to_trash` abre uma **janela do Windows** ("Stark - confirmação manual") com
   os botões Sim/Não, sempre na frente das outras janelas.
 - **Só o seu clique em "Sim" autoriza.** A IA não tem como clicar nem confirmar por você.
   Se você clicar em "Não" ou fechar a janela, nada é apagado.
 - A janela tem **prazo**: ela fica aberta por até 110 segundos e depois **fecha sozinha**,
-  o que conta como "Não". O Jarvis espera até 120 segundos pela ferramenta; como a janela
+  o que conta como "Não". O Stark espera até 120 segundos pela ferramenta; como a janela
   sempre fecha antes (10 segundos de folga), não existe a situação "a IA desistiu, mas a
   janela continuou aberta e um clique atrasado apagou o arquivo".
 - Se o Windows não tiver a função de janela com prazo (`MessageBoxTimeoutW`), o pedido é
   recusado por segurança.
 - O item vai para a **Lixeira** (biblioteca `send2trash`), nunca é apagado de vez.
   Dá para recuperar.
-- Antes de apagar, a personalidade manda o Jarvis localizar o arquivo e dizer o nome
+- Antes de apagar, a personalidade manda o Stark localizar o arquivo e dizer o nome
   em voz alta.
 - Fora do Windows não existe a janela de confirmação, então apagar é sempre recusado.
 
@@ -57,11 +57,11 @@ Nada é criado, movido, copiado para dentro ou apagado em:
 - a pasta do **Windows** (`%SystemRoot%`);
 - **Arquivos de Programas** e **Arquivos de Programas (x86)**;
 - **ProgramData**;
-- a **pasta do próprio Jarvis** (o código ou, no instalado, `%LOCALAPPDATA%\Programs\Jarvis`);
-- a **pasta das configurações**, `%APPDATA%\Jarvis` (onde ficam o `.env` com as chaves, o
+- a **pasta do próprio Stark** (o código ou, no instalado, `%LOCALAPPDATA%\Programs\Stark`);
+- a **pasta das configurações**, `%APPDATA%\Stark` (onde ficam o `.env` com as chaves, o
   `preferencias.json` e, no instalado, os logs).
 
-A verificação é feita pelo `PathGuard.is_protected()` (`src/jarvis/tools/security.py`),
+A verificação é feita pelo `PathGuard.is_protected()` (`src/stark/tools/security.py`),
 sempre com o caminho já resolvido (sem truques com `..`). O `ToolRegistry` passa a pasta das
 configurações como pasta protegida extra. A busca de arquivos também pula pastas protegidas e
 pastas ocultas (que começam com `.` ou `$`).
@@ -70,11 +70,11 @@ pastas ocultas (que começam com `.` ou `$`).
 
 - Mover, renomear, copiar ou criar arquivo de texto com um nome que **já existe** é recusado.
 - Criar uma pasta que já existe não faz nada (só avisa).
-- Arquivos de texto criados pelo Jarvis são sempre `.txt` ou `.md`.
+- Arquivos de texto criados pelo Stark são sempre `.txt` ou `.md`.
 
 ## 5. Processos protegidos
 
-O Jarvis não fecha processos do sistema nem o terminal em que ele mesmo está rodando:
+O Stark não fecha processos do sistema nem o terminal em que ele mesmo está rodando:
 `explorer`, `svchost`, `csrss`, `winlogon`, `lsass`, `services`, `smss`, `wininit`, `dwm`,
 `msmpeng` (antivírus), `python`, `pythonw`, `py`, `powershell`, `pwsh`, `cmd`,
 `windowsterminal`, `conhost`, `openconsole`.
@@ -85,7 +85,7 @@ Fechar **à força** só acontece quando você pede explicitamente.
 ## 6. Onde fica a sua chave
 
 - Quem configura pela janela: a chave do Google (e a do ElevenLabs, se usar) fica em
-  **`%APPDATA%\Jarvis\.env`** (`~/.config/jarvis/.env` fora do Windows). Essa pasta é sua,
+  **`%APPDATA%\Stark\.env`** (`~/.config/stark/.env` fora do Windows). Essa pasta é sua,
   fica fora da pasta do programa e é **protegida** contra as ações da IA (seção 3).
 - Quem é desenvolvedor pode ter também um `.env` na pasta do projeto ou uma variável de
   ambiente `GEMINI_API_KEY`. O `.env` está no `.gitignore` e **nunca** vai para o GitHub; o
@@ -100,14 +100,14 @@ Fechar **à força** só acontece quando você pede explicitamente.
 - Em gravações e lives, **nunca abra o `.env` na tela** e não use o botão **Mostrar** do campo
   da chave. Se a chave vazar, apague-a no Google AI Studio e crie outra (engrenagem > **Chave
   do Google**).
-- Ao desinstalar, o instalador **pergunta** antes de apagar `%APPDATA%\Jarvis`.
+- Ao desinstalar, o instalador **pergunta** antes de apagar `%APPDATA%\Stark`.
 
 ## 7. A janela só faz o que está na lista
 
 A página da janela (HTML/JavaScript) conversa com o Python pelo pywebview. O pywebview
 executaria **qualquer** função que a página pedisse, por isso:
 
-- a janela recebe uma ponte (`ponte_js`, em `src/jarvis/ui/api_config.py`) com **só 15
+- a janela recebe uma ponte (`ponte_js`, em `src/stark/ui/api_config.py`) com **só 15
   funções** (testar e salvar a chave, salvar preferências, vozes, microfone, ElevenLabs,
   aplicar, abrir link); nada de atributos internos;
 - nenhuma função devolve uma chave inteira, e nenhuma levanta erro para a página (erro vira
@@ -117,7 +117,7 @@ executaria **qualquer** função que a página pedisse, por isso:
   endereço;
 - os dados que a página envia (nome, voz, fone, fonte da voz, visual) são validados no Python:
   nome com até 40 caracteres numa linha, voz só da lista das 8, visual só da lista dos 9;
-- a página é montada pelo próprio Jarvis, sem internet e sem bibliotecas externas; textos
+- a página é montada pelo próprio Stark, sem internet e sem bibliotecas externas; textos
   vindos de fora (falas, nomes de vozes) entram na página sempre como texto, nunca como HTML,
   e a configuração inicial é injetada como JSON escapado.
 
@@ -128,8 +128,8 @@ executaria **qualquer** função que a página pedisse, por isso:
   para isso").
 - Resultados longos são cortados em 700 caracteres para não encher a conversa.
 - Cada ferramenta tem tempo máximo (20 s; 120 s para apagar, com a janela de confirmação
-  fechando sozinha 10 s antes). Se passar disso, o Jarvis desiste e avisa.
-- Logs: `logs\jarvis.log` na pasta do projeto (código) ou `%APPDATA%\Jarvis\logs\jarvis.log`
+  fechando sozinha 10 s antes). Se passar disso, o Stark desiste e avisa.
+- Logs: `logs\stark.log` na pasta do projeto (código) ou `%APPDATA%\Stark\logs\stark.log`
   (instalado).
 
 ## 9. Instalador
@@ -144,16 +144,16 @@ executaria **qualquer** função que a página pedisse, por isso:
 - A voz padrão é uma voz pronta do Google. Com o ElevenLabs, **só clone a sua própria voz**
   ou a de alguém que autorizou. Nunca clone a voz de um ator ou de outra pessoa sem
   autorização dela.
-- "Jarvis" é só um apelido; o projeto não é afiliado à Marvel, à Disney nem ao Google.
+- "Stark" é só um apelido; o projeto não é afiliado à Marvel, à Disney nem ao Google.
 
 ## Regras das ferramentas
 
-Correção de segurança de 25/11/2026. Código em `src/jarvis/tools/` e
-`src/jarvis/ui/api_config.py`; cada regra tem teste em `tests/test_seguranca_ferramentas.py`.
+Correção de segurança de 25/11/2026. Código em `src/stark/tools/` e
+`src/stark/ui/api_config.py`; cada regra tem teste em `tests/test_seguranca_ferramentas.py`.
 
 ### Caminhos
 
-- O Jarvis aceita caminho completo ou os atalhos falados **área de trabalho**, **documentos**,
+- O Stark aceita caminho completo ou os atalhos falados **área de trabalho**, **documentos**,
   **downloads**, **imagens**, **músicas** e **vídeos** (OneDrive primeiro).
 - **Variáveis não são expandidas** (`%APPDATA%`, `$HOME`): o texto vem da IA e pode ter sido
   "soprado" por um vídeo ou uma live.
@@ -216,7 +216,7 @@ também é recusado (a extensão do alvo real é conferida).
 - Enquanto a janela "Sim/Não" está aberta, **nenhuma outra ação altera arquivos** (mover,
   copiar, criar, apagar respondem "estou esperando a sua confirmação na janela"). Listar e
   procurar continuam funcionando.
-- O Jarvis guarda a identidade do item (id do arquivo, disco, tamanho e data) antes da
+- O Stark guarda a identidade do item (id do arquivo, disco, tamanho e data) antes da
   janela; se ela mudar até o clique, **nada é apagado**.
 - **Pendrive, cartão, CD e rede** não têm Lixeira (o item seria apagado de vez): apagar ali é
   recusado. Só disco interno.
@@ -232,29 +232,29 @@ também é recusado (a extensão do alvo real é conferida).
   `regedit`, `mshta`, `wscript`, `cscript`, `rundll32`, `certutil`, `bitsadmin`, `msiexec`,
   `logoff`, `shutdown`, `taskkill`, `reg`, `schtasks`, `sc`, `net`, `diskpart`, `format`,
   `bcdedit`, `wmic`, `mmc`, `control`, `msconfig`, `python`, `bash`/`wsl`, prompts de comando
-  e desinstaladores. O Jarvis lê o alvo do `.lnk` (caminho, argumentos e variáveis como
+  e desinstaladores. O Stark lê o alvo do `.lnk` (caminho, argumentos e variáveis como
   `%windir%\system32\cmd.exe`) e recusa se ele apontar para um desses programas ou para algo
   que não seja `.exe` (`.bat`, `.msc`, `.cpl`…). Atalhos das pastas **Ferramentas do
   Windows**, **Ferramentas Administrativas**, **Sistema do Windows** e **Windows PowerShell**
   não são abertos.
-- Nome ambíguo: o Jarvis pergunta qual (até 5 opções).
+- Nome ambíguo: o Stark pergunta qual (até 5 opções).
 
 ### `close_app`
 
 - O nome precisa ter **pelo menos 3 letras**.
 - Casa pelo app conhecido, pelo nome exato do processo (`firefox` = `firefox.exe`) ou por
   **palavra inteira** do título da janela (`tese` casa "Tese_final.docx", `ese` não).
-- Se o nome casar janelas de **mais de um programa**, o Jarvis pergunta qual em vez de fechar
+- Se o nome casar janelas de **mais de um programa**, o Stark pergunta qual em vez de fechar
   (os apps conhecidos, como "navegador", fecham todas as janelas deles do jeito normal).
 - **À força** só um programa por vez; se casar mais de um, ele pergunta.
-- Nunca fecha: o próprio Jarvis (`jarvis.exe`, `python`, `pythonw`, o WebView2), os da
+- Nunca fecha: o próprio Stark (`stark.exe`, `python`, `pythonw`, o WebView2), os da
   seção 5 e `sihost`, `ctfmon`, `fontdrvhost`, `shellexperiencehost`,
   `startmenuexperiencehost`, `searchhost`, `textinputhost`, `runtimebroker`,
   `applicationframehost`, `lockapp`.
 
 ### Tempo esgotado
 
-Se uma ação passa do tempo, o Jarvis avisa que **ela pode ter terminado mesmo assim** e pede
+Se uma ação passa do tempo, o Stark avisa que **ela pode ter terminado mesmo assim** e pede
 para conferir antes de repetir (a ação não é cancelada no meio; por isso a cópia tem limite
 de tamanho).
 
@@ -281,18 +281,18 @@ uso (carregadas das configurações ou coladas na janela), qualquer que seja o f
 ### Instalador
 
 - `packaging\build.ps1` instala as **versões exatas** de `packaging\requirements-build.txt`
-  (todas as dependências e o PyInstaller), instala o Jarvis com `--no-deps` e roda
+  (todas as dependências e o PyInstaller), instala o Stark com `--no-deps` e roda
   `pip check`.
-- O instalador recusa instalar fora de `%LOCALAPPDATA%\Programs\Jarvis` (mesmo com
-  `/DIR=`), e o desinstalador não apaga nada se o Jarvis estiver em outra pasta — porque o
+- O instalador recusa instalar fora de `%LOCALAPPDATA%\Programs\Stark` (mesmo com
+  `/DIR=`), e o desinstalador não apaga nada se o Stark estiver em outra pasta — porque o
   desinstalador apaga a pasta do programa inteira.
 
 ### O que ainda vale saber
 
 - Um atalho do Menu Iniciar que só tem a lista de itens do Shell (sem caminho legível) é
-  julgado pelo nome. O Jarvis não consegue criar nem mover atalhos para o Menu Iniciar.
+  julgado pelo nome. O Stark não consegue criar nem mover atalhos para o Menu Iniciar.
 - Apps conhecidos (`chrome`, `winword`…) são abertos pelo nome via `ShellExecute`, que
-  procura também na pasta atual do Jarvis — que é a pasta do programa, protegida.
+  procura também na pasta atual do Stark — que é a pasta do programa, protegida.
 
 ## Encontrou uma falha?
 

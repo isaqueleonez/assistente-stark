@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from jarvis.config import Settings
-from jarvis.errors import ConfigError
+from stark.config import Settings
+from stark.errors import ConfigError
 
 ENV_VARS = (
     "GEMINI_API_KEY",

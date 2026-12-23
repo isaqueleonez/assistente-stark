@@ -1,8 +1,8 @@
-"""Gera o icone do Jarvis (src/jarvis/ui/jarvis.ico) em Python puro, sem Pillow.
+"""Gera o icone do Stark (src/stark/ui/stark.ico) em Python puro, sem Pillow.
 
 O .ico e binario e nao vai para o repositorio; num clone limpo (ou no build da nuvem)
 ele nao existe, e o PyInstaller/Inno Setup precisam dele. Este script desenha um icone
-estilo Jarvis (fundo escuro arredondado, anel brilhante ciano/verde com nucleo) pixel a
+estilo Stark (fundo escuro arredondado, anel brilhante ciano/verde com nucleo) pixel a
 pixel, com bordas suaves por funcao de distancia, e grava um ICO multi-tamanho
 (16/32/48/64/128/256, PNGs embutidos).
 
@@ -26,7 +26,7 @@ import zlib
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-ICONE_PADRAO = RAIZ / "src" / "jarvis" / "ui" / "jarvis.ico"
+ICONE_PADRAO = RAIZ / "src" / "stark" / "ui" / "stark.ico"
 TAMANHOS: tuple[int, ...] = (16, 32, 48, 64, 128, 256)
 
 # Cores (R, G, B) em 0..1.
@@ -149,7 +149,7 @@ def gerar_ico(tamanhos: tuple[int, ...] = TAMANHOS) -> bytes:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Gera o icone do Jarvis (jarvis.ico).")
+    parser = argparse.ArgumentParser(description="Gera o icone do Stark (stark.ico).")
     parser.add_argument(
         "--forcar", action="store_true", help="refaz o icone mesmo se ele ja existir"
     )
@@ -157,7 +157,7 @@ def _parser() -> argparse.ArgumentParser:
         "--saida",
         type=Path,
         default=ICONE_PADRAO,
-        help="onde gravar o .ico (padrao: src/jarvis/ui/jarvis.ico)",
+        help="onde gravar o .ico (padrao: src/stark/ui/stark.ico)",
     )
     return parser
 

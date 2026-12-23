@@ -7,8 +7,8 @@ import json
 import httpx
 import pytest
 
-from jarvis import provedores
-from jarvis.config import Settings
+from stark import provedores
+from stark.config import Settings
 
 CHAVE_GROQ = "gsk_segredo1234abcd"
 

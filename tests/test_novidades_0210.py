@@ -11,10 +11,10 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from jarvis import camera
-from jarvis.camera import CapturaCamera, GerenciadorCamera
-from jarvis.tools import permissoes
-from jarvis.tools.novidades_tools import NovidadesTools
+from stark import camera
+from stark.camera import CapturaCamera, GerenciadorCamera
+from stark.tools import permissoes
+from stark.tools.novidades_tools import NovidadesTools
 
 
 def _settings() -> SimpleNamespace:
@@ -46,8 +46,8 @@ def test_sao_24_funcoes_novas_todas_na_lista_fechada() -> None:
 
 
 def test_total_de_funcoes_e_200() -> None:
-    from jarvis.config import Settings
-    from jarvis.tools import ToolRegistry
+    from stark.config import Settings
+    from stark.tools import ToolRegistry
 
     registro = ToolRegistry(Settings(api_key="teste"), permissoes_atuais=lambda: {})
     assert len(registro.names) == 200

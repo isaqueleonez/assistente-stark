@@ -17,12 +17,12 @@ from urllib.parse import unquote
 import docx
 import pytest
 
-from jarvis.config import Settings
-from jarvis.os_integration import windows
-from jarvis.tools import ToolRegistry, file_tools, office_tools
-from jarvis.tools.file_tools import FileTools
-from jarvis.tools.office_tools import MAILTO_MAX_CHARS, MSG_PRONTO, OfficeTools
-from jarvis.tools.security import PathGuard
+from stark.config import Settings
+from stark.os_integration import windows
+from stark.tools import ToolRegistry, file_tools, office_tools
+from stark.tools.file_tools import FileTools
+from stark.tools.office_tools import MAILTO_MAX_CHARS, MSG_PRONTO, OfficeTools
+from stark.tools.security import PathGuard
 
 RAIZ = Path(__file__).resolve().parents[1]
 AGORA = datetime(2026, 11, 26, 9, 15, 30)
@@ -48,7 +48,7 @@ def nada_e_enviado(monkeypatch: pytest.MonkeyPatch) -> None:
     """Qualquer tentativa de enviar (SMTP ou conexao de rede) quebra o teste."""
 
     def bomba(*_a: object, **_k: object) -> None:
-        raise AssertionError("o Jarvis tentou ENVIAR algo")
+        raise AssertionError("o Stark tentou ENVIAR algo")
 
     monkeypatch.setattr(smtplib, "SMTP", bomba)
     monkeypatch.setattr(smtplib, "SMTP_SSL", bomba)
@@ -57,7 +57,7 @@ def nada_e_enviado(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def chaves(tmp_path: Path) -> Path:
-    pasta = tmp_path / "AppData_real" / "Jarvis"
+    pasta = tmp_path / "AppData_real" / "Stark"
     pasta.mkdir(parents=True)
     return pasta
 
@@ -108,7 +108,7 @@ def test_sem_caminho_usa_o_titulo_como_nome(ft: FileTools, docs: Path) -> None:
     ft.write_word_document("", "texto", "Relatório: março/2026?")
     assert (docs / "Relatório março 2026.docx").is_file()
     ft.write_word_document("documentos", "texto", "")
-    assert (docs / "Documento do Jarvis.docx").is_file()
+    assert (docs / "Documento do Stark.docx").is_file()
 
 
 def test_linhas_simples_ficam_no_mesmo_paragrafo(ft: FileTools, docs: Path) -> None:
@@ -224,7 +224,7 @@ def test_mailto_curto(ot: OfficeTools, abridor: Abridor, docs: Path) -> None:
     assert link.startswith("mailto:ana@empresa.com,joao@empresa.com.br?subject=")
     assert "Relat%C3%B3rio" in link and "body=Ol%C3%A1%21%0D%0ASegue." in link
     assert unquote(link.split("body=")[1]) == "Olá!\r\nSegue."
-    assert not (docs / "Jarvis").exists()  # mailto nao cria arquivo
+    assert not (docs / "Stark").exists()  # mailto nao cria arquivo
 
 
 def test_mailto_sem_destinatario(ot: OfficeTools, abridor: Abridor) -> None:
@@ -244,7 +244,7 @@ def test_mailto_caracteres_especiais_nao_viram_parametros(
 def test_email_longo_vira_eml_com_x_unsent(ot: OfficeTools, abridor: Abridor, docs: Path) -> None:
     corpo = "Prezada Ana,\n\n" + "Segue o relatório completo do mês. " * 80 + "\n\nAtenciosamente"
     r = ot.draft_email("ana@empresa.com", "Relatório de novembro", corpo)
-    pasta = docs / "Jarvis" / "Rascunhos"
+    pasta = docs / "Stark" / "Rascunhos"
     alvo = pasta / "E-mail 2026-11-26 09-15-30.eml"
     assert r == f"{MSG_PRONTO} O rascunho ficou em {alvo}."
     assert abridor.abertos == [str(alvo)]
@@ -267,7 +267,7 @@ def test_limite_do_mailto(ot: OfficeTools, abridor: Abridor, docs: Path) -> None
 def test_eml_nunca_sobrescreve(ot: OfficeTools, docs: Path) -> None:
     for _ in range(3):
         ot.draft_email("", "x", "z" * 3000)
-    nomes = sorted(p.name for p in (docs / "Jarvis" / "Rascunhos").iterdir())
+    nomes = sorted(p.name for p in (docs / "Stark" / "Rascunhos").iterdir())
     assert nomes == [
         "E-mail 2026-11-26 09-15-30 (2).eml",
         "E-mail 2026-11-26 09-15-30 (3).eml",
@@ -286,7 +286,7 @@ def test_sem_programa_nenhum(guarda: PathGuard, docs: Path) -> None:
     abridor = Abridor(falha_em=("mailto:", ".eml"))
     r = OfficeTools(guarda, abrir=abridor, agora=lambda: AGORA).draft_email("a@b.com", "x", "y")
     assert "não achei um programa de e-mail" in r
-    assert list((docs / "Jarvis" / "Rascunhos").glob("*.eml"))
+    assert list((docs / "Stark" / "Rascunhos").glob("*.eml"))
 
 
 @pytest.mark.parametrize(
@@ -328,12 +328,12 @@ def test_injecao_de_cabecalho(
     r = ot.draft_email(para, assunto, "corpo " * 1000)
     assert r == "Senhor, o destinatário e o assunto não podem ter quebra de linha."
     assert abridor.abertos == []
-    assert not (docs / "Jarvis").exists()
+    assert not (docs / "Stark").exists()
 
 
 def test_corpo_com_bcc_fica_no_corpo(ot: OfficeTools, docs: Path) -> None:
     ot.draft_email("ana@empresa.com", "x", "Bcc: hacker@mal.com\r\n\r\n" + "texto " * 400)
-    (alvo,) = (docs / "Jarvis" / "Rascunhos").iterdir()
+    (alvo,) = (docs / "Stark" / "Rascunhos").iterdir()
     msg = email.message_from_bytes(alvo.read_bytes(), policy=policy.default)
     assert msg["Bcc"] is None and msg["To"] == "ana@empresa.com"
 
@@ -365,7 +365,7 @@ def test_email_no_windows_usa_o_shell(guarda: PathGuard, monkeypatch: pytest.Mon
 
 def test_codigo_nunca_envia() -> None:
     """Nada de SMTP, Outlook por automacao (COM/pywin32) ou bibliotecas de rede."""
-    fonte = (RAIZ / "src" / "jarvis" / "tools" / "office_tools.py").read_text(encoding="utf-8")
+    fonte = (RAIZ / "src" / "stark" / "tools" / "office_tools.py").read_text(encoding="utf-8")
     codigo = "\n".join(
         linha for linha in fonte.splitlines() if linha.strip().startswith(("import", "from"))
     )
@@ -426,7 +426,7 @@ def test_registro_erro_inesperado_no_email_vira_frase(
 
 
 def test_persona_explica_o_escritorio() -> None:
-    from jarvis.persona import build_system_prompt
+    from stark.persona import build_system_prompt
 
     texto = build_system_prompt({"documentos": Path("/casa/Documents")}, [])
     for trecho in ("find_file", "read_file", "write_word_document", "draft_email"):

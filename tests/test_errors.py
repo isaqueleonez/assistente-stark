@@ -7,7 +7,7 @@ import inspect
 
 import pytest
 
-from jarvis.errors import MAX_RESULT_CHARS, ConfigError, JarvisError, friendly_message, safe_tool
+from stark.errors import MAX_RESULT_CHARS, ConfigError, JarvisError, friendly_message, safe_tool
 
 
 @pytest.mark.parametrize(

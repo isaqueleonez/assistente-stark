@@ -13,7 +13,7 @@ Feito para quem está começando: tudo explicado passo a passo, sem pagar nada
 (usa a camada gratuita do Google Gemini).
 
 **Por onde começar:**
-- Nunca programou? Abra o **[Guia do Jarvis](docs/guia/index.html)**: do download até a primeira
+- Nunca programou? Abra o **[Guia do Stark](docs/guia/index.html)**: do download até a primeira
   conversa, passo a passo.
 - Quer entender como ele funciona por dentro? Faça o curso
   **[Por dentro do Stark](docs/curso/index.html)**.
@@ -43,7 +43,7 @@ Feito para quem está começando: tudo explicado passo a passo, sem pagar nada
 > fase da lua e mais) e a **câmera ficou leve para PC fraco** (modo Leve é o
 > padrão; Normal opcional nas configurações).
 >
-> **0.20.1:** a atualização 0.20.0 foi retirada e o Jarvis voltou a ser
+> **0.20.1:** a atualização 0.20.0 foi retirada e o Stark voltou a ser
 > exatamente como na 0.19.0 — sem IA local e sem planos. Se você
 > atualizou para a 0.20.0, clique em "Atualizar agora"
 > para receber esta reversão; seus dados continuam salvos.
@@ -66,7 +66,7 @@ O Stark foi criado por Theo Marques Melo (Thx). É grátis e de código aberto, 
   de vidro, brilho suave e animações leves — mesma identidade Stark.
 - **Acordar com duas palmas** (a partir da 0.13.0): ligue na engrenagem › Geral ›
   **Acordar com duas palmas** e o Stark fica escondido na bandeja do Windows, perto do
-  relógio. Bata duas palmas e ele abre a janela já ouvindo, igual ao Jarvis do Homem de
+  relógio. Bata duas palmas e ele abre a janela já ouvindo, igual ao Stark do Homem de
   Ferro. Fechar a janela (X) esconde na bandeja; para encerrar de verdade, botão direito
   no ícone da bandeja › **Sair de verdade**. A escuta das palmas é 100% neste computador:
   nada é gravado, salvo ou enviado, e o assistente de voz fica desligado enquanto a janela
@@ -117,7 +117,7 @@ O Stark foi criado por Theo Marques Melo (Thx). É grátis e de código aberto, 
   conversor de tempo, números primos e emoji do dia. Agora são **120
   ferramentas**.
 - **Controle do PC** (a partir da 0.19.0): peça "abre o bloco de notas e
-  digita minha lista" que o Jarvis abre o programa e digita o texto pra
+  digita minha lista" que o Stark abre o programa e digita o texto pra
   você, com acentos. Também digita na janela aberta, aperta atalhos
   seguros (ctrl+s, alt+tab, win+d...), move e clica com o mouse e rola a
   página — tudo atrás da permissão de programas, desligada por padrão.
@@ -131,11 +131,11 @@ O Stark foi criado por Theo Marques Melo (Thx). É grátis e de código aberto, 
   **Leve** (ideal para PC fraco) e só melhora se o computador aguentar.
   Agora são **150 ferramentas**.
 - **200 funções, Linux, chat por texto, WhatsApp e temas** (a partir da
-  0.24.0): veja o resumo no topo. No WhatsApp, o Jarvis abre a conversa com
+  0.24.0): veja o resumo no topo. No WhatsApp, o Stark abre a conversa com
   a mensagem já escrita (link oficial wa.me) ou prepara a resposta para você
   colar — **ele não envia nada sozinho**, para não violar as regras do
   WhatsApp nem arriscar o seu número. Agora são **200 ferramentas**.
-- **Atualização automática** (a partir da 0.11.0): ao abrir, o Jarvis confere se saiu uma versão nova e avisa na janela. Um clique em **Atualizar agora** baixa o instalador do repositório oficial, confere o SHA-256 e instala sozinho, sem apagar suas configurações — nada de baixar o instalador na mão toda vez. Dá para desligar ou verificar na hora na engrenagem › Sobre › Atualizações.
+- **Atualização automática** (a partir da 0.11.0): ao abrir, o Stark confere se saiu uma versão nova e avisa na janela. Um clique em **Atualizar agora** baixa o instalador do repositório oficial, confere o SHA-256 e instala sozinho, sem apagar suas configurações — nada de baixar o instalador na mão toda vez. Dá para desligar ou verificar na hora na engrenagem › Sobre › Atualizações.
 - O resto continua igual: mesma lista fechada de ações, mesmas permissões (tudo começa desligado) e a mesma chave grátis do Google.
 
 ---
@@ -178,11 +178,11 @@ O Stark foi criado por Theo Marques Melo (Thx). É grátis e de código aberto, 
 
 ## Guia para quem não é programador
 
-Nunca programou? Comece pelo **Guia do Jarvis**: um passo a passo interativo, em português, que
+Nunca programou? Comece pelo **Guia do Stark**: um passo a passo interativo, em português, que
 leva você do download até a primeira conversa, sem nenhum código:
 [`docs/guia/index.html`](docs/guia/index.html).
 
-1. Conheça o Jarvis
+1. Conheça o Stark
 2. Instalando (inclusive o aviso azul do Windows)
 3. Sua chave grátis do Google
 4. A primeira configuração
@@ -192,9 +192,9 @@ leva você do download até a primeira conversa, sem nenhum código:
 Para abrir: baixe o repositório (botão verde **Code** → **Download ZIP**), descompacte e dê
 dois cliques em `docs/guia/index.html`.
 
-## Curso: como o Jarvis funciona por dentro
+## Curso: como o Stark funciona por dentro
 
-Quer entender o que acontece quando você diz "Jarvis, abre a calculadora"? Tem um **curso
+Quer entender o que acontece quando você diz "Stark, abre a calculadora"? Tem um **curso
 interativo e grátis**, em português e para quem não programa, aqui no repositório:
 [`docs/curso/index.html`](docs/curso/index.html).
 
@@ -202,7 +202,7 @@ São 6 módulos curtos, com animações, conversas entre as peças do sistema, t
 explicados em português simples e quizzes:
 
 1. O que acontece quando você fala
-2. Conheça a equipe (as peças do Jarvis)
+2. Conheça a equipe (as peças do Stark)
 3. Como as peças conversam
 4. O mundo lá fora (Google, ElevenLabs e a sua chave)
 5. Os truques que deixam ele seguro
@@ -217,8 +217,8 @@ navegador, sem instalar nada.
 |---|---|
 | Sistema | Windows 10 ou 11 (as ações no computador só funcionam no Windows) |
 | Microfone | qualquer um, inclusive o do notebook |
-| Fone de ouvido | **recomendado**: sem fone, o Jarvis pode ouvir a própria voz |
-| Chave do Gemini | grátis no [Google AI Studio](https://aistudio.google.com/apikey) (a janela do Jarvis mostra como criar) |
+| Fone de ouvido | **recomendado**: sem fone, o Stark pode ouvir a própria voz |
+| Chave do Gemini | grátis no [Google AI Studio](https://aistudio.google.com/apikey) (a janela do Stark mostra como criar) |
 | Python | **só no caminho 2** (desenvolvedores): Python 3.12 |
 
 ## Instalação
@@ -228,32 +228,32 @@ Existem dois caminhos. **Escolha um só.**
 - **Caminho 1 — Instalador (recomendado para quem não é programador).** Baixa, instala e usa.
 - **Caminho 2 — Pelo código (desenvolvedores).** Você instala o Python e roda o projeto.
 
-Nos dois caminhos, a **chave do Google é colada na própria janela do Jarvis**, no assistente
+Nos dois caminhos, a **chave do Google é colada na própria janela do Stark**, no assistente
 de configuração. Você **não** precisa criar nem editar arquivo `.env`.
 
 ### Caminho 1 — Instalador para Windows (recomendado)
 
-> O instalador sai na página de [Releases do GitHub](https://github.com/theo07119-beep/jarvis-thx/releases)
-> quando a versão for publicada. Enquanto não houver um `Jarvis-Setup-<versão>.exe` lá, use o
+> O instalador sai na página de [Releases do GitHub](https://github.com/theo07119-beep/stark-thx/releases)
+> quando a versão for publicada. Enquanto não houver um `Stark-Setup-<versão>.exe` lá, use o
 > caminho 2.
 
-1. Baixe o arquivo `Jarvis-Setup-<versão>.exe` na página de Releases.
+1. Baixe o arquivo `Stark-Setup-<versão>.exe` na página de Releases.
 2. Dê dois cliques nele. Ele **não pede senha de administrador**.
 3. **Se aparecer a tela azul "O Windows protegeu o computador":** isso acontece porque o
    instalador não tem assinatura digital (um certificado pago). Clique em
    **"Mais informações"** e depois em **"Executar assim mesmo"**. Se quiser conferir que o
    arquivo é o original, compare o SHA-256 e veja o link do VirusTotal publicados junto com ele.
-4. Siga o instalador até o fim. Ele cria o atalho **Jarvis** no Menu Iniciar e, se a caixinha
+4. Siga o instalador até o fim. Ele cria o atalho **Stark** no Menu Iniciar e, se a caixinha
    "Criar um ícone na Área de Trabalho" ficar marcada (já vem marcada), também na Área de Trabalho.
-5. Abra o Jarvis pelo atalho. Na primeira vez aparece o **assistente de configuração**
+5. Abra o Stark pelo atalho. Na primeira vez aparece o **assistente de configuração**
    (veja [Primeira abertura](#primeira-abertura-o-assistente-de-configuração)).
 
 ### Caminho 1B — Pacote para Linux
 
-1. Baixe o arquivo `Jarvis-Linux-<versão>.tar.gz` na página de
-   [Releases](https://github.com/theo07119-beep/jarvis-thx/releases) e extraia
-   numa pasta sua (ex.: `~/Jarvis`).
-2. Dentro da pasta, rode `./Jarvis`. Quer atalho no menu e na Área de
+1. Baixe o arquivo `Stark-Linux-<versão>.tar.gz` na página de
+   [Releases](https://github.com/theo07119-beep/stark-thx/releases) e extraia
+   numa pasta sua (ex.: `~/Stark`).
+2. Dentro da pasta, rode `./Stark`. Quer atalho no menu e na Área de
    Trabalho? Rode uma vez `bash instalar.sh` (só cria atalhos na sua pasta
    pessoal, sem senha de administrador).
 3. Na primeira vez aparece o assistente de configuração para colar a chave
@@ -262,31 +262,31 @@ de configuração. Você **não** precisa criar nem editar arquivo `.env`.
 Dependências do sistema (a maioria das distros já tem; o `LEIA-ME-LINUX.txt`
 dentro do pacote explica tudo): janela usa **WebKitGTK**
 (Ubuntu/Debian: `gir1.2-webkit2-4.1`; Fedora: `webkit2gtk4.1`) — sem ele,
-use `./Jarvis --modo texto` no terminal; microfone usa **PortAudio**
+use `./Stark --modo texto` no terminal; microfone usa **PortAudio**
 (`libportaudio2`) com PipeWire/PulseAudio; câmera usa a webcam de
 `/dev/video*`; controlar teclado/mouse por voz usa **xdotool** em sessão
 **X11** (no Wayland o sistema bloqueia um programa controlar o outro e o
-Jarvis avisa); bandeja do sistema depende do ambiente (GNOME precisa da
+Stark avisa); bandeja do sistema depende do ambiente (GNOME precisa da
 extensão AppIndicator); confirmar apagar arquivo usa **zenity** ou
 **kdialog**; copiar/colar usa **xclip** (X11) ou **wl-clipboard** (Wayland).
-Seus dados ficam em `~/.config/jarvis` e continuam lá ao atualizar.
+Seus dados ficam em `~/.config/stark` e continuam lá ao atualizar.
 
 ### Atualização automática
 
 A partir da versão **0.11.0**, o programa instalado se atualiza sozinho: ao abrir, ele
 confere a release mais recente no repositório oficial
-([theo07119-beep/jarvis-thx](https://github.com/theo07119-beep/jarvis-thx)) e, se houver
+([theo07119-beep/stark-thx](https://github.com/theo07119-beep/stark-thx)) e, se houver
 versão nova, mostra um aviso na janela. Clicando em **Atualizar agora**, ele baixa o
 instalador (Windows) ou o pacote portátil (Linux), confere o **SHA-256** contra o arquivo publicado (se não bater, não executa
 nada), instala em silêncio por cima da versão atual — suas configurações, chave e
 preferências ficam — e reabre já atualizado. Na engrenagem › **Sobre** dá para ver a
 versão atual, clicar em **Verificar atualizações** e desligar a procura ao abrir
-("Procurar atualizações ao abrir"). Antes de instalar, um ajudante espera o Jarvis fechar
+("Procurar atualizações ao abrir"). Antes de instalar, um ajudante espera o Stark fechar
 para não haver corrida com o instalador; cada tentativa grava diagnóstico em
-`%APPDATA%\Jarvis\logs\atualizacao.log`. Rodando pelo código-fonte (caminho 2), a atualização
+`%APPDATA%\Stark\logs\atualizacao.log`. Rodando pelo código-fonte (caminho 2), a atualização
 automática não roda: atualize o projeto pelo GitHub.
 
-Para desinstalar: Configurações do Windows > Aplicativos > Jarvis > Desinstalar. Ele
+Para desinstalar: Configurações do Windows > Aplicativos > Stark > Desinstalar. Ele
 **pergunta** se você quer apagar também as suas configurações (chave, preferências e logs).
 
 ### Caminho 2 — Pelo código (desenvolvedores)
@@ -300,7 +300,7 @@ Baixe na página da versão 3.12 do python.org:
 (role até "Files" e escolha **Windows installer (64-bit)**). Na primeira tela do instalador,
 **marque "Add python.exe to PATH"** antes de clicar em "Install Now".
 
-> **Por que 3.12 e não a mais nova?** O Jarvis usa o `PyAudio` (microfone e alto-falante).
+> **Por que 3.12 e não a mais nova?** O Stark usa o `PyAudio` (microfone e alto-falante).
 > Em versões muito novas do Python ele pode ainda não ter o pacote pronto para Windows, e aí a
 > instalação tenta compilar e dá erro. Com o 3.12 ele instala sem complicação.
 > (O 3.11 também funciona.)
@@ -318,20 +318,20 @@ lugar de `python` no passo 3.
 
 - **Com Git:**
   ```powershell
-  git clone https://github.com/theo07119-beep/jarvis-thx.git
-  cd jarvis-thx
+  git clone https://github.com/theo07119-beep/stark-thx.git
+  cd stark-thx
   ```
 - **Sem Git (ZIP):** no GitHub clique em **Code > Download ZIP** e extraia. **Atenção:** a
-  pasta extraída se chama **`jarvis-thx-main`** (e às vezes fica uma `jarvis-thx-main` dentro de outra).
+  pasta extraída se chama **`stark-thx-main`** (e às vezes fica uma `stark-thx-main` dentro de outra).
   Entre na pasta que tem o arquivo `pyproject.toml`, por exemplo:
   ```powershell
-  cd "$env:USERPROFILE\Downloads\jarvis-thx-main"
+  cd "$env:USERPROFILE\Downloads\stark-thx-main"
   dir pyproject.toml
   ```
-  Se o `dir` disser que não achou o arquivo, entre na `jarvis-thx-main` de dentro
-  (`cd jarvis-thx-main`) e confira de novo.
+  Se o `dir` disser que não achou o arquivo, entre na `stark-thx-main` de dentro
+  (`cd stark-thx-main`) e confira de novo.
 
-**3. Crie e ative o ambiente virtual** (uma "caixinha" só para as bibliotecas do Jarvis):
+**3. Crie e ative o ambiente virtual** (uma "caixinha" só para as bibliotecas do Stark):
 
 ```powershell
 python -m venv .venv
@@ -343,16 +343,16 @@ Se aparecer `(.venv)` no começo da linha, deu certo.
 > Se o PowerShell disser que "a execução de scripts foi desabilitada", rode uma vez
 > `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, confirme com `S` e tente de novo.
 
-**4. Instale o Jarvis:**
+**4. Instale o Stark:**
 
 ```powershell
 python -m pip install -e .
 ```
 
-**5. Abra o Jarvis:**
+**5. Abra o Stark:**
 
 ```powershell
-jarvis
+stark
 ```
 
 A janela abre e o **assistente de configuração** pede a chave do Google (veja a próxima
@@ -363,14 +363,14 @@ certo. O `.env` é só para quem quer configurar à mão (veja
 **6. (Recomendado) Crie o atalho na Área de Trabalho:**
 
 ```powershell
-jarvis --criar-atalho
+stark --criar-atalho
 ```
 
-Aparece o ícone **Jarvis** na Área de Trabalho. Dois cliques nele abrem a janela, sem terminal.
+Aparece o ícone **Stark** na Área de Trabalho. Dois cliques nele abrem a janela, sem terminal.
 
 ### Primeira abertura: o assistente de configuração
 
-Quando o Jarvis não encontra nenhuma chave do Google, a janela mostra um assistente de
+Quando o Stark não encontra nenhuma chave do Google, a janela mostra um assistente de
 **6 passos**:
 
 1. **Boas-vindas.** Clique em **Começar**.
@@ -383,7 +383,7 @@ Quando o Jarvis não encontra nenhuma chave do Google, a janela mostra um assist
    (botão **Ouvir** para escutar) e, se quiser, o visual.
 5. **Permissões.** Por segurança, tudo começa desligado. Ligue só o que quiser (ou clique em
    **Pular**). Dá para mudar depois na engrenagem. Veja [Permissões](#permissões).
-6. **Tudo pronto.** Clique em **Começar a usar** e fale: "Jarvis, que horas são?"
+6. **Tudo pronto.** Clique em **Começar a usar** e fale: "Stark, que horas são?"
 
 Nas próximas vezes ele abre direto no visual e já começa a ouvir.
 
@@ -393,19 +393,19 @@ O botão de **engrenagem**, no canto superior direito, abre as configurações e
 
 | Aba | O que tem |
 |---|---|
-| **Geral** | Como ele te chama, **Qual voz eu uso?** (Google ou ElevenLabs), a voz do Google (com **Ouvir**), a caixinha **"Estou usando fone de ouvido"**, o Modo YouTube e seu canal, **Câmera** (o Jarvis enxerga pela webcam), **Acordar com duas palmas** (com sensibilidade), **Iniciar com o Windows**, e o visual. (A memória não fica nas configurações: ela só muda conversando com o Jarvis.) |
-| **Permissões** | O que o Jarvis pode fazer no seu computador. Tudo começa desligado. Veja [Permissões](#permissões). |
+| **Geral** | Como ele te chama, **Qual voz eu uso?** (Google ou ElevenLabs), a voz do Google (com **Ouvir**), a caixinha **"Estou usando fone de ouvido"**, o Modo YouTube e seu canal, **Câmera** (o Stark enxerga pela webcam), **Acordar com duas palmas** (com sensibilidade), **Iniciar com o Windows**, e o visual. (A memória não fica nas configurações: ela só muda conversando com o Stark.) |
+| **Permissões** | O que o Stark pode fazer no seu computador. Tudo começa desligado. Veja [Permissões](#permissões). |
 | **Chave do Google** | Mostra só o final da chave salva (`…abcd`), botão para criar uma chave nova, campo para colar e **Testar**. |
 | **Voz personalizada (ElevenLabs)** | Liga uma voz do ElevenLabs (opcional e paga). Veja [Voz do ElevenLabs](#voz-do-elevenlabs-opcional-e-paga). |
 | **Sobre** | Versão, atualização automática (verificar agora e procurar ao abrir), link do repositório e botões para abrir a pasta das configurações e a pasta dos logs. |
 
-Clique em **Salvar e aplicar**: o Jarvis reinicia a voz com as escolhas novas, sem fechar a janela.
+Clique em **Salvar e aplicar**: o Stark reinicia a voz com as escolhas novas, sem fechar a janela.
 
 Se a chave do Google parar de funcionar, aparece um aviso com o botão **Atualizar chave**.
 
 ## Permissões
 
-Na engrenagem, aba **Permissões**, você escolhe o que o Jarvis pode fazer. **Tudo começa
+Na engrenagem, aba **Permissões**, você escolhe o que o Stark pode fazer. **Tudo começa
 desligado**, então, logo depois de instalar, ele só conversa e diz as horas. Se você pedir algo
 desligado, ele avisa: "Essa ação está desligada nas permissões." A mudança vale na hora, sem
 reiniciar.
@@ -423,10 +423,10 @@ reiniciar.
 
 E tem o que fica **sempre bloqueado**, sem chave para ligar: arquivos de chave e senha
 (como o `.env`), as pastas do Windows, Arquivos de Programas e ProgramData, a raiz dos discos,
-a pasta do próprio Jarvis e das configurações dele, terminal, PowerShell, Prompt de Comando,
+a pasta do próprio Stark e das configurações dele, terminal, PowerShell, Prompt de Comando,
 Editor de Registro, executáveis, scripts e pastas de rede.
 
-> **Privacidade:** quando o Jarvis lê um arquivo para você, o texto dele vai para o Google
+> **Privacidade:** quando o Stark lê um arquivo para você, o texto dele vai para o Google
 > (é assim que a IA entende o conteúdo). Não peça para ele ler documentos que você não quer
 > enviar para a IA.
 
@@ -434,16 +434,16 @@ Editor de Registro, executáveis, scripts e pastas de rede.
 
 | Comando | O que faz |
 |---|---|
-| Atalho **Jarvis** | Abre a janela e já começa a ouvir. Feche a janela para sair (com as duas palmas ligadas, fechar esconde na bandeja). |
-| Duas palmas | Com **Acordar com duas palmas** ligado, o Jarvis escondido na bandeja abre a janela já ouvindo. |
-| Botão **Câmera** | Liga/desliga a webcam: ligado, o Jarvis enxerga o que você mostra (com prévia na janela). |
-| Botão **Microfone** / **Ctrl+M** | Muta/desmuta o microfone: mutado, o Jarvis não ouve você (mas continua falando). |
-| `jarvis` | O mesmo que o atalho (caminho 2, com o ambiente ativado). |
-| `jarvis --modo voz` | Voz **só no terminal**, mostrando as falas e as ações. Ctrl+C para sair. |
-| `jarvis --modo texto` | Modo **texto** no terminal. Digite `sair` para encerrar. |
-| `jarvis --criar-atalho` | Cria o atalho **Jarvis** na Área de Trabalho (abre a janela). |
-| `jarvis --versao` | Mostra a versão instalada. |
-| `python -m jarvis` | Mesmo que `jarvis` (útil se o comando não for encontrado). |
+| Atalho **Stark** | Abre a janela e já começa a ouvir. Feche a janela para sair (com as duas palmas ligadas, fechar esconde na bandeja). |
+| Duas palmas | Com **Acordar com duas palmas** ligado, o Stark escondido na bandeja abre a janela já ouvindo. |
+| Botão **Câmera** | Liga/desliga a webcam: ligado, o Stark enxerga o que você mostra (com prévia na janela). |
+| Botão **Microfone** / **Ctrl+M** | Muta/desmuta o microfone: mutado, o Stark não ouve você (mas continua falando). |
+| `stark` | O mesmo que o atalho (caminho 2, com o ambiente ativado). |
+| `stark --modo voz` | Voz **só no terminal**, mostrando as falas e as ações. Ctrl+C para sair. |
+| `stark --modo texto` | Modo **texto** no terminal. Digite `sair` para encerrar. |
+| `stark --criar-atalho` | Cria o atalho **Stark** na Área de Trabalho (abre a janela). |
+| `stark --versao` | Mostra a versão instalada. |
+| `python -m stark` | Mesmo que `stark` (útil se o comando não for encontrado). |
 
 Os modos de terminal (`--modo voz` e `--modo texto`) não têm o assistente de configuração:
 eles usam a chave que você já salvou pela janela (ou a do `.env`). Sem chave, eles avisam e saem.
@@ -484,7 +484,7 @@ Na engrenagem, aba **Geral**, você escolhe quem fala:
 
 Clique em **Ouvir** em cada cartão para escutar uma amostra antes de escolher. Nas vozes
 novas, a primeira amostra é gerada na hora com a sua chave do Google (leva alguns segundos)
-e guardada em `%APPDATA%\Jarvis\amostras\` para as próximas vezes.
+e guardada em `%APPDATA%\Stark\amostras\` para as próximas vezes.
 
 | Voz | Jeito |
 |---|---|
@@ -513,12 +513,12 @@ Para trocar: engrenagem > **Geral** > escolha a voz > **Salvar e aplicar**.
 
 ### Voz do ElevenLabs (opcional e paga)
 
-Se você tem conta no ElevenLabs, o Jarvis pode falar com uma voz de lá (a sua, ou uma voz
+Se você tem conta no ElevenLabs, o Stark pode falar com uma voz de lá (a sua, ou uma voz
 criada do zero). O Gemini continua sendo o ouvido e o cérebro; só a fala muda.
 
 1. No ElevenLabs, crie uma chave (API key) com as **duas permissões** abaixo (veja
    [Permissões da chave do ElevenLabs](#permissões-da-chave-do-elevenlabs)).
-2. No Jarvis, abra a engrenagem > aba **Voz personalizada (ElevenLabs)** e cole a chave.
+2. No Stark, abra a engrenagem > aba **Voz personalizada (ElevenLabs)** e cole a chave.
 3. Clique em **Buscar minhas vozes** e escolha uma (ou **Prefiro colar o ID da voz**, se a sua
    chave não puder listar as vozes).
 4. Se quiser, clique em **Testar a voz** (ele pergunta antes, porque o teste gasta créditos).
@@ -529,11 +529,11 @@ Para voltar à voz grátis: aba Voz personalizada > **Voltar para a voz do Googl
 
 #### Permissões da chave do ElevenLabs
 
-O ElevenLabs deixa escolher o que cada chave pode fazer. O Jarvis precisa de duas permissões:
+O ElevenLabs deixa escolher o que cada chave pode fazer. O Stark precisa de duas permissões:
 
 | Permissão | Para quê | Sem ela |
 |---|---|---|
-| **Text to Speech** (acesso) | Falar com a voz escolhida | O Jarvis não consegue falar com o ElevenLabs e volta para a voz do Google. |
+| **Text to Speech** (acesso) | Falar com a voz escolhida | O Stark não consegue falar com o ElevenLabs e volta para a voz do Google. |
 | **Voices** (leitura / *read*) | Listar as suas vozes no botão **Buscar minhas vozes** | Aparece o aviso de que falta a permissão "Voices: read". A voz ainda funciona se você colar o **ID da voz** à mão. |
 
 Como fazer no site do ElevenLabs:
@@ -541,11 +541,11 @@ Como fazer no site do ElevenLabs:
 1. Entre na sua conta e abra a área de **API Keys** (em *Developers*).
 2. Clique para criar uma chave nova. Se a opção de **restringir a chave** estiver ligada, marque
    **Text to Speech** e **Voices: read**. As outras permissões podem ficar desligadas, porque o
-   Jarvis não usa.
-3. Copie a chave e cole no Jarvis.
+   Stark não usa.
+3. Copie a chave e cole no Stark.
 
 Se você já tem uma chave e só faltava uma permissão, dá para **editar as permissões dessa
-chave** na mesma área de API Keys, sem criar outra. Depois, volte ao Jarvis e clique de novo em
+chave** na mesma área de API Keys, sem criar outra. Depois, volte ao Stark e clique de novo em
 **Buscar minhas vozes**.
 
 > Dica: liberar só essas duas permissões é mais seguro. Se a chave vazar, ela não serve para
@@ -555,8 +555,8 @@ O que muda na prática:
 
 - **Custo:** cada fala consome créditos do seu plano do ElevenLabs.
 - **Velocidade:** um pouco mais lenta que a voz do Google (cerca de 2 s contra cerca de 1 s),
-  porque o texto passa por mais um serviço. O Jarvis fala frase por frase para compensar.
-- **Segurança:** se o ElevenLabs falhar (sem créditos, chave errada, rede), o Jarvis avisa
+  porque o texto passa por mais um serviço. O Stark fala frase por frase para compensar.
+- **Segurança:** se o ElevenLabs falhar (sem créditos, chave errada, rede), o Stark avisa
   uma vez e continua com a voz do Google. Nunca trava.
 
 > **Importante:** só clone a **sua própria voz**, ou a de alguém que **autorizou** por escrito.
@@ -564,9 +564,9 @@ O que muda na prática:
 
 ## Visuais
 
-A janela do Jarvis tem **13 visuais**. Ele abre na **Galáxia Neural**; para usar outro,
+A janela do Stark tem **13 visuais**. Ele abre na **Galáxia Neural**; para usar outro,
 clique em **"Trocar visual"** (canto superior direito) ou em **Escolher visual** na engrenagem:
-aparece a tela **"Escolha o visual do Jarvis"**, com uma prévia animada de cada um. Clique no que
+aparece a tela **"Escolha o visual do Stark"**, com uma prévia animada de cada um. Clique no que
 preferir e ele fica salvo.
 
 | id | Nome | Como é |
@@ -576,11 +576,11 @@ preferir e ele fica salvo.
 | `cortex` | Córtex Neural | Um cérebro visto de cima, feito de neurônios ligados, com sinapses disparando. |
 | `reator` | Reator de Plasma | Núcleo de energia com anéis girando e raios elétricos. |
 | `holograma` | Holograma | Cabeça em fatias de ressonância, com uma linha de varredura. |
-| `mapa` | Mapa Mental | O "JARVIS" no centro e ramos para voz, cérebro, ferramentas, arquivos e mais. |
+| `mapa` | Mapa Mental | O "STARK" no centro e ramos para voz, cérebro, ferramentas, arquivos e mais. |
 | `esfera` | Esfera Holográfica | Esfera dourada de meridianos girando, com um "olho" que respira. |
 | `aura` | Aura | Silhueta de cabeça e ombros feita de luz azul, com um núcleo dourado. |
 | `cerebro` | Globo Cognitivo | Um globo de 760 pontos (ciano e gelo) girando, que se transforma num cérebro (dois hemisférios e cerebelo, com sulcos), com ligações violeta e impulsos âmbar correndo, e volta a ser globo. |
-| `onda` | Onda Sonora | Barras de som espelhadas que dançam com a sua voz e com a do Jarvis. |
+| `onda` | Onda Sonora | Barras de som espelhadas que dançam com a sua voz e com a do Stark. |
 | `aurora` | Aurora | Cortinas de luz colorida fluindo sobre estrelas, como a aurora boreal. |
 | `codigo` | Chuva de Código | Colunas de caracteres verdes caindo, estilo Matrix suave. |
 | `aneis` | Anéis de Energia | Anéis tracejados girando em sentidos opostos ao redor de um núcleo que pulsa com a voz. |
@@ -600,36 +600,36 @@ Tudo roda **sem internet**: os visuais são desenhados em Canvas, sem biblioteca
 ## Onde ficam as configurações e os logs
 
 Tudo fica numa pasta sua, **fora** da pasta do programa (assim nada se perde quando você
-atualiza o Jarvis). Na engrenagem > **Sobre** há botões para abrir essas pastas.
+atualiza o Stark). Na engrenagem > **Sobre** há botões para abrir essas pastas.
 
 | O quê | Windows | Outros sistemas |
 |---|---|---|
-| Chaves (Google e ElevenLabs) | `%APPDATA%\Jarvis\.env` | `~/.config/jarvis/.env` |
-| Preferências (voz, nome, fone, visual, permissões) | `%APPDATA%\Jarvis\preferencias.json` | `~/.config/jarvis/preferencias.json` |
-| Logs do programa instalado (caminho 1) | `%APPDATA%\Jarvis\logs\jarvis.log` | — |
-| Logs pelo código (caminho 2) | `logs\jarvis.log`, na pasta do projeto | `logs/jarvis.log` |
+| Chaves (Google e ElevenLabs) | `%APPDATA%\Stark\.env` | `~/.config/stark/.env` |
+| Preferências (voz, nome, fone, visual, permissões) | `%APPDATA%\Stark\preferencias.json` | `~/.config/stark/preferencias.json` |
+| Logs do programa instalado (caminho 1) | `%APPDATA%\Stark\logs\stark.log` | — |
+| Logs pelo código (caminho 2) | `logs\stark.log`, na pasta do projeto | `logs/stark.log` |
 
-Apagar o `preferencias.json` faz o Jarvis voltar a abrir na Galáxia Neural com a voz padrão
+Apagar o `preferencias.json` faz o Stark voltar a abrir na Galáxia Neural com a voz padrão
 (e com todas as permissões desligadas).
 
 Rodando pelo código (caminho 2), o log é **detalhado**: mostra o que o Google entendeu da sua
-fala (`voce disse`), o que ele respondeu (`jarvis disse`) e cada ação com o resultado e o tempo
+fala (`voce disse`), o que ele respondeu (`stark disse`) e cada ação com o resultado e o tempo
 (`acao pedida` / `acao ... terminou em`). É o melhor jeito de descobrir se o problema é o
 microfone, o entendimento ou a ação. No programa instalado isso fica desligado (ligue com
 `JARVIS_LOG_DETALHADO=1`). A chave nunca aparece no log.
 
 ## Avançado (desenvolvedores)
 
-**Você não precisa disto para usar o Jarvis.** A janela faz tudo. Esta seção é para quem
+**Você não precisa disto para usar o Stark.** A janela faz tudo. Esta seção é para quem
 quer configurar por arquivo ou por variável de ambiente.
 
-### De onde o Jarvis lê as configurações
+### De onde o Stark lê as configurações
 
 Para cada configuração, **a primeira fonte que tiver o valor ganha**:
 
 1. **Variáveis de ambiente** do Windows/terminal (ex.: `$env:GEMINI_API_KEY = "..."`);
 2. **`.env` da pasta do projeto** (só no caminho 2; o programa instalado não procura este arquivo);
-3. **`.env` da pasta do usuário** (`%APPDATA%\Jarvis\.env`), **onde a janela salva as chaves**.
+3. **`.env` da pasta do usuário** (`%APPDATA%\Stark\.env`), **onde a janela salva as chaves**.
 
 Para **voz, nome e fone de ouvido**, se nenhuma das três fontes definir o valor, vale o que
 você escolheu na janela (`preferencias.json`) e, por fim, o padrão.
@@ -669,11 +669,11 @@ Na máquina que gera o instalador (Windows, Python 3.12 e [Inno Setup 6](https:/
 
 ```powershell
 python scripts\gerar_amostras_voz.py                               # amostras do botão "Ouvir" (uma vez)
-powershell -ExecutionPolicy Bypass -File packaging\build.ps1      # gera dist\Jarvis-Setup-<versão>.exe
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1      # gera dist\Stark-Setup-<versão>.exe
 ```
 
-O instalador não pede administrador, instala em `%LOCALAPPDATA%\Programs\Jarvis` e cria os
-atalhos. Se o ícone (`src\jarvis\ui\jarvis.ico`) não existir, o `build.ps1` gera um sozinho
+O instalador não pede administrador, instala em `%LOCALAPPDATA%\Programs\Stark` e cria os
+atalhos. Se o ícone (`src\stark\ui\stark.ico`) não existir, o `build.ps1` gera um sozinho
 com `scripts\gerar_icone.py` antes de compilar. O passo a passo completo (testar numa máquina limpa, SmartScreen, VirusTotal) está em
 [docs/INSTALADOR.md](docs/INSTALADOR.md).
 
@@ -687,51 +687,51 @@ marcada, e Inno Setup 6 (baixe em https://jrsoftware.org/isdl.php ou rode
 powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 ```
 
-O script lê a versão do `pyproject.toml` (0.13.0) e gera `dist\Jarvis-Setup-0.13.0.exe` e
-`dist\Jarvis-Setup-0.13.0.exe.sha256.txt` (com o SHA-256). Para publicar: envie o `.exe` ao
+O script lê a versão do `pyproject.toml` (0.13.0) e gera `dist\Stark-Setup-0.13.0.exe` e
+`dist\Stark-Setup-0.13.0.exe.sha256.txt` (com o SHA-256). Para publicar: envie o `.exe` ao
 https://www.virustotal.com e crie a release `v0.13.0` no GitHub, anexando o `.exe` e o
 `.sha256.txt` e publicando o link do VirusTotal junto com o SHA-256.
 
 ## Segurança (resumo)
 
-O Jarvis foi feito para ser seguro para qualquer pessoa que baixar:
+O Stark foi feito para ser seguro para qualquer pessoa que baixar:
 
 - **Lista fechada de ações.** A IA só escolhe entre as ferramentas do projeto. Ela nunca
   roda comandos livres de terminal.
 - **Permissões começam desligadas.** Você liga só o que quiser, e a regra vale na hora da ação
   (não dá para a IA contornar). Veja [Permissões](#permissões).
-- **E-mail nunca é enviado pelo Jarvis.** Ele só deixa pronto; quem envia é você.
+- **E-mail nunca é enviado pelo Stark.** Ele só deixa pronto; quem envia é você.
 - **Apagar só com clique manual.** Abre uma janela do Windows e só o seu clique em "Sim"
   autoriza. A IA não consegue confirmar sozinha. A janela fecha sozinha depois de um tempo
   (vale como "Não"). E o arquivo vai para a **Lixeira** (dá para recuperar).
 - **Pastas protegidas.** Raiz do disco (`C:\`), Windows, Arquivos de Programas, ProgramData,
-  a pasta do Jarvis e a pasta das configurações (`%APPDATA%\Jarvis`, onde fica a sua chave):
+  a pasta do Stark e a pasta das configurações (`%APPDATA%\Stark`, onde fica a sua chave):
   nada é criado, movido ou apagado nelas.
 - **Nunca sobrescreve.** Mover, copiar ou criar com um nome que já existe é recusado.
-- **Processos do sistema e o terminal do Jarvis não podem ser fechados.**
+- **Processos do sistema e o terminal do Stark não podem ser fechados.**
 - **A chave não sai do seu computador** (só vai para o Google). Ela fica em
-  `%APPDATA%\Jarvis\.env`, nunca aparece no log, e a janela mostra só os 4 últimos caracteres.
+  `%APPDATA%\Stark\.env`, nunca aparece no log, e a janela mostra só os 4 últimos caracteres.
 
 Detalhes em [docs/SEGURANCA.md](docs/SEGURANCA.md). Achou uma falha? Veja [SECURITY.md](SECURITY.md).
 
 ## Estrutura de pastas
 
 ```
-jarvis/
-├── pyproject.toml            # dependências, versão e o comando "jarvis"
+stark/
+├── pyproject.toml            # dependências, versão e o comando "stark"
 ├── requirements.txt          # mesmas dependências, para quem prefere pip install -r
 ├── .env.example              # modelo de .env (só para o modo avançado)
 ├── CHANGELOG.md              # o que mudou em cada versão
 ├── SECURITY.md               # como reportar uma falha de segurança
-├── src/jarvis/
-│   ├── __main__.py           # linha de comando (jarvis / python -m jarvis)
+├── src/stark/
+│   ├── __main__.py           # linha de comando (stark / python -m stark)
 │   ├── config.py             # Settings: lê ambiente, .env do projeto, .env do usuário e preferências
 │   ├── armazenamento.py      # grava as chaves no .env da pasta do usuário (atômico)
 │   ├── controlador.py        # liga, desliga e reinicia o assistente de voz sem travar a janela
 │   ├── verificacao.py        # testa as chaves do Google e do ElevenLabs
 │   ├── microfone.py          # teste do microfone do assistente de configuração
 │   ├── vozes.py              # as 20 vozes do Google e as amostras do botão "Ouvir"
-│   ├── memoria.py            # memória: fatos simples em %APPDATA%\Jarvis\memoria.json
+│   ├── memoria.py            # memória: fatos simples em %APPDATA%\Stark\memoria.json
 │   ├── errors.py             # erros amigáveis e o "safe_tool"
 │   ├── logging_setup.py      # log em arquivo (com as chaves apagadas)
 │   ├── persona.py            # personalidade (prompt de sistema)
@@ -747,7 +747,7 @@ jarvis/
 │   │   ├── preferencias.py   # voz, nome, fone e visual (fora da pasta do projeto)
 │   │   ├── visuais/          # um .js por visual (galaxia, globo, cortex...), Canvas puro
 │   │   ├── amostras/         # amostras .wav das 8 vozes clássicas (as novas geram na hora)
-│   │   └── jarvis.ico        # ícone
+│   │   └── stark.ico        # ícone
 │   ├── tools/                # a LISTA FECHADA de ações
 │   │   ├── __init__.py       # ToolRegistry (registro das ferramentas)
 │   │   ├── permissoes.py     # o que cada permissão libera (tudo começa desligado)
@@ -764,7 +764,7 @@ jarvis/
 │       ├── audio.py          # microfone e alto-falante (pyaudio)
 │       ├── live_assistant.py # modo voz (Gemini Live)
 │       └── text_assistant.py # modo texto
-├── packaging/                # instalador: PyInstaller (jarvis.spec), Inno Setup (jarvis.iss), build.ps1
+├── packaging/                # instalador: PyInstaller (stark.spec), Inno Setup (stark.iss), build.ps1
 ├── scripts/
 │   ├── gerar_amostras_voz.py # gera as amostras das 20 vozes (uma vez, antes do instalador)
 │   └── gerar_avisos_voz.py   # gera as falas de aviso (internet e ElevenLabs)
@@ -777,8 +777,8 @@ jarvis/
     ├── SEGURANCA.md
     ├── INSTALADOR.md
     ├── DIARIO.md
-    ├── guia/                 # Guia do Jarvis para quem não programa (abra o index.html)
-    └── curso/                # curso "Por dentro do Jarvis" (abra o index.html)
+    ├── guia/                 # Guia do Stark para quem não programa (abra o index.html)
+    └── curso/                # curso "Por dentro do Stark" (abra o index.html)
 ```
 
 Mais detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
@@ -796,19 +796,19 @@ Os testes rodam em qualquer sistema (inclusive Linux), sem internet e sem microf
 GitHub eles rodam sozinhos em Windows e Linux a cada envio (`.github/workflows/testes.yml`).
 
 Para criar uma **ação nova**: escreva o método na classe de ferramentas certa em
-`src/jarvis/tools/`, com docstring em português e seção `Args` (a IA lê essa descrição),
+`src/stark/tools/`, com docstring em português e seção `Args` (a IA lê essa descrição),
 acrescente o nome em `TOOL_NAMES` e escreva um teste. Ações que mexem em arquivos devem
 passar pelo `PathGuard`.
 
 ## Ideias para contribuir
 
-O Jarvis é código aberto: quem quiser pode pegar uma destas ideias e mandar um pull request.
-Antes, vale passar pelo [curso por dentro do Jarvis](docs/curso/index.html): ele mostra onde
+O Stark é código aberto: quem quiser pode pegar uma destas ideias e mandar um pull request.
+Antes, vale passar pelo [curso por dentro do Stark](docs/curso/index.html): ele mostra onde
 fica cada peça.
 
 ### 1. Modo local (sem internet e sem chave)
 
-Hoje o Jarvis usa o **Gemini Live**, que ouve, pensa, executa as ações e responde falando,
+Hoje o Stark usa o **Gemini Live**, que ouve, pensa, executa as ações e responde falando,
 tudo numa conexão só e em tempo real, com camada grátis. Um **modo local** rodaria tudo no
 próprio computador, sem mandar nada para a nuvem, juntando três peças abertas:
 
@@ -820,14 +820,14 @@ próprio computador, sem mandar nada para a nuvem, juntando três peças abertas
 
 Onde encaixar no código:
 
-- **Pensar:** crie um assistente novo em `src/jarvis/assistants/` (por exemplo
+- **Pensar:** crie um assistente novo em `src/stark/assistants/` (por exemplo
   `local_assistant.py`), no mesmo formato do `TextAssistant`. As ferramentas já estão prontas
-  em `registry.functions` (`src/jarvis/tools/__init__.py`): o Ollama aceita a lista de
+  em `registry.functions` (`src/stark/tools/__init__.py`): o Ollama aceita a lista de
   funções e devolve qual chamar. Execute sempre pelo `ToolRegistry`, para manter as
   **permissões** e o `PathGuard` valendo.
 - **Ouvir e falar:** reaproveite `assistants/audio.py` (microfone e alto-falante) e siga o
   modelo de `assistants/voice_output.py`, que já troca a voz do Google pela do ElevenLabs.
-- **Escolher o modo:** uma opção nova em `jarvis --modo` (`src/jarvis/__main__.py`) e, se
+- **Escolher o modo:** uma opção nova em `stark --modo` (`src/stark/__main__.py`) e, se
   quiser, uma escolha na engrenagem.
 
 Vantagens: grátis sem limite, funciona sem internet e nada sai do computador.
@@ -845,20 +845,20 @@ nova fora da lista fechada de ferramentas e nada de enfraquecer as permissões.
 | "O Windows protegeu o computador" ao instalar | Clique em **"Mais informações"** e depois em **"Executar assim mesmo"** (o instalador não tem assinatura paga). |
 | `python` não é reconhecido | Reinstale o Python 3.12 marcando **"Add python.exe to PATH"** e abra um PowerShell novo. |
 | "a execução de scripts foi desabilitada" | Rode `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` e confirme com `S`. |
-| `pip install` diz que não achou `pyproject.toml` | Você está na pasta errada. No ZIP, entre na `jarvis-thx-main` que tem o `pyproject.toml` (veja o passo 2 do caminho 2). |
+| `pip install` diz que não achou `pyproject.toml` | Você está na pasta errada. No ZIP, entre na `stark-thx-main` que tem o `pyproject.toml` (veja o passo 2 do caminho 2). |
 | Erro ao instalar o `pyaudio` | Quase sempre é Python novo demais. Instale o **Python 3.12**, apague a pasta `.venv` e refaça os passos 3 e 4. |
-| `jarvis` não é reconhecido | Ative o ambiente (`.venv\Scripts\activate`) ou use `python -m jarvis`. |
+| `stark` não é reconhecido | Ative o ambiente (`.venv\Scripts\activate`) ou use `python -m stark`. |
 | O assistente de configuração não apareceu | Já existe uma chave em algum lugar: no `.env` da pasta do projeto ou numa variável `GEMINI_API_KEY`. Para usar a janela, apague essa linha/variável. |
 | Troquei a voz (ou o fone) na engrenagem e nada mudou | O `.env` do projeto tem `JARVIS_VOZ` (ou `JARVIS_FONE`, `JARVIS_NOME_USUARIO`) e ele ganha da janela. Apague a linha do `.env`. |
-| "Essa chave não parece completa" com uma chave nova do Google | As chaves novas do Google têm um ponto no meio e não começam com `AIza`. Versões antigas do Jarvis recusavam esse formato: instale a versão mais nova e cole a chave de novo. |
+| "Essa chave não parece completa" com uma chave nova do Google | As chaves novas do Google têm um ponto no meio e não começam com `AIza`. Versões antigas do Stark recusavam esse formato: instale a versão mais nova e cole a chave de novo. |
 | "Sua chave não tem a permissão Voices: read" (ElevenLabs) | Libere a permissão **Voices: read** na chave (veja [Permissões da chave do ElevenLabs](#permissões-da-chave-do-elevenlabs)) ou cole o ID da voz à mão. |
-| "Sua chave não tem a permissão Text to Speech" (ElevenLabs) | Libere a permissão **Text to Speech** na chave. Sem ela o Jarvis não consegue usar a voz do ElevenLabs. |
+| "Sua chave não tem a permissão Text to Speech" (ElevenLabs) | Libere a permissão **Text to Speech** na chave. Sem ela o Stark não consegue usar a voz do ElevenLabs. |
 | "A chave do Google parou de funcionar" | Clique em **Atualizar chave** (ou engrenagem > **Chave do Google**), crie uma chave nova e cole. |
 | Ele não me ouve | Confira o microfone padrão do Windows (Configurações > Sistema > Som > Entrada) e a permissão em Configurações > Privacidade > Microfone. |
 | Ele responde a si mesmo / se interrompe | Use fone de ouvido e marque **"Estou usando fone de ouvido"** na engrenagem (aba Geral). Sem fone, deixe essa caixinha **desmarcada**. |
 | O botão "Ouvir" diz "amostra indisponível" | Faltam as amostras de voz (só acontece no caminho 2). A voz funciona normalmente; para ter as amostras, veja [docs/INSTALADOR.md](docs/INSTALADOR.md). |
 | Quero escolher o visual de novo | Clique em "Trocar visual" na janela (ou apague o `preferencias.json`, veja [Onde ficam](#onde-ficam-as-configurações-e-os-logs)). |
-| A janela não abre | Instale o **WebView2** (já vem no Windows 11). No caminho 2, rode `jarvis --modo voz` para ver a mensagem. |
+| A janela não abre | Instale o **WebView2** (já vem no Windows 11). No caminho 2, rode `stark --modo voz` para ver a mensagem. |
 | Ele diz "Essa ação está desligada nas permissões" | É de propósito: tudo começa desligado. Abra a engrenagem > **Permissões** e ligue o que quiser. |
 | Ele diz "Acesso a outros discos está desligado" | O arquivo está fora da sua pasta de usuário (ex.: disco `D:`). Ligue **Outros discos** na aba Permissões. |
 | Ele diz "Desculpe, estou tendo problemas com a sua internet" | O Google não respondeu em 12 s ou a conexão caiu. Ele reconecta sozinho; espere um pouco e fale de novo. Se repetir sempre, confira a internet. |
@@ -867,21 +867,21 @@ nova fora da lista fechada de ferramentas e nada de enfraquecer as permissões.
 ## Limites conhecidos
 
 - **A camada grátis tem cota.** Se usar muito num dia, o Google pode recusar por um tempo.
-- **A API às vezes fica instável** (erro 5xx, "modelo sobrecarregado"). No modo texto o Jarvis
+- **A API às vezes fica instável** (erro 5xx, "modelo sobrecarregado"). No modo texto o Stark
   tenta o modelo reserva; no modo voz ele reconecta sozinho.
 - **As ações no computador só funcionam no Windows.** Em outros sistemas ele conversa,
   mas avisa que não consegue executar.
 - **Ele só lê PDF com texto.** PDF escaneado (que é uma foto das páginas) ele não consegue
   ler e avisa. Arquivos muito grandes: ele lê só o começo (até 20 mil caracteres) e avisa.
 - **E-mail:** ele abre o e-mail pronto no seu programa de e-mail padrão. Textos longos viram um
-  rascunho `.eml` em `Documentos\Jarvis\Rascunhos`, que o Outlook clássico abre pronto para
+  rascunho `.eml` em `Documentos\Stark\Rascunhos`, que o Outlook clássico abre pronto para
   enviar; o Outlook novo pode não abrir esse arquivo como rascunho.
 - O modelo Live é "preview": o nome pode mudar. Se parar de funcionar, confira o nome
   atual no Google AI Studio e ajuste `GEMINI_LIVE_MODEL` (veja [Avançado](#avançado-desenvolvedores)).
 
 ## Créditos e aviso
 
-"Jarvis" é só um apelido. Este projeto **não é afiliado à Marvel, à Disney nem ao Google**.
+"Stark" é só um apelido. Este projeto **não é afiliado à Marvel, à Disney nem ao Google**.
 A voz padrão é uma voz pronta do Google (não clonada de ator) e o visual é original.
 
 O que mudou em cada versão: [CHANGELOG.md](CHANGELOG.md). Diário de desenvolvimento:

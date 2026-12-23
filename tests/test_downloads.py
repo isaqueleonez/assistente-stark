@@ -16,18 +16,18 @@ from typing import Any
 
 import httpx
 
-from jarvis import downloads
-from jarvis.ui.api_config import METODOS_PUBLICOS, ApiJs, estado_config
-from jarvis.ui.orb_window import ABAS_CONFIG, ORB_HTML
+from stark import downloads
+from stark.ui.api_config import METODOS_PUBLICOS, ApiJs, estado_config
+from stark.ui.orb_window import ABAS_CONFIG, ORB_HTML
 
 AGORA = datetime(2026, 12, 13, 12, 0)
 RAIZ = Path(__file__).resolve().parents[1]
 
 
 def test_comercio_nao_existe_mais() -> None:
-    assert not (RAIZ / "src/jarvis/comercio.py").exists()
-    assert not (RAIZ / "src/jarvis/tools/comercio_tools.py").exists()
-    assert importlib.util.find_spec("jarvis.comercio") is None
+    assert not (RAIZ / "src/stark/comercio.py").exists()
+    assert not (RAIZ / "src/stark/tools/comercio_tools.py").exists()
+    assert importlib.util.find_spec("stark.comercio") is None
     # Interface: sem aba/painel/método antigos, em nenhum arquivo da UI.
     html = ORB_HTML.read_text(encoding="utf-8")
     for termo in ("comercio", "comércio", "Comércios", "comercios"):
@@ -42,13 +42,13 @@ def test_contador_de_downloads_fica_na_aba_sobre() -> None:
     html = ORB_HTML.read_text(encoding="utf-8")
     sobre = html.split('id="cfg-painel-sobre"')[1].split("</section>")[0]
     assert 'id="cfg-downloads"' in sobre
-    assert '"Downloads do Jarvis: "' in html
+    assert '"Downloads do Stark: "' in html
     assert 'api("downloads_estado")' in html
     assert 'if (id === "sobre") atualizarDownloads();' in html
 
 
 def test_estado_config_traz_downloads_sem_comercio() -> None:
-    from jarvis.config import Settings
+    from stark.config import Settings
 
     estado = estado_config(Settings.from_env(exigir_chave=False), prefs={})
     assert "comercio" not in estado
@@ -60,20 +60,20 @@ def _releases() -> list[dict[str, Any]]:
         {
             "tag_name": "v0.24.0",
             "assets": [
-                {"name": "Jarvis-Setup-0.24.0.exe", "download_count": 40},
-                {"name": "Jarvis-Setup-0.24.0.exe.sha256.txt", "download_count": 40},
+                {"name": "Stark-Setup-0.24.0.exe", "download_count": 40},
+                {"name": "Stark-Setup-0.24.0.exe.sha256.txt", "download_count": 40},
             ],
         },
         {
             "tag_name": "v0.23.0",
-            "assets": [{"name": "Jarvis-Setup-0.23.0.exe", "download_count": 2}],
+            "assets": [{"name": "Stark-Setup-0.23.0.exe", "download_count": 2}],
         },
     ]
 
 
 def _cliente(resposta: httpx.Response | Exception) -> httpx.Client:
     def responder(request: httpx.Request) -> httpx.Response:
-        assert "api.github.com/repos/theo07119-beep/jarvis-thx/releases" in str(request.url)
+        assert "api.github.com/repos/theo07119-beep/stark-thx/releases" in str(request.url)
         if isinstance(resposta, Exception):
             raise resposta
         return resposta
@@ -139,7 +139,7 @@ def test_somar_downloads_rejeita_formato_ruim() -> None:
     )
     assert (
         downloads.somar_downloads(
-            [{"assets": [{"name": "Jarvis-Setup-1.exe", "download_count": "muitos"}]}]
+            [{"assets": [{"name": "Stark-Setup-1.exe", "download_count": "muitos"}]}]
         )
         is None
     )

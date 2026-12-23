@@ -14,13 +14,13 @@ from pathlib import Path
 
 import pytest
 
-from jarvis.assistants.observer import NullObserver
-from jarvis.config import Settings
-from jarvis.tools import ToolRegistry
-from jarvis.ui import preferencias
-from jarvis.ui.api_config import ApiJs
-from jarvis.ui.orb_window import ORB_HTML, VISUAIS_DIR, montar_config, montar_html
-from jarvis.ui.preferencias import VISUAIS
+from stark.assistants.observer import NullObserver
+from stark.config import Settings
+from stark.tools import ToolRegistry
+from stark.ui import preferencias
+from stark.ui.api_config import ApiJs
+from stark.ui.orb_window import ORB_HTML, VISUAIS_DIR, montar_config, montar_html
+from stark.ui.preferencias import VISUAIS
 
 # --------------------------------------------------------------------------- preferencias
 
@@ -28,7 +28,7 @@ from jarvis.ui.preferencias import VISUAIS
 @pytest.fixture
 def pref(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Aponta o arquivo de preferencias para uma pasta temporaria (que ainda nao existe)."""
-    arquivo = tmp_path / "config" / "jarvis" / "preferencias.json"
+    arquivo = tmp_path / "config" / "stark" / "preferencias.json"
     monkeypatch.setattr(preferencias, "caminho_preferencias", lambda: arquivo)
     return arquivo
 
@@ -64,11 +64,11 @@ def test_caminho_fica_fora_do_projeto(monkeypatch: pytest.MonkeyPatch, tmp_path:
     monkeypatch.setattr(preferencias.sys, "platform", "win32")
     monkeypatch.setenv("APPDATA", str(tmp_path / "Roaming"))
     assert preferencias.caminho_preferencias() == (
-        tmp_path / "Roaming" / "Jarvis" / "preferencias.json"
+        tmp_path / "Roaming" / "Stark" / "preferencias.json"
     )
     monkeypatch.setattr(preferencias.sys, "platform", "linux")
     caminho = preferencias.caminho_preferencias()
-    assert caminho.parts[-3:] == (".config", "jarvis", "preferencias.json")
+    assert caminho.parts[-3:] == (".config", "stark", "preferencias.json")
 
 
 def test_sem_arquivo_carrega_vazio(pref: Path) -> None:
@@ -129,7 +129,7 @@ def test_pasta_bloqueada_devolve_false(tmp_path: Path, monkeypatch: pytest.Monke
     bloqueio = tmp_path / "arquivo"
     bloqueio.write_text("x", encoding="utf-8")  # um arquivo no lugar da pasta
     monkeypatch.setattr(
-        preferencias, "caminho_preferencias", lambda: bloqueio / "jarvis" / "preferencias.json"
+        preferencias, "caminho_preferencias", lambda: bloqueio / "stark" / "preferencias.json"
     )
     assert preferencias.salvar_visual("globo") is False
     assert preferencias.carregar() == {}
@@ -298,7 +298,7 @@ def test_cada_visual_tem_arquivo_e_registra_o_proprio_id() -> None:
 
 
 def test_api_js_so_expoe_a_lista_do_contrato(pref: Path) -> None:
-    from jarvis.ui.api_config import METODOS_PUBLICOS
+    from stark.ui.api_config import METODOS_PUBLICOS
 
     api = ApiJs()
     publicos = [nome for nome in dir(api) if not nome.startswith("_")]
@@ -372,7 +372,7 @@ class _ObservadorQueExplode(_ObservadorNovo):
 
 def _live(tmp_path: Path, observer: object):
     pytest.importorskip("google.genai")
-    from jarvis.assistants.live_assistant import LiveAssistant
+    from stark.assistants.live_assistant import LiveAssistant
 
     settings = Settings(api_key="x", project_root=tmp_path)
     registry = ToolRegistry(settings, confirm=lambda title, message: False)
@@ -434,7 +434,7 @@ def test_live_funciona_com_observador_antigo(tmp_path: Path) -> None:
     assistant._heard_at, assistant._answer_logged = time.monotonic(), False
     assistant._log_latency()
     assistant._notify_turn("oi", "Ola, senhor.")
-    assert ("transcript", ("jarvis", "Ola, senhor.")) in observer.events
+    assert ("transcript", ("stark", "Ola, senhor.")) in observer.events
 
 
 def test_live_observador_que_explode_nao_derruba(tmp_path: Path) -> None:
@@ -519,7 +519,7 @@ def test_orb_html_tem_temas_e_chat_por_texto() -> None:
         'id="chat-texto"',
         'id="chat-entrada"',
         'id="chat-enviar"',
-        'aria-label="Enviar mensagem de texto para o Jarvis"',
+        'aria-label="Enviar mensagem de texto para o Stark"',
         'id="cfg-temas"',
         'id="cfg-perfis"',
         '"enviar_texto"',

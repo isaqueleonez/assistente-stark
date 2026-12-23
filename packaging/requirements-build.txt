@@ -1,11 +1,11 @@
 # Versoes EXATAS usadas para gerar o instalador (packaging\build.ps1).
 # Assim cada build usa as mesmas bibliotecas que foram testadas, e uma versao nova
-# (ou adulterada) publicada no PyPI nao entra sozinha no Jarvis.exe.
+# (ou adulterada) publicada no PyPI nao entra sozinha no Stark.exe.
 #
 # Para atualizar: troque a versao aqui, rode os testes e o build, e teste o instalador no
 # Windows. Gerado em 2026-11-25 para Windows x64 + Python 3.12.
 
-# --- dependencias do Jarvis (pyproject.toml) ---
+# --- dependencias do Stark (pyproject.toml) ---
 google-genai==3.6.1
 python-dotenv==1.2.4
 PyAudio==0.2.14
