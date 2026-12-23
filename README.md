@@ -1,4 +1,4 @@
-# Jarvis — assistente de IA por voz e texto (grátis, em português)
+# Stark — assistente de IA por voz e texto (grátis, em português)
 
 ![Python 3.12](https://img.shields.io/badge/python-3.12%20recomendado-blue)
 ![Gemini](https://img.shields.io/badge/IA-Google%20Gemini-4285F4)
