@@ -6,12 +6,14 @@ import datetime
 import ctypes
 import psutil
 import requests
-from PyQt6.QtCore import Qt, QTimer, QPropertyAnimation, QRect, QEasingCurve, QPointF
+import threading
+import webbrowser
+from PyQt6.QtCore import Qt, QTimer, QPropertyAnimation, QRect, QEasingCurve, QPointF, QObject, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QBrush, QRadialGradient, QPolygonF
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QLabel, QPushButton, QHBoxLayout, QVBoxLayout,
     QStackedWidget, QFrame, QProgressBar, QSlider, QGridLayout,
-    QInputDialog, QCheckBox, QScrollArea
+    QInputDialog, QCheckBox, QScrollArea, QMessageBox
 )
 
 try:
