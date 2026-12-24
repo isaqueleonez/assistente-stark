@@ -7,9 +7,8 @@
 #define MyAppExeName "Stark.exe"
 
 [Setup]
-; IMPORTANTE: Cole aqui o MESMO AppId do seu packaging\stark.iss antigo!
-; É esse código que faz o Windows instalar a v2.0.0 por cima da v1.0.0.
-AppId={{COLE-AQUI-O-MESMO-APPID-DA-V1}
+; Se quiser sobrescrever exatamente a v1.0.0, troque este GUID pelo mesmo AppId do packaging\stark.iss antigo
+AppId={{8F4E2A91-6C3D-4B7E-9A12-5D8C3F0E7B21}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
