@@ -1,13 +1,16 @@
 import sys
 import os
 import json
+import runpy
 import subprocess
 import datetime
 import ctypes
+import asyncio
 import psutil
 import requests
 import threading
 import webbrowser
+import tempfile
 from PyQt6.QtCore import Qt, QTimer, QPropertyAnimation, QRect, QEasingCurve, QPointF, QObject, pyqtSignal
 from PyQt6.QtGui import QColor, QPainter, QBrush, QRadialGradient, QPolygonF
 from PyQt6.QtWidgets import (
@@ -23,14 +26,58 @@ try:
 except Exception:
     TEM_SBC = False
 
+try:
+    from winsdk.windows.media.control import GlobalSystemMediaTransportControlsSessionManager as MediaManager
+    TEM_WINSDK = True
+except Exception:
+    TEM_WINSDK = False
+
+
+def obter_pasta_base():
+    """Retorna a pasta real do projeto ou a pasta onde o Stark.exe está instalado."""
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(sys.executable)
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+def obter_pasta_dados():
+    """Retorna uma pasta gravável pelo usuário mesmo quando instalado em Program Files."""
+    if getattr(sys, "frozen", False):
+        pasta = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Stark")
+        os.makedirs(pasta, exist_ok=True)
+        return pasta
+    return os.path.dirname(os.path.abspath(__file__))
+
+
 # ==========================================================
-# CONFIGURAÇÕES GERAIS
+# CONFIGURAÇÕES GERAISF
 # ==========================================================
-VERSAO_ATUAL = "2.0.0"
+def _ler_versao():
+    candidatos = []
+    if hasattr(sys, "_MEIPASS"):
+        candidatos.append(os.path.join(sys._MEIPASS, "VERSION"))
+    if getattr(sys, "frozen", False):
+        candidatos.append(os.path.join(os.path.dirname(sys.executable), "VERSION"))
+    candidatos.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "VERSION"))
+    candidatos.append(os.path.join(os.getcwd(), "VERSION"))
+
+    for caminho in candidatos:
+        try:
+            if os.path.isfile(caminho):
+                with open(caminho, "r", encoding="utf-8-sig") as f:
+                    v = f.read().strip().lstrip("\ufeff").lstrip("vV")
+                    if v:
+                        return v
+        except Exception:
+            continue
+    return "0.0.0"
+
+
+VERSAO_ATUAL = _ler_versao()
 REPO_GITHUB = "isaqueleonez/assistente-stark"
 URL_RELEASES_API = f"https://api.github.com/repos/{REPO_GITHUB}/releases/latest"
 CIDADE_PADRAO = "Natal"
-ARQUIVO_TAREFAS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tarefas_stark.json")
+ARQUIVO_TAREFAS = os.path.join(obter_pasta_dados(), "tarefas_stark.json")
 
 PROVEDORES_IA = {
     "Gemini (Google)": ("GEMINI_API_KEY", "https://aistudio.google.com/apikey"),
@@ -57,10 +104,11 @@ PAGINAS = [
     "Painel"
 ]
 
-# Códigos de tecla de mídia do Windows
+# Códigos de tecla de mídia do Windows (fallback se winsdk não estiver instalado)
 VK_MEDIA_NEXT_TRACK = 0xB0
 VK_MEDIA_PREV_TRACK = 0xB1
 VK_MEDIA_PLAY_PAUSE = 0xB3
+
 
 def enviar_tecla_midia(vk_code):
     ctypes.windll.user32.keybd_event(vk_code, 0, 0, 0)
@@ -133,7 +181,7 @@ class OlhosStark(QWidget):
 
 
 # ==========================================================
-# CARD 0: MÍDIA (CONTROLOS DO WINDOWS / SPOTIFY)
+# CARD 0: MÍDIA (CONTROLES DO WINDOWS / SPOTIFY SEM POPUP)
 # ==========================================================
 class CardMidia(QWidget):
     def __init__(self):
@@ -157,16 +205,19 @@ class CardMidia(QWidget):
         # Info
         info = QVBoxLayout()
         info.setSpacing(3)
-        lbl_app = QLabel("● Spotify / Mídia do Windows")
-        lbl_app.setStyleSheet("font-size: 11px; color: #2ED573; font-weight: 600;")
-        self.lbl_titulo = QLabel("Controlo de Reprodução")
+        self.lbl_app = QLabel("● Mídia")
+        self.lbl_app.setStyleSheet("font-size: 11px; color: #2ED573; font-weight: 600;")
+
+        self.lbl_titulo = QLabel("Nada tocando")
         self.lbl_titulo.setStyleSheet("font-size: 15px; font-weight: bold; color: #FFFFFF;")
-        lbl_sub = QLabel("Use os botões ao lado para controlar")
-        lbl_sub.setStyleSheet("font-size: 11px; color: #A1A1AA;")
+
+        self.lbl_sub = QLabel("Abra uma música para ver aqui")
+        self.lbl_sub.setStyleSheet("font-size: 11px; color: #A1A1AA;")
+
         info.addStretch()
-        info.addWidget(lbl_app)
+        info.addWidget(self.lbl_app)
         info.addWidget(self.lbl_titulo)
-        info.addWidget(lbl_sub)
+        info.addWidget(self.lbl_sub)
         info.addStretch()
 
         # Botões de controle
@@ -186,7 +237,7 @@ class CardMidia(QWidget):
         btn_prev.setFixedSize(36, 36)
         btn_prev.setStyleSheet(estilo_btn)
         btn_prev.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_prev.clicked.connect(lambda: enviar_tecla_midia(VK_MEDIA_PREV_TRACK))
+        btn_prev.clicked.connect(lambda: self._comando_midia("prev"))
 
         btn_play = QPushButton("⏯")
         btn_play.setFixedSize(44, 44)
@@ -202,13 +253,13 @@ class CardMidia(QWidget):
             }
             QPushButton:hover { background-color: #E4E4E7; }
         """)
-        btn_play.clicked.connect(lambda: enviar_tecla_midia(VK_MEDIA_PLAY_PAUSE))
+        btn_play.clicked.connect(lambda: self._comando_midia("play_pause"))
 
         btn_next = QPushButton("⏭")
         btn_next.setFixedSize(36, 36)
         btn_next.setStyleSheet(estilo_btn)
         btn_next.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_next.clicked.connect(lambda: enviar_tecla_midia(VK_MEDIA_NEXT_TRACK))
+        btn_next.clicked.connect(lambda: self._comando_midia("next"))
 
         ctrls.addWidget(btn_prev)
         ctrls.addWidget(btn_play)
@@ -217,6 +268,139 @@ class CardMidia(QWidget):
         lay.addWidget(capa)
         lay.addLayout(info, 1)
         lay.addLayout(ctrls)
+
+        # Atualiza a música atual a cada 1.5s
+        self._atualizando = False
+        self.timer_midia = QTimer(self)
+        self.timer_midia.timeout.connect(self._disparar_atualizacao)
+        self.timer_midia.start(1500)
+        QTimer.singleShot(300, self._disparar_atualizacao)
+
+    def _truncar(self, texto, limite=28):
+        texto = (texto or "").strip()
+        return texto if len(texto) <= limite else texto[:limite - 1] + "…"
+
+    def _disparar_atualizacao(self):
+        if getattr(self, "_atualizar_midia_pendente", False):
+            self._atualizar_midia_pendente = False
+            self._aplicar_midia(getattr(self, "_midia_resultado", None))
+        if not TEM_WINSDK or self._atualizando:
+            return
+        self._atualizando = True
+        threading.Thread(target=self._ler_midia_thread, daemon=True).start()
+
+    def _ler_midia_thread(self):
+        try:
+            async def buscar():
+                sessions = await MediaManager.request_async()
+                atual = sessions.get_current_session()
+                todas = list(sessions.get_sessions())
+
+                candidata = atual
+                for s in todas:
+                    try:
+                        info = s.get_playback_info()
+                        if info and int(info.playback_status) == 4:  # 4 = Playing
+                            candidata = s
+                            break
+                    except Exception:
+                        pass
+
+                if not candidata and todas:
+                    candidata = todas[0]
+
+                if not candidata:
+                    return None
+
+                props = await candidata.try_get_media_properties_async()
+                app_id = candidata.source_app_user_model_id or "Mídia"
+                tocando = False
+                try:
+                    info_c = candidata.get_playback_info()
+                    tocando = bool(info_c and int(info_c.playback_status) == 4)
+                except Exception:
+                    pass
+                return props.title, props.artist, app_id, tocando
+
+            resultado = asyncio.run(buscar())
+        except Exception:
+            resultado = None
+
+        self._midia_resultado = resultado
+        self._atualizar_midia_pendente = True
+
+    def _nome_app_midia(self, app_id):
+        aid = (app_id or "").lower()
+        if "spotify" in aid:
+            return "Spotify"
+        if "chrome" in aid:
+            return "Chrome"
+        if "vivaldi" in aid:
+            return "Vivaldi"
+        if "msedge" in aid or "edge" in aid:
+            return "Edge"
+        if "firefox" in aid:
+            return "Firefox"
+        if "brave" in aid:
+            return "Brave"
+        if "opera" in aid:
+            return "Opera"
+        if "vlc" in aid:
+            return "VLC"
+        if "netflix" in aid:
+            return "Netflix"
+        if "whatsapp" in aid:
+            return "WhatsApp"
+        if "telegram" in aid:
+            return "Telegram"
+        nome = os.path.basename(app_id or "Mídia").replace(".exe", "")
+        if "!" in nome:
+            nome = nome.split("!")[-1]
+        return nome.capitalize() if nome else "Mídia"
+
+    def _aplicar_midia(self, resultado):
+        self._atualizando = False
+        if not resultado or (not resultado[0] and not resultado[1]):
+            self.lbl_app.setText("● Mídia")
+            self.lbl_titulo.setText("Nada tocando")
+            self.lbl_sub.setText("Abra uma música para ver aqui")
+            return
+
+        titulo, artista, app_id, tocando = (resultado if len(resultado) == 4 else (*resultado, False))
+        nome_app = self._nome_app_midia(app_id)
+        self.lbl_app.setText(f"● {nome_app}")
+        self.lbl_titulo.setText(self._truncar(titulo or "Sem título", 26))
+        self.lbl_sub.setText(self._truncar(artista or "Artista desconhecido", 32))
+
+    def _comando_midia(self, acao):
+        if not TEM_WINSDK:
+            mapa = {
+                "prev": VK_MEDIA_PREV_TRACK,
+                "play_pause": VK_MEDIA_PLAY_PAUSE,
+                "next": VK_MEDIA_NEXT_TRACK,
+            }
+            enviar_tecla_midia(mapa[acao])
+            return
+
+        def executar():
+            try:
+                async def cmd():
+                    sessions = await MediaManager.request_async()
+                    atual = sessions.get_current_session()
+                    if not atual:
+                        return
+                    if acao == "prev":
+                        await atual.try_skip_previous_async()
+                    elif acao == "play_pause":
+                        await atual.try_toggle_play_pause_async()
+                    elif acao == "next":
+                        await atual.try_skip_next_async()
+                asyncio.run(cmd())
+            except Exception:
+                pass
+            QTimer.singleShot(400, self._disparar_atualizacao)
+
+        threading.Thread(target=executar, daemon=True).start()
 
 
 # ==========================================================
@@ -510,8 +694,11 @@ class CardTarefas(QWidget):
         return []
 
     def _salvar(self):
-        with open(ARQUIVO_TAREFAS, "w", encoding="utf-8") as f:
-            json.dump(self.tarefas, f, ensure_ascii=False, indent=2)
+        try:
+            with open(ARQUIVO_TAREFAS, "w", encoding="utf-8") as f:
+                json.dump(self.tarefas, f, ensure_ascii=False, indent=2)
+        except Exception as e:
+            QMessageBox.warning(self, "Erro ao salvar tarefas", str(e))
 
     def _renderizar(self):
         while self.lista_lay.count():
@@ -581,7 +768,7 @@ class CardMeuPC(QWidget):
             QPushButton { background-color: rgba(255,255,255,0.08); color: #E4E4E7; border-radius: 10px; font-size: 11px; padding: 0 10px; border: 1px solid rgba(255,255,255,0.08); }
             QPushButton:hover { background-color: rgba(255,255,255,0.16); }
         """)
-        btn_taskmgr.clicked.connect(lambda: subprocess.Popen("taskmgr"))
+        btn_taskmgr.clicked.connect(self._abrir_gerenciador)
         acoes.addStretch()
         acoes.addWidget(btn_taskmgr)
         grid.addLayout(acoes, 1, 1)
@@ -595,6 +782,12 @@ class CardMeuPC(QWidget):
         self.timer.timeout.connect(self.atualizar)
         self.timer.start(2000)
         self.atualizar()
+
+    def _abrir_gerenciador(self):
+        try:
+            os.startfile("taskmgr.exe")
+        except Exception as e:
+            QMessageBox.warning(self, "Erro", f"Não foi possível abrir o Gerenciador de Tarefas:\n{e}")
 
     def _criar_metrica(self, titulo):
         frame = QFrame()
@@ -675,12 +868,14 @@ class CardBrilho(QWidget):
                     QSlider::add-page:vertical { background: #FFFFFF; border-radius: 16px; }
                     QSlider::handle:vertical { height: 0px; background: transparent; }
                 """)
+
                 def ao_mudar(v, disp=idx, label=lbl_pct):
                     label.setText(f"{v}%")
                     try:
                         sbc.set_brightness(v, display=disp)
                     except Exception:
                         pass
+
                 slider.valueChanged.connect(ao_mudar)
                 lbl_nome = QLabel("Tela 1" if idx == 0 else f"Tela {idx + 1}")
                 lbl_nome.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -697,24 +892,27 @@ class CardBrilho(QWidget):
 # ==========================================================
 def _versao_para_tupla(v):
     """Converte 'v2.1.0' ou '2.1.0' em (2, 1, 0) para comparar corretamente."""
-    limpa = v.strip().lstrip("vV")
+    limpa = (v or "").replace("\ufeff", "").strip().lstrip("vV")
     partes = []
     for p in limpa.split("."):
-        try:
-            partes.append(int(p))
-        except ValueError:
-            partes.append(0)
+        digitos = "".join(ch for ch in p if ch.isdigit())
+        partes.append(int(digitos) if digitos else 0)
     return tuple(partes)
 
 
 class VerificadorAtualizacao(QObject):
     atualizacao_encontrada = pyqtSignal(str, str)  # (versao_nova, url_download)
+    sem_atualizacao = pyqtSignal()                 # emitido quando já está na última versão
 
-    def iniciar(self):
-        t = threading.Thread(target=self._checar, daemon=True)
+    def iniciar(self, avisar_se_atualizado=False):
+        t = threading.Thread(
+            target=self._checar,
+            args=(avisar_se_atualizado,),
+            daemon=True
+        )
         t.start()
 
-    def _checar(self):
+    def _checar(self, avisar_se_atualizado=False):
         try:
             r = requests.get(
                 URL_RELEASES_API,
@@ -722,14 +920,28 @@ class VerificadorAtualizacao(QObject):
                 headers={"Accept": "application/vnd.github+json"}
             )
             if r.status_code != 200:
+                if avisar_se_atualizado:
+                    self.sem_atualizacao.emit()
                 return
             dados = r.json()
             tag = dados.get("tag_name", "").strip()
-            url = dados.get("html_url", f"https://github.com/{REPO_GITHUB}/releases")
+            url_pagina = dados.get("html_url", f"https://github.com/{REPO_GITHUB}/releases")
+
+            # Procura o anexo Instalar_Stark.exe (ou qualquer .exe) para baixar direto
+            url_download = url_pagina
+            for asset in dados.get("assets", []):
+                nome = asset.get("name", "").lower()
+                if nome == "instalar_stark.exe" or nome.endswith(".exe"):
+                    url_download = asset.get("browser_download_url", url_pagina)
+                    break
+
             if tag and _versao_para_tupla(tag) > _versao_para_tupla(VERSAO_ATUAL):
-                self.atualizacao_encontrada.emit(tag, url)
+                self.atualizacao_encontrada.emit(tag, url_download)
+            elif avisar_se_atualizado:
+                self.sem_atualizacao.emit()
         except Exception:
-            pass
+            if avisar_se_atualizado:
+                self.sem_atualizacao.emit()
 
 
 # ==========================================================
@@ -775,7 +987,7 @@ class CardPainel(QWidget):
         b3.setStyleSheet("QFrame { background-color: rgba(255,255,255,0.04); border-radius: 12px; border: 1px solid rgba(255,255,255,0.06); }")
         l3 = QVBoxLayout(b3)
         l3.addWidget(self._titulo("AGENTES"))
-        lbl_a = QLabel("● Stark v2.0")
+        lbl_a = QLabel(f"● Stark v{VERSAO_ATUAL}")
         lbl_a.setStyleSheet("font-size: 12px; color: #2ED573; border: none; background: transparent;")
         lbl_a2 = QLabel("● Gemini Pronto")
         lbl_a2.setStyleSheet("font-size: 11px; color: #A1A1AA; border: none; background: transparent;")
@@ -816,6 +1028,22 @@ class CardPainel(QWidget):
         self.btn_chave.clicked.connect(self.configurar_chave_api)
         l3.addWidget(self.btn_chave)
 
+        self.btn_checar_update = QPushButton("🔄 Atualizar")
+        self.btn_checar_update.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_checar_update.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(255, 255, 255, 0.08);
+                color: #E4E4E7;
+                border-radius: 10px;
+                font-size: 10px;
+                padding: 4px 8px;
+                border: 1px solid rgba(255, 255, 255, 0.12);
+            }
+            QPushButton:hover { background-color: rgba(255, 255, 255, 0.18); }
+        """)
+        self.btn_checar_update.clicked.connect(lambda: self.window().verificar_atualizacao_manual())
+        l3.addWidget(self.btn_checar_update)
+
         self.btn_update = QPushButton("Atualização disponível")
         self.btn_update.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_update.setStyleSheet("""
@@ -832,6 +1060,28 @@ class CardPainel(QWidget):
         """)
         self.btn_update.hide()
         l3.addWidget(self.btn_update)
+
+        btn_sair = QPushButton("✕ Sair")
+        btn_sair.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_sair.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(255, 71, 87, 0.14);
+                color: #FF6B81;
+                border-radius: 10px;
+                font-size: 10px;
+                padding: 4px 8px;
+                border: 1px solid rgba(255, 71, 87, 0.25);
+            }
+            QPushButton:hover { background-color: rgba(255, 71, 87, 0.30); color: #FFFFFF; }
+        """)
+
+        def sair_tudo():
+            if self.processo_voz and self.processo_voz.poll() is None:
+                self.processo_voz.terminate()
+            QApplication.quit()
+
+        btn_sair.clicked.connect(sair_tudo)
+        l3.addWidget(btn_sair)
         l3.addStretch()
 
         lay.addWidget(b1, 1)
@@ -853,33 +1103,88 @@ class CardPainel(QWidget):
         self.lbl_ram.setText(f"RAM: {int(psutil.virtual_memory().percent)}%")
 
     def mostrar_atualizacao(self, versao_nova, url):
-        self.btn_update.setText(f"⬇ Baixar {versao_nova}")
+        self.btn_update.setText(f"⬇ Instalar {versao_nova}")
         try:
             self.btn_update.clicked.disconnect()
         except Exception:
             pass
-        self.btn_update.clicked.connect(lambda: webbrowser.open(url))
+        self.btn_update.clicked.connect(lambda: self._baixar_e_instalar(versao_nova, url))
         self.btn_update.show()
 
+    def _baixar_e_instalar(self, versao_nova, url):
+        if not url.lower().endswith(".exe"):
+            webbrowser.open(url)
+            return
+
+        self.btn_update.setEnabled(False)
+        self.btn_update.setText("Baixando...")
+
+        def tarefa():
+            try:
+                destino = os.path.join(tempfile.gettempdir(), "Instalar_Stark.exe")
+                with requests.get(url, stream=True, timeout=60) as resp:
+                    resp.raise_for_status()
+                    with open(destino, "wb") as f:
+                        for chunk in resp.iter_content(chunk_size=8192):
+                            if chunk:
+                                f.write(chunk)
+
+                if self.processo_voz and self.processo_voz.poll() is None:
+                    self.processo_voz.terminate()
+
+                exe_atual = sys.executable if getattr(sys, "frozen", False) else ""
+                bat_path = os.path.join(tempfile.gettempdir(), "atualizar_stark.bat")
+                with open(bat_path, "w", encoding="utf-8") as bat:
+                    bat.write("@echo off\n")
+                    bat.write("timeout /t 1 /nobreak >nul\n")
+                    bat.write("taskkill /F /IM Stark.exe >nul 2>&1\n")
+                    bat.write("timeout /t 1 /nobreak >nul\n")
+                    bat.write(f'"{destino}" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS\n')
+                    if exe_atual:
+                        bat.write(f'start "" "{exe_atual}"\n')
+                    bat.write('del "%~f0"\n')
+
+                subprocess.Popen(
+                    ["cmd", "/c", bat_path],
+                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+                )
+                QTimer.singleShot(200, QApplication.quit)
+            except Exception as e:
+                QTimer.singleShot(0, lambda: (
+                    self.btn_update.setEnabled(True),
+                    self.btn_update.setText(f"⬇ Instalar {versao_nova}"),
+                    QMessageBox.warning(self, "Erro na atualização", f"Não foi possível baixar a atualização:\n{e}")
+                ))
+
+        threading.Thread(target=tarefa, daemon=True).start()
+
     def _caminho_env(self):
-        pasta_projeto = os.path.dirname(os.path.abspath(__file__))
-        return os.path.join(pasta_projeto, ".env")
+        return os.path.join(obter_pasta_dados(), ".env")
+
+    def _ler_todas_chaves_env(self):
+        chaves = {}
+        for caminho in (self._caminho_env(), os.path.join(obter_pasta_base(), ".env")):
+            if os.path.exists(caminho):
+                try:
+                    with open(caminho, "r", encoding="utf-8") as f:
+                        for linha in f:
+                            linha = linha.strip()
+                            if linha and not linha.startswith("#") and "=" in linha:
+                                k, v = linha.split("=", 1)
+                                chaves[k.strip()] = v.strip()
+                except Exception:
+                    pass
+        return chaves
 
     def _ler_chave_env(self, var_nome):
-        env_path = self._caminho_env()
-        if not os.path.exists(env_path):
-            return ""
-        with open(env_path, "r", encoding="utf-8") as f:
-            for linha in f:
-                if linha.strip().startswith(f"{var_nome}="):
-                    return linha.split("=", 1)[1].strip()
-        return ""
+        return self._ler_todas_chaves_env().get(var_nome, "")
 
     def _ler_chave_api(self):
         return self._ler_chave_env("GEMINI_API_KEY")
 
     def _salvar_chave_env(self, var_nome, valor):
         env_path = self._caminho_env()
+        os.makedirs(os.path.dirname(env_path), exist_ok=True)
         linhas = []
         encontrou = False
         if os.path.exists(env_path):
@@ -962,12 +1267,17 @@ class CardPainel(QWidget):
 
         btn_salvar = QPushButton("Salvar")
         btn_salvar.setStyleSheet("background-color: #2ED573; color: #09090B; padding: 6px 16px; border-radius: 6px; font-weight: bold;")
+
         def ao_salvar():
             var_nome, _ = PROVEDORES_IA[combo.currentText()]
             chave = campo.text().strip()
             if not chave:
                 return
-            self._salvar_chave_env(var_nome, chave)
+            try:
+                self._salvar_chave_env(var_nome, chave)
+            except Exception as e:
+                QMessageBox.warning(dlg, "Erro ao salvar", f"Não foi possível salvar a chave:\n{e}")
+                return
             msg = QMessageBox(dlg)
             msg.setWindowTitle("Salvo")
             msg.setText(f"Chave de {combo.currentText()} salva em {var_nome}!")
@@ -992,7 +1302,8 @@ class CardPainel(QWidget):
         dlg.exec()
 
     def alternar_voz(self):
-        pasta_projeto = os.path.dirname(os.path.abspath(__file__))
+        pasta_dados = obter_pasta_dados()
+        pasta_base = obter_pasta_base()
         if self.processo_voz and self.processo_voz.poll() is None:
             self.processo_voz.terminate()
             self.processo_voz = None
@@ -1011,21 +1322,32 @@ class CardPainel(QWidget):
             """)
             return
 
+        # Chave de API opcional: apenas pergunta, sem bloquear o uso
         if not self._ler_chave_api():
-            self.configurar_chave_api()
-            if not self._ler_chave_api():
-                return
+            resp = QMessageBox.question(
+                self,
+                "Chave de API não configurada",
+                "Nenhuma chave de API foi configurada ainda.\n"
+                "Deseja configurar agora? (Você também pode continuar clicando em 'Não'.)",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            )
+            if resp == QMessageBox.StandardButton.Yes:
+                self.configurar_chave_api()
 
-        # Chama diretamente o módulo stark em modo voz (sem WebView2 / janela antiga)
-        cmd = [sys.executable, "-m", "stark", "--modo", "voz"]
+        if getattr(sys, "frozen", False):
+            cmd = [sys.executable, "--modo", "voz"]
+        else:
+            cmd = [sys.executable, "-m", "stark", "--modo", "voz"]
 
         try:
             env = os.environ.copy()
             env["STARK_SEM_UI"] = "1"
-            env["PYTHONPATH"] = os.path.join(pasta_projeto, "src")
+            env.update(self._ler_todas_chaves_env())
+            if not getattr(sys, "frozen", False):
+                env["PYTHONPATH"] = os.path.join(pasta_base, "src")
             self.processo_voz = subprocess.Popen(
                 cmd,
-                cwd=pasta_projeto,
+                cwd=pasta_dados,
                 env=env,
                 creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
             )
@@ -1172,18 +1494,58 @@ class IlhaStarkV2(QWidget):
 
         self.verificador = VerificadorAtualizacao()
         self.verificador.atualizacao_encontrada.connect(self._ao_encontrar_atualizacao)
+        self.verificador.sem_atualizacao.connect(self._ao_estar_atualizado)
         QTimer.singleShot(3000, self.verificador.iniciar)
 
+    def verificar_atualizacao_manual(self):
+        self.card_painel.btn_checar_update.setEnabled(False)
+        self.card_painel.btn_checar_update.setText("Verificando...")
+        self.verificador.iniciar(avisar_se_atualizado=True)
+
+    def _ao_estar_atualizado(self):
+        self.card_painel.btn_checar_update.setEnabled(True)
+        self.card_painel.btn_checar_update.setText("🔄 Atualizar")
+
+        msg = QMessageBox(self)
+        msg.setWindowTitle("Stark Atualizado")
+        msg.setText(f"Você já está usando a versão mais recente (v{VERSAO_ATUAL}).")
+        msg.setIcon(QMessageBox.Icon.Information)
+        msg.setStandardButtons(QMessageBox.StandardButton.Ok)
+        msg.setWindowFlags(msg.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
+        msg.setStyleSheet("""
+            QMessageBox { background-color: #18181B; border: 1px solid #3F3F46; }
+            QLabel { color: #FFFFFF; font-size: 12px; }
+            QPushButton { background-color: #27272A; color: #FFFFFF; padding: 6px 16px; border-radius: 6px; font-weight: bold; }
+            QPushButton:hover { background-color: #3F3F46; }
+        """)
+        msg.exec()
+
     def _ao_encontrar_atualizacao(self, versao_nova, url):
+        self.card_painel.btn_checar_update.setEnabled(True)
+        self.card_painel.btn_checar_update.setText("🔄 Atualizar")
         self.card_painel.mostrar_atualizacao(versao_nova, url)
-        resp = QMessageBox.information(
-            self,
-            "Atualização do Stark",
-            f"Nova versão disponível: {versao_nova}\nVocê está usando a v{VERSAO_ATUAL}.\n\nDeseja abrir a página de download?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+
+        msg = QMessageBox(self)
+        msg.setWindowTitle("Atualização do Stark")
+        msg.setText(
+            f"Nova versão disponível: {versao_nova}\n"
+            f"Você está usando a v{VERSAO_ATUAL}.\n\n"
+            "Deseja baixar e instalar agora?"
         )
+        msg.setIcon(QMessageBox.Icon.Information)
+        msg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        msg.setDefaultButton(QMessageBox.StandardButton.Yes)
+        msg.setWindowFlags(msg.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
+        msg.setStyleSheet("""
+            QMessageBox { background-color: #18181B; border: 1px solid #3F3F46; }
+            QLabel { color: #FFFFFF; font-size: 12px; }
+            QPushButton { background-color: #27272A; color: #FFFFFF; padding: 6px 16px; border-radius: 6px; font-weight: bold; }
+            QPushButton:hover { background-color: #3F3F46; }
+        """)
+        # Fechar no "X" retorna Rejected / No e NÃO fecha o Stark
+        resp = msg.exec()
         if resp == QMessageBox.StandardButton.Yes:
-            webbrowser.open(url)
+            self.card_painel._baixar_e_instalar(versao_nova, url)
 
     def _atualizar_hora(self):
         self.lbl_hora.setText(datetime.datetime.now().strftime("%H:%M"))
@@ -1243,7 +1605,28 @@ class IlhaStarkV2(QWidget):
 
 
 if __name__ == "__main__":
+    if "--modo" in sys.argv and "voz" in sys.argv:
+        if getattr(sys, "frozen", False):
+            _base = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+        else:
+            _base = os.path.dirname(os.path.abspath(__file__))
+
+        for _p in (_base, os.path.join(_base, "src")):
+            if os.path.isdir(_p) and _p not in sys.path:
+                sys.path.insert(0, _p)
+
+        sys.argv = ["stark", "--modo", "voz"]
+        if sys.stdout is None:
+            sys.stdout = open(os.devnull, "w", encoding="utf-8")
+        if sys.stderr is None:
+            sys.stderr = open(os.devnull, "w", encoding="utf-8")
+        if sys.stdin is None:
+            sys.stdin = open(os.devnull, "r", encoding="utf-8")
+        runpy.run_module("stark", run_name="__main__")
+        sys.exit(0)
+
     app = QApplication(sys.argv)
+    app.setQuitOnLastWindowClosed(False)
     janela = IlhaStarkV2()
     janela.show()
     sys.exit(app.exec())
