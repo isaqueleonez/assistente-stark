@@ -13,7 +13,8 @@ from PyQt6.QtGui import QColor, QPainter, QBrush, QRadialGradient, QPolygonF
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QLabel, QPushButton, QHBoxLayout, QVBoxLayout,
     QStackedWidget, QFrame, QProgressBar, QSlider, QGridLayout,
-    QInputDialog, QCheckBox, QScrollArea, QMessageBox
+    QInputDialog, QCheckBox, QScrollArea, QMessageBox,
+    QDialog, QComboBox, QLineEdit
 )
 
 try:
@@ -30,6 +31,15 @@ REPO_GITHUB = "isaqueleonez/assistente-stark"
 URL_RELEASES_API = f"https://api.github.com/repos/{REPO_GITHUB}/releases/latest"
 CIDADE_PADRAO = "Natal"
 ARQUIVO_TAREFAS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tarefas_stark.json")
+
+PROVEDORES_IA = {
+    "Gemini (Google)": ("GEMINI_API_KEY", "https://aistudio.google.com/apikey"),
+    "NVIDIA (NIM / Build)": ("NVIDIA_API_KEY", "https://build.nvidia.com/"),
+    "Claude (Anthropic)": ("ANTHROPIC_API_KEY", "https://console.anthropic.com/settings/keys"),
+    "Codex / OpenAI": ("OPENAI_API_KEY", "https://platform.openai.com/api-keys"),
+    "Groq": ("GROQ_API_KEY", "https://console.groq.com/keys"),
+    "OpenRouter": ("OPENROUTER_API_KEY", "https://openrouter.ai/keys"),
+}
 
 LARGURA_COMPACTA = 165
 ALTURA_COMPACTA = 44
@@ -772,6 +782,40 @@ class CardPainel(QWidget):
         l3.addWidget(lbl_a)
         l3.addWidget(lbl_a2)
 
+        self.processo_voz = None
+        self.btn_voz = QPushButton("🎤 Ativar Voz")
+        self.btn_voz.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_voz.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(255, 255, 255, 0.10);
+                color: #FFFFFF;
+                border-radius: 10px;
+                font-weight: bold;
+                font-size: 10px;
+                padding: 4px 8px;
+                border: 1px solid rgba(255, 255, 255, 0.15);
+            }
+            QPushButton:hover { background-color: rgba(255, 255, 255, 0.20); }
+        """)
+        self.btn_voz.clicked.connect(self.alternar_voz)
+        l3.addWidget(self.btn_voz)
+
+        self.btn_chave = QPushButton("⚙ Configurar IA")
+        self.btn_chave.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_chave.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(255, 255, 255, 0.08);
+                color: #E4E4E7;
+                border-radius: 10px;
+                font-size: 10px;
+                padding: 4px 8px;
+                border: 1px solid rgba(255, 255, 255, 0.12);
+            }
+            QPushButton:hover { background-color: rgba(255, 255, 255, 0.18); }
+        """)
+        self.btn_chave.clicked.connect(self.configurar_chave_api)
+        l3.addWidget(self.btn_chave)
+
         self.btn_update = QPushButton("Atualização disponível")
         self.btn_update.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_update.setStyleSheet("""
@@ -816,6 +860,190 @@ class CardPainel(QWidget):
             pass
         self.btn_update.clicked.connect(lambda: webbrowser.open(url))
         self.btn_update.show()
+
+    def _caminho_env(self):
+        pasta_projeto = os.path.dirname(os.path.abspath(__file__))
+        return os.path.join(pasta_projeto, ".env")
+
+    def _ler_chave_env(self, var_nome):
+        env_path = self._caminho_env()
+        if not os.path.exists(env_path):
+            return ""
+        with open(env_path, "r", encoding="utf-8") as f:
+            for linha in f:
+                if linha.strip().startswith(f"{var_nome}="):
+                    return linha.split("=", 1)[1].strip()
+        return ""
+
+    def _ler_chave_api(self):
+        return self._ler_chave_env("GEMINI_API_KEY")
+
+    def _salvar_chave_env(self, var_nome, valor):
+        env_path = self._caminho_env()
+        linhas = []
+        encontrou = False
+        if os.path.exists(env_path):
+            with open(env_path, "r", encoding="utf-8") as f:
+                for linha in f:
+                    if linha.strip().startswith(f"{var_nome}="):
+                        linhas.append(f"{var_nome}={valor}\n")
+                        encontrou = True
+                    else:
+                        linhas.append(linha)
+        if not encontrou:
+            if linhas and not linhas[-1].endswith("\n"):
+                linhas.append("\n")
+            linhas.append(f"{var_nome}={valor}\n")
+        with open(env_path, "w", encoding="utf-8") as f:
+            f.writelines(linhas)
+
+    def configurar_chave_api(self):
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Configurar Agentes / Chaves API")
+        dlg.setWindowFlags(dlg.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
+        dlg.setFixedSize(460, 210)
+        dlg.setStyleSheet("""
+            QDialog { background-color: #18181B; border: 1px solid #3F3F46; }
+            QLabel { color: #FFFFFF; font-size: 12px; }
+            QComboBox, QLineEdit {
+                background-color: #27272A;
+                color: #FFFFFF;
+                padding: 6px 8px;
+                border-radius: 6px;
+                border: 1px solid #3F3F46;
+                font-size: 12px;
+            }
+            QComboBox QAbstractItemView {
+                background-color: #27272A;
+                color: #FFFFFF;
+                selection-background-color: #00D4FF;
+                selection-color: #09090B;
+            }
+            QPushButton {
+                background-color: #27272A;
+                color: #FFFFFF;
+                padding: 6px 14px;
+                border-radius: 6px;
+                font-size: 12px;
+                font-weight: bold;
+            }
+            QPushButton:hover { background-color: #3F3F46; }
+        """)
+
+        lay = QVBoxLayout(dlg)
+        lay.setSpacing(10)
+        lay.setContentsMargins(16, 14, 16, 14)
+
+        lay.addWidget(QLabel("Escolha o agente / provedor de IA:"))
+        combo = QComboBox()
+        combo.addItems(list(PROVEDORES_IA.keys()))
+        lay.addWidget(combo)
+
+        lbl_var = QLabel("")
+        lbl_var.setStyleSheet("color: #A1A1AA; font-size: 11px;")
+        lay.addWidget(lbl_var)
+
+        campo = QLineEdit()
+        campo.setPlaceholderText("Cole sua chave de API aqui...")
+        lay.addWidget(campo)
+
+        def atualizar_provedor():
+            nome = combo.currentText()
+            var_nome, _ = PROVEDORES_IA[nome]
+            lbl_var.setText(f"Variável no .env: {var_nome}")
+            campo.setText(self._ler_chave_env(var_nome))
+
+        combo.currentIndexChanged.connect(atualizar_provedor)
+        atualizar_provedor()
+
+        botoes = QHBoxLayout()
+        btn_site = QPushButton("🌐 Pegar Chave")
+        btn_site.clicked.connect(lambda: webbrowser.open(PROVEDORES_IA[combo.currentText()][1]))
+
+        btn_salvar = QPushButton("Salvar")
+        btn_salvar.setStyleSheet("background-color: #2ED573; color: #09090B; padding: 6px 16px; border-radius: 6px; font-weight: bold;")
+        def ao_salvar():
+            var_nome, _ = PROVEDORES_IA[combo.currentText()]
+            chave = campo.text().strip()
+            if not chave:
+                return
+            self._salvar_chave_env(var_nome, chave)
+            msg = QMessageBox(dlg)
+            msg.setWindowTitle("Salvo")
+            msg.setText(f"Chave de {combo.currentText()} salva em {var_nome}!")
+            msg.setWindowFlags(msg.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
+            msg.setStyleSheet("QMessageBox { background-color: #18181B; } QLabel { color: #FFFFFF; } QPushButton { background-color: #27272A; color: #FFFFFF; padding: 5px 14px; border-radius: 6px; }")
+            msg.exec()
+
+        btn_salvar.clicked.connect(ao_salvar)
+
+        btn_fechar = QPushButton("Fechar")
+        btn_fechar.clicked.connect(dlg.close)
+
+        botoes.addWidget(btn_site)
+        botoes.addStretch()
+        botoes.addWidget(btn_fechar)
+        botoes.addWidget(btn_salvar)
+        lay.addLayout(botoes)
+
+        # Posiciona logo abaixo da Ilha Stark
+        topo = self.window().geometry()
+        dlg.move(topo.center().x() - 230, topo.bottom() + 12)
+        dlg.exec()
+
+    def alternar_voz(self):
+        pasta_projeto = os.path.dirname(os.path.abspath(__file__))
+        if self.processo_voz and self.processo_voz.poll() is None:
+            self.processo_voz.terminate()
+            self.processo_voz = None
+            self.btn_voz.setText("🎤 Ativar Voz")
+            self.btn_voz.setStyleSheet("""
+                QPushButton {
+                    background-color: rgba(255, 255, 255, 0.10);
+                    color: #FFFFFF;
+                    border-radius: 10px;
+                    font-weight: bold;
+                    font-size: 10px;
+                    padding: 4px 8px;
+                    border: 1px solid rgba(255, 255, 255, 0.15);
+                }
+                QPushButton:hover { background-color: rgba(255, 255, 255, 0.20); }
+            """)
+            return
+
+        if not self._ler_chave_api():
+            self.configurar_chave_api()
+            if not self._ler_chave_api():
+                return
+
+        # Chama diretamente o módulo stark em modo voz (sem WebView2 / janela antiga)
+        cmd = [sys.executable, "-m", "stark", "--modo", "voz"]
+
+        try:
+            env = os.environ.copy()
+            env["STARK_SEM_UI"] = "1"
+            env["PYTHONPATH"] = os.path.join(pasta_projeto, "src")
+            self.processo_voz = subprocess.Popen(
+                cmd,
+                cwd=pasta_projeto,
+                env=env,
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+            )
+            self.btn_voz.setText("🔴 Parar Voz")
+            self.btn_voz.setStyleSheet("""
+                QPushButton {
+                    background-color: #FF4757;
+                    color: #FFFFFF;
+                    border-radius: 10px;
+                    font-weight: bold;
+                    font-size: 10px;
+                    padding: 4px 8px;
+                    border: none;
+                }
+                QPushButton:hover { background-color: #FF6B81; }
+            """)
+        except Exception as e:
+            QMessageBox.warning(self, "Erro na Voz", f"Não foi possível iniciar o módulo de voz:\n{e}")
 
 
 # ==========================================================

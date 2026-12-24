@@ -15,6 +15,7 @@ import html
 import json
 import logging
 import math
+import os
 import queue
 import re
 import threading
@@ -270,6 +271,8 @@ class OrbWindow:
 
     def mostrar(self) -> None:
         """Mostra a janela de novo, restaurada e na frente (palmas/bandeja)."""
+        if os.environ.get("STARK_SEM_UI") == "1":
+            return
         self._oculta = False
         try:
             self._window.show()
