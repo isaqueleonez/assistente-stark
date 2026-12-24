@@ -9,6 +9,7 @@ Tambem funciona com `python -m stark`.
 
 from __future__ import annotations
 
+import os
 import argparse
 import asyncio
 import logging
@@ -180,6 +181,7 @@ def _run_orb(settings: Settings, *, escondido: bool = False) -> None:
             )
         return
     api = ApiJs(carregar_settings=_carregar_settings_orb)
+    escondido = escondido or os.environ.get("STARK_SEM_UI") == "1"
     window = OrbWindow(settings, api=api, escondida=escondido)
     camera = GerenciadorCamera(
         ao_previa=window.on_camera_previa,
