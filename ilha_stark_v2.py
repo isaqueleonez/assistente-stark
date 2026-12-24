@@ -26,6 +26,8 @@ except Exception:
 # CONFIGURAÇÕES GERAIS
 # ==========================================================
 VERSAO_ATUAL = "2.0.0"
+REPO_GITHUB = "isaqueleonez/assistente-stark"
+URL_RELEASES_API = f"https://api.github.com/repos/{REPO_GITHUB}/releases/latest"
 CIDADE_PADRAO = "Natal"
 ARQUIVO_TAREFAS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tarefas_stark.json")
 
@@ -681,6 +683,46 @@ class CardBrilho(QWidget):
 
 
 # ==========================================================
+# VERIFICADOR DE ATUALIZAÇÕES (GITHUB RELEASES)
+# ==========================================================
+def _versao_para_tupla(v):
+    """Converte 'v2.1.0' ou '2.1.0' em (2, 1, 0) para comparar corretamente."""
+    limpa = v.strip().lstrip("vV")
+    partes = []
+    for p in limpa.split("."):
+        try:
+            partes.append(int(p))
+        except ValueError:
+            partes.append(0)
+    return tuple(partes)
+
+
+class VerificadorAtualizacao(QObject):
+    atualizacao_encontrada = pyqtSignal(str, str)  # (versao_nova, url_download)
+
+    def iniciar(self):
+        t = threading.Thread(target=self._checar, daemon=True)
+        t.start()
+
+    def _checar(self):
+        try:
+            r = requests.get(
+                URL_RELEASES_API,
+                timeout=6,
+                headers={"Accept": "application/vnd.github+json"}
+            )
+            if r.status_code != 200:
+                return
+            dados = r.json()
+            tag = dados.get("tag_name", "").strip()
+            url = dados.get("html_url", f"https://github.com/{REPO_GITHUB}/releases")
+            if tag and _versao_para_tupla(tag) > _versao_para_tupla(VERSAO_ATUAL):
+                self.atualizacao_encontrada.emit(tag, url)
+        except Exception:
+            pass
+
+
+# ==========================================================
 # CARD 6: PAINEL (RESUMO GERAL)
 # ==========================================================
 class CardPainel(QWidget):
@@ -729,6 +771,23 @@ class CardPainel(QWidget):
         lbl_a2.setStyleSheet("font-size: 11px; color: #A1A1AA; border: none; background: transparent;")
         l3.addWidget(lbl_a)
         l3.addWidget(lbl_a2)
+
+        self.btn_update = QPushButton("Atualização disponível")
+        self.btn_update.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_update.setStyleSheet("""
+            QPushButton {
+                background-color: #00D4FF;
+                color: #09090B;
+                border-radius: 10px;
+                font-weight: bold;
+                font-size: 10px;
+                padding: 4px 8px;
+                border: none;
+            }
+            QPushButton:hover { background-color: #5BE3FF; }
+        """)
+        self.btn_update.hide()
+        l3.addWidget(self.btn_update)
         l3.addStretch()
 
         lay.addWidget(b1, 1)
@@ -748,6 +807,15 @@ class CardPainel(QWidget):
     def _atualizar(self):
         self.lbl_cpu.setText(f"CPU: {int(psutil.cpu_percent())}%")
         self.lbl_ram.setText(f"RAM: {int(psutil.virtual_memory().percent)}%")
+
+    def mostrar_atualizacao(self, versao_nova, url):
+        self.btn_update.setText(f"⬇ Baixar {versao_nova}")
+        try:
+            self.btn_update.clicked.disconnect()
+        except Exception:
+            pass
+        self.btn_update.clicked.connect(lambda: webbrowser.open(url))
+        self.btn_update.show()
 
 
 # ==========================================================
@@ -823,7 +891,8 @@ class IlhaStarkV2(QWidget):
         self.stack.addWidget(CardTarefas())
         self.stack.addWidget(CardMeuPC())
         self.stack.addWidget(CardBrilho())
-        self.stack.addWidget(CardPainel(self.ir_para_pagina))
+        self.card_painel = CardPainel(self.ir_para_pagina)
+        self.stack.addWidget(self.card_painel)
 
         self.btn_dir = QPushButton("›")
         self.btn_dir.setObjectName("SetaNav")
@@ -872,6 +941,21 @@ class IlhaStarkV2(QWidget):
 
         self._atualizar_pontos()
         self._posicionar_topo(LARGURA_COMPACTA, ALTURA_COMPACTA, animar=False)
+
+        self.verificador = VerificadorAtualizacao()
+        self.verificador.atualizacao_encontrada.connect(self._ao_encontrar_atualizacao)
+        QTimer.singleShot(3000, self.verificador.iniciar)
+
+    def _ao_encontrar_atualizacao(self, versao_nova, url):
+        self.card_painel.mostrar_atualizacao(versao_nova, url)
+        resp = QMessageBox.information(
+            self,
+            "Atualização do Stark",
+            f"Nova versão disponível: {versao_nova}\nVocê está usando a v{VERSAO_ATUAL}.\n\nDeseja abrir a página de download?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+        )
+        if resp == QMessageBox.StandardButton.Yes:
+            webbrowser.open(url)
 
     def _atualizar_hora(self):
         self.lbl_hora.setText(datetime.datetime.now().strftime("%H:%M"))
