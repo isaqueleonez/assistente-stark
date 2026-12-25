@@ -1,7 +1,9 @@
 ; Script do Inno Setup para o Stark v2.0.0 (atualização por cima da v1.0.0)
 
 #define MyAppName "Stark"
-#define MyAppVersion "2.0.0"
+#ifndef MyAppVersion
+#define MyAppVersion "2.0.21"
+#endif
 #define MyAppPublisher "Isaque Leonez"
 #define MyAppURL "https://github.com/isaqueleonez/assistente-stark"
 #define MyAppExeName "Stark.exe"
