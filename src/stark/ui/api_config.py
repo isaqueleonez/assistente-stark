@@ -52,7 +52,7 @@ LINKS: Mapping[str, str] = types.MappingProxyType(
     {
         "chave_google": "https://aistudio.google.com/apikey",
         "elevenlabs": "https://elevenlabs.io",
-        "repositorio": "https://github.com/theo07119-beep/stark-thx",
+        "repositorio": "https://github.com/isaqueleonez/assistente-stark",
         "groq": "https://console.groq.com/keys",
         "openrouter": "https://openrouter.ai/keys",
         "openai": "https://platform.openai.com/api-keys",

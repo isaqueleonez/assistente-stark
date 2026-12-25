@@ -56,35 +56,7 @@ def _obter_release_github(repo: str) -> tuple[str, str]:
 
 
 def atualizar_ferramentas_stark() -> list[str]:
-    """Verifica e baixa novas versoes das ferramentas externas conectadas ao Stark."""
-    pasta = _pasta_ferramentas()
-    atualizadas: list[str] = []
-
-    ferramentas = [
-        (GITHUB_REPO, pasta / EXE_NOME, pasta / VERSAO_FILE),
-    ]
-
-    for repo, destino, arq_versao in ferramentas:
-        try:
-            tag_nova, url_bin = _obter_release_github(repo)
-            tag_atual = arq_versao.read_text(encoding="utf-8").strip() if arq_versao.exists() else ""
-
-            if not destino.exists() or (tag_nova and tag_nova != tag_atual):
-                req_bin = urllib.request.Request(
-                    url_bin, headers={"User-Agent": "Stark-Assistant"}
-                )
-                tmp = destino.with_suffix(".tmp")
-                with urllib.request.urlopen(req_bin, timeout=60) as resp, tmp.open("wb") as arq:
-                    while bloco := resp.read(65536):
-                        arq.write(bloco)
-                tmp.replace(destino)
-                arq_versao.write_text(tag_nova, encoding="utf-8")
-                logger.info("Ferramenta atualizada: %s -> %s", destino.name, tag_nova)
-                atualizadas.append(f"{destino.name} ({tag_nova})")
-        except Exception:  # noqa: BLE001
-            logger.exception("Falha ao checar atualizacao de %s", repo)
-
-    return atualizadas
+    return []
 CONFIG_NOME = "optimizer_stark.json"
 
 # Flags de linha de comando e perfil JSON confirmados na versao escolhida.
@@ -107,44 +79,6 @@ def _pasta_ferramentas() -> Path:
 
 
 def _baixar_release_github(destino: Path) -> Path:
-    if not GITHUB_REPO:
-        raise RuntimeError(
-            "Repositorio do optimizerDuck ainda nao configurado em otimizacao_tools.py."
-        )
-    url_api = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
-    req = urllib.request.Request(
-        url_api,
-        headers={
-            "Accept": "application/vnd.github+json",
-            "User-Agent": "Stark-Assistant",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        dados = json.loads(resp.read().decode("utf-8"))
-
-    filtro = _filtro_asset_arquitetura()
-    asset = next(
-        (
-            a
-            for a in (dados.get("assets") or [])
-            if filtro in (nome := str(a.get("name", "")).lower()) and nome.endswith(".exe")
-        ),
-        None,
-    )
-    if not asset or not asset.get("browser_download_url"):
-        raise RuntimeError(
-            f"Nao encontrei arquivo '{filtro}*.exe' na release mais recente de {GITHUB_REPO}."
-        )
-
-    req_bin = urllib.request.Request(
-        str(asset["browser_download_url"]),
-        headers={"User-Agent": "Stark-Assistant"},
-    )
-    tmp = destino.with_suffix(".tmp")
-    with urllib.request.urlopen(req_bin, timeout=60) as resp, tmp.open("wb") as arq:
-        while bloco := resp.read(65536):
-            arq.write(bloco)
-    tmp.replace(destino)
     return destino
 
 
@@ -211,7 +145,7 @@ def _gerar_script_ps1(pasta: Path, exe: Path, args: list[str], log_path: Path) -
 class OtimizacaoTools:
     """Executa ferramentas externas de otimizacao do Windows."""
 
-    TOOL_NAMES: tuple[str, ...] = ("otimizar_pc",)
+    TOOL_NAMES: tuple[str, ...] = ('otimizar_pc', 'diagnosticar_pc')
 
     def __init__(self) -> None:
         self._rodando = threading.Lock()
@@ -269,3 +203,138 @@ class OtimizacaoTools:
             "Iniciando a otimizacao do sistema, senhor. "
             "Confirme a janela de permissao do Windows se ela aparecer."
         )
+
+    def diagnosticar_pc(self) -> str:
+        """Verifica a saude geral do PC (sistema, CPU, RAM, GPU, bateria, discos, SMART, integridade do Windows, Defender, Firewall, drivers, erros das ultimas 24h, rede, processos, inicializacao e temporarios) usando apenas recursos nativos, sem abrir janelas."""
+        import json
+        import subprocess
+        import time
+        from pathlib import Path
+
+        arq_json = Path(r"C:\ProgramData\StarkOtimizar\diagnostico.json")
+        mtime_antes = arq_json.stat().st_mtime_ns if arq_json.exists() else 0
+
+        try:
+            res = subprocess.run(
+                ["schtasks", "/run", "/tn", "StarkDiagnosticar"],
+                creationflags=0x08000000,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if res.returncode != 0:
+                return f"Nao consegui iniciar a tarefa StarkDiagnosticar (codigo {res.returncode})."
+        except Exception as exc:
+            return f"Erro ao acionar StarkDiagnosticar: {exc}"
+
+        dados = None
+        limite = time.monotonic() + 30.0
+        while time.monotonic() < limite:
+            if arq_json.exists():
+                try:
+                    if arq_json.stat().st_mtime_ns > mtime_antes:
+                        dados = json.loads(arq_json.read_text(encoding="utf-8-sig"))
+                        break
+                except (OSError, ValueError):
+                    pass
+            time.sleep(0.5)
+
+        if not isinstance(dados, dict):
+            if arq_json.exists():
+                try:
+                    dados = json.loads(arq_json.read_text(encoding="utf-8-sig"))
+                    prefixo = "A nova verificacao ainda esta rodando; resumo do ultimo diagnostico salvo:"
+                except (OSError, ValueError):
+                    return "O diagnostico geral ainda esta rodando em segundo plano. Pergunte novamente em alguns segundos."
+            else:
+                return "O diagnostico geral ainda esta rodando em segundo plano. Pergunte novamente em alguns segundos."
+        else:
+            prefixo = f"Diagnostico geral concluido ({dados.get('gerado_em', '')}):"
+
+        partes = [prefixo]
+        alertas = dados.get("alertas") or []
+        if alertas:
+            partes.append("Alertas: " + "; ".join(str(a) for a in alertas))
+        else:
+            partes.append("Alertas: nenhum problema critico detectado.")
+
+        sis = dados.get("sistema") or {}
+        if sis:
+            partes.append(
+                f"Sistema: {sis.get('windows', '?')} | Uptime: {sis.get('uptime_horas', '?')} h | "
+                f"Integridade: {sis.get('integridade_windows', '?')}"
+            )
+            partes.append(
+                f"CPU: {sis.get('cpu_nome', '?')} (uso {sis.get('cpu_uso_pct', '?')}%) | "
+                f"RAM: {sis.get('ram_uso_pct', '?')}% usada ({sis.get('ram_livre_gb', '?')} GB livres de {sis.get('ram_total_gb', '?')} GB)"
+            )
+            gpus = sis.get("gpus") or []
+            if gpus:
+                partes.append("GPU: " + ", ".join(f"{g.get('nome', '?')} (driver {g.get('driver', '?')})" for g in gpus))
+            bat = sis.get("bateria")
+            if isinstance(bat, dict) and bat.get("carga_pct") is not None:
+                partes.append(f"Bateria: {bat.get('carga_pct')}% (status {bat.get('status', '?')})")
+            ult = sis.get("ultima_atualizacao")
+            if isinstance(ult, dict):
+                partes.append(f"Ultima atualizacao Windows: {ult.get('id', '?')} em {ult.get('data', '?')}")
+
+        d_log = dados.get("discos_logicos") or []
+        if d_log:
+            txt_log = ", ".join(
+                f"{d.get('unidade', '?')} {d.get('livre_gb', '?')} GB livres ({d.get('livre_pct', '?')}% de {d.get('total_gb', '?')} GB)"
+                for d in d_log
+            )
+            partes.append("Espaco em disco: " + txt_log)
+
+        d_fis = dados.get("discos_fisicos") or []
+        if d_fis:
+            txt_fis = ", ".join(
+                f"{d.get('nome', '?')} ({d.get('tipo', '?')}, saude: {d.get('saude', '?')})"
+                for d in d_fis
+            )
+            partes.append("Saude fisica dos discos: " + txt_fis)
+
+        seg = dados.get("seguranca") or {}
+        dfd = seg.get("defender") or {}
+        if dfd.get("erro"):
+            partes.append(f"Defender: erro ({dfd['erro']})")
+        elif dfd:
+            partes.append(
+                f"Defender: antivirus={dfd.get('antivirus_ativo')}, tempo_real={dfd.get('tempo_real')}, "
+                f"assinaturas={dfd.get('ultima_assinatura', '?')}"
+            )
+        fws = seg.get("firewall") or []
+        if fws:
+            fw_off = [str(f.get("perfil")) for f in fws if not f.get("ativo")]
+            partes.append("Firewall: todos os perfis ativos." if not fw_off else "Firewall desligado em: " + ", ".join(fw_off))
+
+        rede = dados.get("rede") or {}
+        if rede:
+            partes.append(
+                f"Rede: IP {rede.get('ip_local', '?')}, internet={rede.get('internet_ok')}, ping={rede.get('ping_ms', '?')} ms"
+            )
+
+        drv = dados.get("drivers_com_erro") or []
+        if drv:
+            nomes_drv = ", ".join(str(x.get("nome") or x.get("classe") or "?") for x in drv[:5])
+            partes.append(f"Drivers com erro ({len(drv)}): {nomes_drv}")
+        else:
+            partes.append("Drivers: nenhum dispositivo com erro.")
+
+        erros = dados.get("erros_24h") or []
+        if erros:
+            resumo_e = "; ".join(f"{e.get('origem', '?')} ({e.get('id', '?')})" for e in erros[:3])
+            partes.append(f"Erros criticos nas ultimas 24h: {len(erros)} (ex.: {resumo_e})")
+        else:
+            partes.append("Erros criticos nas ultimas 24h: nenhum.")
+
+        top_ram = dados.get("top_ram") or []
+        if top_ram:
+            partes.append("Top RAM: " + ", ".join(f"{p.get('nome', '?')} ({p.get('ram_mb', '?')} MB)" for p in top_ram[:5]))
+        top_cpu = dados.get("top_cpu") or []
+        if top_cpu:
+            partes.append("Top CPU: " + ", ".join(f"{p.get('nome', '?')} ({p.get('cpu_s', '?')} s)" for p in top_cpu[:3]))
+
+        ini = dados.get("inicializacao") or []
+        partes.append(f"Inicializacao: {len(ini)} item(ns) | Temporarios: {dados.get('temporarios_mb', 0)} MB")
+        return "\n".join(partes)

@@ -116,6 +116,7 @@ class SystemTools:
                 timeout=30,
                 encoding="utf-8",
                 errors="replace",
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000),
             )
             saida = (resultado.stdout or "").strip()
             erro = (resultado.stderr or "").strip()

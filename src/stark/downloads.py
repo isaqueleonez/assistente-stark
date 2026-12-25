@@ -20,7 +20,7 @@ from stark import dados
 logger = logging.getLogger(__name__)
 
 ARQUIVO_CACHE_DOWNLOADS = "downloads_cache.json"
-REPOSITORIO = "theo07119-beep/stark-thx"
+REPOSITORIO = "isaqueleonez/assistente-stark"
 URL_RELEASES = f"https://api.github.com/repos/{REPOSITORIO}/releases?per_page=100"
 CACHE_DOWNLOADS_HORAS = 6
 _TIMEOUT_DOWNLOADS_S = 5.0

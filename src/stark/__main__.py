@@ -88,6 +88,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    from stark.atualizador import aplicar_atualizacao_pendente
+    aplicar_atualizacao_pendente()
     """Ponto de entrada da CLI.
 
     Args:

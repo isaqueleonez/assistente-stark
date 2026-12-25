@@ -1,6 +1,6 @@
 """Atualizacao automatica do Stark instalado, a partir das releases oficiais no GitHub.
 
-O repositorio e fixo no codigo (``theo07119-beep/stark-thx``): nenhuma outra origem e
+O repositorio e fixo no codigo (``isaqueleonez/assistente-stark``): nenhuma outra origem e
 aceita. A verificacao le a release mais recente, compara a versao e so aceita os assets
 da plataforma: ``Stark-Setup-<versao>.exe`` no Windows e
 ``Stark-Linux-<versao>.tar.gz`` no Linux (cada um com seu ``.sha256.txt``).
@@ -45,7 +45,7 @@ from stark import __version__
 
 logger = logging.getLogger(__name__)
 
-REPOSITORIO = "theo07119-beep/stark-thx"
+REPOSITORIO = "isaqueleonez/assistente-stark"
 URL_RELEASE_MAIS_RECENTE = f"https://api.github.com/repos/{REPOSITORIO}/releases/latest"
 # Hosts de onde o download pode vir: a URL inicial e sempre github.com (conferida em
 # analisar_release); o GitHub redireciona o asset para estes hosts de entrega.

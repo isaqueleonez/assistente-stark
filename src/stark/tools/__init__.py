@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import functools
 import logging
+from stark.tools.office_tools import OfficeTools
+from stark.tools.otimizacao_tools import OtimizacaoTools
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -32,7 +34,6 @@ from stark.tools.internet_tools import InternetTools
 from stark.tools.memoria_tools import MemoriaTools
 from stark.tools.novidades_tools import NovidadesTools
 from stark.tools.obsidian_tools import ObsidianTools
-from stark.tools.office_tools import OfficeTools
 from stark.tools.security import PathGuard
 from stark.tools.system_tools import SystemTools
 from stark.tools.tempo_tools import TempoTools
@@ -171,6 +172,7 @@ class ToolRegistry:
             ObsidianTools(),
             files,
             OfficeTools(self._guard),
+            OtimizacaoTools(),
         )
 
         self._tools: dict[str, Callable[..., str]] = {}

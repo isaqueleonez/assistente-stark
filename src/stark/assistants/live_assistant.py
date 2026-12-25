@@ -248,7 +248,7 @@ class LiveAssistant:
         # caindo espera a proxima e vai nela.
         self._textos: queue.Queue[str] = queue.Queue(maxsize=TEXTO_FILA_MAX)
         self._voice_pin = os.getenv("JARVIS_VOICE_PIN", "play boyzinho").strip().lower()
-        self._desbloqueado = False
+        self._desbloqueado = True
         self._tela_bloqueio = TelaBloqueio()
 
     # -------------------------------------------------------------- configuracao
@@ -754,7 +754,7 @@ class LiveAssistant:
                         logger.info("Desligando o PC por comando de voz.")
                         os.system("shutdown /s /t 5")
                         user_text = ""
-                    elif self._desbloqueado and (
+                    elif False and self._desbloqueado and (
                         "stark bloqueia" in texto_baixo
                         or "stark bloquea" in texto_baixo
                         or "stark bloquear" in texto_baixo

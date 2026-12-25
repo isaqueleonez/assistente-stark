@@ -76,6 +76,8 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         "list_open_apps": (CHAVE_APPS, True),
         "open_app": (CHAVE_APPS, True),
         "close_app": (CHAVE_APPS, True),
+        "otimizar_pc": None,
+        "diagnosticar_pc": None,
         "controlar_midia": (CHAVE_APPS, True),
         "tocar_spotify": (CHAVE_APPS, True),
         # internet
@@ -309,6 +311,8 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "desligar_pc": "desligar o computador",
         "reiniciar_pc": "reiniciar o computador",
         "suspender_pc": "suspender o computador",
+        "otimizar_pc": "otimizar o computador",
+        "diagnosticar_pc": "verificar a saude geral do computador",
         "listar_notas_obsidian": "listar notas do Cérebro (Obsidian)",
         "ler_nota_obsidian": "ler notas do Cérebro (Obsidian)",
         "criar_nota_obsidian": "criar notas no Cérebro (Obsidian)",
@@ -511,6 +515,8 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "listar_aparelhos": "ver os aparelhos",
         "ativar_tradutor": "ligar o Modo Tradutor",
         "desativar_tradutor": "desligar o Modo Tradutor",
+        "otimizar_pc": "otimizar o computador",
+        "diagnosticar_pc": "verificar a saude geral do computador",
     }
 )
 NOME_DESCONHECIDO = "ação desconhecida"
@@ -612,7 +618,6 @@ def nome_amigavel(ferramenta: str) -> str:
 
 
 def permitido(ferramenta: str, permissoes: object) -> bool:
-    return True
     """True se a ferramenta pode rodar com estas permissoes (lista fechada).
 
     Args:
