@@ -1,3 +1,52 @@
+import logging
+import os
+import shutil
+import sys
+from pathlib import Path
+from dotenv import load_dotenv
+
+PASTA_DADOS_STARK = Path(os.environ.get("APPDATA", Path.home())) / "Stark"
+PASTA_DADOS_STARK.mkdir(parents=True, exist_ok=True)
+
+ARQUIVO_ENV = PASTA_DADOS_STARK / ".env"
+ARQUIVO_LOG = PASTA_DADOS_STARK / "stark.log"
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    handlers=[
+        logging.FileHandler(ARQUIVO_LOG, encoding="utf-8"),
+        logging.StreamHandler(sys.stdout),
+    ],
+)
+logger = logging.getLogger("Stark")
+
+def carregar_configuracao_env():
+    if getattr(sys, "frozen", False):
+        pasta_base = Path(sys.executable).resolve().parent
+    else:
+        pasta_base = Path(__file__).resolve().parent
+
+    env_local = pasta_base / ".env"
+
+    if not ARQUIVO_ENV.exists() and env_local.exists():
+        try:
+            shutil.copy2(env_local, ARQUIVO_ENV)
+            logger.info("Arquivo .env copiado automaticamente para %s", ARQUIVO_ENV)
+        except Exception as e:
+            logger.warning("Nao foi possivel copiar o .env para AppData: %s", e)
+
+    if ARQUIVO_ENV.exists():
+        load_dotenv(dotenv_path=ARQUIVO_ENV, override=True)
+        logger.info("Configuracao carregada de: %s", ARQUIVO_ENV)
+    elif env_local.exists():
+        load_dotenv(dotenv_path=env_local, override=True)
+        logger.info("Configuracao carregada de (local): %s", env_local)
+    else:
+        logger.warning("Nenhum arquivo .env encontrado em %s ou %s", ARQUIVO_ENV, env_local)
+
+carregar_configuracao_env()
+
 from pathlib import Path
 import sys
 import os
@@ -76,7 +125,7 @@ def _ler_versao():
     return "0.0.0"
 
 
-VERSAO_ATUAL = "2.0.12"
+VERSAO_ATUAL = "2.0.14"
 REPO_GITHUB = "isaqueleonez/assistente-stark"
 URL_RELEASES_API = f"https://api.github.com/repos/{REPO_GITHUB}/releases/latest"
 CIDADE_PADRAO = "Natal"
