@@ -138,7 +138,7 @@ em [docs/DIARIO.md](docs/DIARIO.md).
   emoji do dia. Agora são **120 ferramentas** na lista fechada.
 - **Resposta fixa sobre o dono/criador**: perguntando "quem é seu dono?" ou
   "quem te criou?", o Stark responde sempre a mesma frase, igual para todas
-  as pessoas: "Meu dono e criador é o Theo Marques Melo, o Thx, um
+  as pessoas: "Meu dono e criador é o Isaque Leonez Costa, o Thx, um
   programador de 13 anos que me criou."
 
 ### Garantido
@@ -287,7 +287,7 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Corrigido
 
-- **Nome do criador**: o nome completo correto é **Theo Marques Melo** (Thx). A
+- **Nome do criador**: o nome completo correto é **Isaque Leonez Costa** (Thx). A
   biografia na aba Sobre, o que o Stark sabe sobre o criador, o instalador e a
   documentação foram corrigidos.
 
@@ -338,7 +338,7 @@ em [docs/DIARIO.md](docs/DIARIO.md).
 
 ### Adicionado
 
-- **Biografia do criador**: a aba Sobre mostra quem criou o Stark — Theo Marques Melo (Thx),
+- **Biografia do criador**: a aba Sobre mostra quem criou o Stark — Isaque Leonez Costa (Thx),
   13 anos (faz 14 em 14 de fevereiro), gosta de programar e já fez cursos de programação,
   TEA nível 1, QI 128 — e o Stark sabe responder se perguntarem quem o criou.
 

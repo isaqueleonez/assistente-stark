@@ -504,9 +504,13 @@ class NovidadesTools:
                     pastas.append(resolvida)
         liberado = apagados = 0
         for pasta in pastas:
-            if not pasta.is_dir():
-                continue
-            for item in list(pasta.iterdir()):
+            try:
+                if not pasta.is_dir():
+                    continue
+                itens = list(pasta.iterdir())
+            except OSError:
+                continue  # pasta sem permissao: pula
+            for item in itens:
                 try:
                     if item.is_dir() and not item.is_symlink():
                         tamanho = sum(f.stat().st_size for f in item.rglob("*") if f.is_file())

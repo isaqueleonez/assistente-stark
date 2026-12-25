@@ -50,7 +50,7 @@ jobs:
 
           Assistente de IA por voz e texto, grátis e em português, com 200 funções: controle do PC, câmera, WhatsApp, temas, ferramentas de YouTube e muito mais.
 
-          Criado por Theo Marques Melo (Thx).
+          Criado por Isaque Leonez Costa (Thx).
           "@
           gh release view "v$versao" *> $null
           if ($LASTEXITCODE -eq 0) {

@@ -30,5 +30,5 @@ Seus dados (chave, memória, preferências) ficam em ~/.config/stark e
 continuam lá quando você atualizar. Atualização: botão "Atualizar agora"
 na aba Sobre, igual no Windows.
 
-Criado por Theo Marques Melo (Thx). Grátis, código aberto no GitHub:
+Criado por Isaque Leonez Costa (Thx). Grátis, código aberto no GitHub:
 github.com/theo07119-beep/stark-thx

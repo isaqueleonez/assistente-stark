@@ -11,3 +11,4 @@ Output/
 __pycache__/
 .env
 stark_voz.mp3
+src/stark/ui/stark.ico

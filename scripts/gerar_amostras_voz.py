@@ -121,12 +121,14 @@ def _ler_env(arquivo: Path) -> str:
     return _chave_valida(dotenv_values(arquivo).get("GEMINI_API_KEY"))
 
 
-def carregar_chave(raiz: Path = RAIZ_PROJETO) -> tuple[str, str]:
+def carregar_chave(raiz: Path | None = None) -> tuple[str, str]:
     """Procura a chave nas tres fontes do contrato.
 
     Returns:
         (chave, origem): origem e uma descricao curta, sem a chave; ("", "") se nao achou.
     """
+    if raiz is None:
+        raiz = RAIZ_PROJETO
     chave = _chave_valida(os.environ.get("GEMINI_API_KEY"))
     if chave:
         return chave, "variavel de ambiente"

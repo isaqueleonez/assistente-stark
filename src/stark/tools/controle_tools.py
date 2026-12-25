@@ -446,32 +446,71 @@ class ControleTools:
 
         Posicoes: "centro", "canto superior esquerdo", "canto superior direito",
         "canto inferior esquerdo", "canto inferior direito", "topo", "baixo",
-        "esquerda", "direita", ou porcentagens como "50,50" (x,y de 0 a 100).
+        "esquerda", "direita", porcentagens "x,y" de 0 a 100 (aceita decimais como
+        "82.5,91.2" e "%"), ou pixels explicitos como "px 1500,900".
+        Na visao de tela, use a grade 0-100 (X esquerda->direita, Y cima->baixo) e
+        confira a mira vermelha na imagem seguinte. Para apontar em um texto, botao
+        ou icone visivel pelo nome, prefira apontar_na_tela.
 
         Args:
             posicao: onde deixar o ponteiro.
         """
         if not self._suportado:
             return ONLY_WINDOWS
-        nome = _normalizar(posicao)
-        fracao = _POSICOES.get(nome)
-        if fracao is None:
-            achado = re.fullmatch(r"(\d{1,3})\s*,\s*(\d{1,3})", nome)
-            if achado and all(0 <= int(g) <= 100 for g in achado.groups()):
-                fracao = (int(achado.group(1)) / 100, int(achado.group(2)) / 100)
-        if fracao is None:
-            return (
-                "Senhor, diga a posicao: centro, um dos cantos, topo, baixo, "
-                "esquerda, direita, ou porcentagens como 50,50."
-            )
         tela = self._entrada.tamanho_tela()
         if tela is None:
             return "Senhor, nao consegui descobrir o tamanho da tela."
-        x = min(max(int(tela[0] * fracao[0]), 0), tela[0] - 1)
-        y = min(max(int(tela[1] * fracao[1]), 0), tela[1] - 1)
+
+        nome = _normalizar(posicao)
+        limpo = nome.strip().strip("()[]")
+        x: int | None = None
+        y: int | None = None
+
+        fracao = _POSICOES.get(limpo)
+        if fracao is None and "px" in limpo:
+            ach_px = re.fullmatch(r"(?:px\s*)?(\d{1,5})\s*(?:px)?\s*[,;]\s*(\d{1,5})\s*(?:px)?", limpo)
+            if ach_px:
+                x = min(max(int(ach_px.group(1)), 0), tela[0] - 1)
+                y = min(max(int(ach_px.group(2)), 0), tela[1] - 1)
+
+        if fracao is None and x is None:
+            sem_pct = limpo.replace("%", "")
+            if ";" in sem_pct:
+                partes = sem_pct.replace(",", ".").split(";")
+                if len(partes) == 2:
+                    try:
+                        vx, vy = float(partes[0].strip()), float(partes[1].strip())
+                        if 0.0 <= vx <= 100.0 and 0.0 <= vy <= 100.0:
+                            fracao = (vx / 100.0, vy / 100.0)
+                    except ValueError:
+                        pass
+            else:
+                achado = re.fullmatch(r"(\d{1,3}(?:\.\d+)?)\s*,\s*(\d{1,3}(?:\.\d+)?)", sem_pct)
+                if achado:
+                    vx, vy = float(achado.group(1)), float(achado.group(2))
+                    if 0.0 <= vx <= 100.0 and 0.0 <= vy <= 100.0:
+                        fracao = (vx / 100.0, vy / 100.0)
+
+        if x is None and fracao is not None:
+            x = min(max(int(tela[0] * fracao[0]), 0), tela[0] - 1)
+            y = min(max(int(tela[1] * fracao[1]), 0), tela[1] - 1)
+
+        if x is None or y is None:
+            return (
+                "Senhor, diga a posicao: centro, um dos cantos, topo, baixo, "
+                "esquerda, direita, porcentagens como 50,50 (ou 82.5,91.2), ou px 1500,900."
+            )
         if not self._entrada.mover_mouse(x, y):
             return "Senhor, nao consegui mover o mouse agora."
-        return f"Pronto, senhor, mouse em {posicao}."
+        try:
+            from stark import visao_tela
+
+            visao_tela.fonte_tela.pedir_novo_quadro()
+        except Exception:
+            pass
+        pct_x = (x / max(tela[0] - 1, 1)) * 100.0
+        pct_y = (y / max(tela[1] - 1, 1)) * 100.0
+        return f"Pronto, senhor, mouse em {posicao} (agora em {pct_x:.1f},{pct_y:.1f}%)."
 
     def rolar_pagina(self, direcao: str = "baixo", quantidade: int = 3) -> str:
         """Rola a pagina ou documento em foco para cima ou para baixo.

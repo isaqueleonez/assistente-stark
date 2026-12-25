@@ -141,6 +141,8 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         "salvar_ditado": _GRAVAR,
         "tirar_print": _GRAVAR,
         "descrever_tela": (CHAVE_INTERNET, True),
+        "ligar_visao_tela": None,
+        "desligar_visao_tela": None,
         "gerar_quiz": (CHAVE_INTERNET, True),
         "explicar_simples": (CHAVE_INTERNET, True),
         # alexa (gatilho pela internet), agenda (link ICS) e aparelhos da rede
@@ -190,6 +192,7 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         "pressionar_teclas": (CHAVE_APPS, True),
         "clicar_mouse": (CHAVE_APPS, True),
         "mover_mouse": (CHAVE_APPS, True),
+        "apontar_na_tela": (CHAVE_APPS, True),
         "rolar_pagina": (CHAVE_APPS, True),
         # mais diversao e utilidades (0.18.0): tudo local, sempre liberado
         "contar_historia": None,
@@ -351,6 +354,8 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "salvar_ditado": "salvar ditados",
         "tirar_print": "tirar print da tela",
         "descrever_tela": "descrever a tela",
+        "ligar_visao_tela": "ligar a visao da tela",
+        "desligar_visao_tela": "desligar a visao da tela",
         "gerar_quiz": "criar quizzes de estudo",
         "explicar_simples": "explicar assuntos",
         "acionar_alexa": "pedir coisas para a Alexa",
@@ -392,6 +397,7 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "pressionar_teclas": "apertar teclas e atalhos",
         "clicar_mouse": "clicar com o mouse",
         "mover_mouse": "mover o mouse",
+        "apontar_na_tela": "apontar o mouse em um item da tela",
         "rolar_pagina": "rolar páginas",
         "contar_historia": "contar histórias",
         "gerador_apelido": "inventar apelidos",

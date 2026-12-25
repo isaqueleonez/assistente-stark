@@ -374,18 +374,7 @@ def _de_celsius(valor: float, unidade: str) -> float:
 class UtilTools:
     """Calculadora, conversoes, clipboard, ditado, print, tela, quiz e explicacao."""
 
-    TOOL_NAMES: tuple[str, ...] = (
-        "calculadora",
-        "converter_medida",
-        "copiar_texto",
-        "ler_copiado",
-        "resumir_copiado",
-        "salvar_ditado",
-        "tirar_print",
-        "descrever_tela",
-        "gerar_quiz",
-        "explicar_simples",
-    )
+    TOOL_NAMES: tuple[str, ...] = ('calculadora', 'converter_medida', 'copiar_texto', 'ler_copiado', 'resumir_copiado', 'salvar_ditado', 'tirar_print', 'descrever_tela', 'gerar_quiz', 'explicar_simples', 'ligar_visao_tela', 'desligar_visao_tela', 'apontar_na_tela')
 
     def __init__(
         self,
@@ -727,3 +716,132 @@ class UtilTools:
             "para uma criança de 10 anos, com um exemplo do dia a dia. Poucas frases."
         )
         return self._gerar(prompt) or MSG_SEM_IA
+
+    def ligar_visao_tela(self) -> str:
+        """Ativa a visao continua da tela do computador em tempo real na sessao de voz.
+
+        Use quando o usuario pedir para olhar, acompanhar ou ver tudo o que esta na tela
+        (ex.: "olha minha tela", "ve minha tela", "acompanha minha tela", "ativa a visao da tela").
+        """
+        from stark import visao_tela
+
+        visao_tela.fonte_tela.ligar()
+        return "Visao continua da tela ativada. Em cerca de 1 segundo comeco a enxergar tudo o que estiver aberto na sua tela."
+
+    def desligar_visao_tela(self) -> str:
+        """Desativa a visao continua da tela do computador na sessao de voz.
+
+        Use quando o usuario pedir para parar de ver a tela ou desligar a visao da tela.
+        """
+        from stark import visao_tela
+
+        visao_tela.fonte_tela.desligar()
+        return "Visao continua da tela desligada."
+
+    def apontar_na_tela(self, alvo: str, clicar: bool = False) -> str:
+        """Encontra um texto, botao, icone ou link visivel na tela e move o mouse direto nele.
+
+        Use SEMPRE que o usuario pedir para colocar o mouse ou clicar em um elemento
+        especifico visivel na tela (ex.: "pular", "fechar", "food parody", "inscrever-se").
+
+        Args:
+            alvo: nome ou descricao curta do elemento visivel na tela.
+            clicar: True para clicar com o botao esquerdo apos mover.
+        """
+        descricao = str(alvo or "").strip()
+        if not descricao:
+            return "Senhor, diga qual texto, botao ou icone devo procurar na tela."
+        if not str(getattr(self._settings, "api_key", "") or "").strip():
+            return "Senhor, falta a chave GEMINI_API_KEY para localizar itens na tela."
+
+        imagem = self._capturar_tela()
+        if imagem is None:
+            return "Senhor, nao consegui capturar a tela agora."
+
+        try:
+            import io
+            import json
+            import re
+            import time
+
+            from stark.os_integration import entrada as entrada_windows
+
+            rgb = imagem.convert("RGB") if imagem.mode != "RGB" else imagem
+            buf = io.BytesIO()
+            rgb.save(buf, format="JPEG", quality=88)
+            jpg = buf.getvalue()
+
+            if self._fabrica_gemini is not None:
+                cliente = self._fabrica_gemini()
+            else:
+                from google import genai
+                from google.genai import types
+
+                cliente = genai.Client(
+                    api_key=self._settings.api_key,
+                    http_options=types.HttpOptions(
+                        timeout=15_000,
+                        retry_options=types.HttpRetryOptions(attempts=1),
+                    ),
+                )
+            from google.genai import types as genai_types
+
+            prompt = (
+                f'Localize na imagem da tela o elemento, texto, link ou botao: "{descricao}". '
+                "Se houver mais de um parecido, escolha o mais provavel e visivel. "
+                "Responda APENAS um JSON no formato: "
+                '{"achou": true, "box_2d": [ymin, xmin, ymax, xmax], "label": "texto lido"} '
+                "onde box_2d usa coordenadas inteiras normalizadas de 0 a 1000 "
+                "(0,0 = canto superior esquerdo; 1000,1000 = canto inferior direito). "
+                'Se nao estiver visivel, responda: {"achou": false, "box_2d": [], "label": ""}.'
+            )
+            resposta = cliente.models.generate_content(
+                model=getattr(self._settings, "text_model", "gemini-3.5-flash-lite"),
+                contents=[
+                    genai_types.Part.from_bytes(data=jpg, mime_type="image/jpeg"),
+                    prompt,
+                ],
+                config=genai_types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    temperature=0.0,
+                ),
+            )
+            bruto = str(getattr(resposta, "text", "") or "").strip()
+            bruto = re.sub(r"^```(?:json)?\s*|\s*```$", "", bruto, flags=re.I | re.S).strip()
+            m_json = re.search(r"\{[\s\S]*\}", bruto)
+            dados = json.loads(m_json.group(0) if m_json else bruto)
+
+            box = dados.get("box_2d") if isinstance(dados, dict) else None
+            if not isinstance(dados, dict) or not dados.get("achou") or not isinstance(box, list) or len(box) != 4:
+                return f"Senhor, nao encontrei '{descricao}' visivel na tela agora."
+
+            ymin, xmin, ymax, xmax = (float(v) for v in box)
+            if not (0.0 <= ymin <= ymax <= 1000.0 and 0.0 <= xmin <= xmax <= 1000.0):
+                return f"Senhor, as coordenadas retornadas para '{descricao}' vieram invalidas."
+
+            tela = entrada_windows.tamanho_tela()
+            largura, altura = tela if tela else (rgb.width, rgb.height)
+            cx = min(max(int(round(((xmin + xmax) / 2.0 / 1000.0) * (largura - 1))), 0), largura - 1)
+            cy = min(max(int(round(((ymin + ymax) / 2.0 / 1000.0) * (altura - 1))), 0), altura - 1)
+
+            if not entrada_windows.mover_mouse(cx, cy):
+                return "Senhor, encontrei o item, mas nao consegui mover o mouse agora."
+            if clicar:
+                time.sleep(0.08)
+                entrada_windows.clicar("esquerdo", False)
+
+            try:
+                from stark import visao_tela
+
+                visao_tela.fonte_tela.pedir_novo_quadro()
+            except Exception:
+                pass
+
+            label_ok = str(dados.get("label") or descricao).strip()
+            px_pct = (cx / max(largura - 1, 1)) * 100.0
+            py_pct = (cy / max(altura - 1, 1)) * 100.0
+            acao = "cliquei" if clicar else "posicionei o mouse"
+            return f"Pronto, senhor, {acao} em '{label_ok}' ({px_pct:.1f},{py_pct:.1f}%)."
+        except Exception:
+            logger.warning("falha ao apontar na tela para %s", descricao, exc_info=True)
+            return f"Senhor, nao consegui localizar '{descricao}' na tela agora."

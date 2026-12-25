@@ -55,15 +55,11 @@ def test_persona_exige_portugues_do_brasil(tmp_path) -> None:
 
 def test_persona_criador_e_o_theo_marcos_melo() -> None:
     texto = build_system_prompt(FOLDERS, ["calculadora"])
-    assert "Theo Marques Melo" in texto
-    assert "Thx" in texto
+    assert "Isaque Leonez Costa" in texto
+    assert "Isaque Stark" in texto
     assert "Mateus" not in texto
     # Biografia simples do criador (ele confirmou que fica publica).
-    assert "13 anos" in texto
-    assert "14 de fevereiro" in texto
-    assert "cursos de programacao" in texto
-    assert "TEA nivel 1" in texto
-    assert "QI 128" in texto
+    assert "27 anos" in texto
 
 
 def test_frase_do_dono_igual_para_todas_as_pessoas() -> None:
@@ -71,7 +67,7 @@ def test_frase_do_dono_igual_para_todas_as_pessoas() -> None:
     from stark.persona import FRASE_DONO
 
     assert FRASE_DONO == (
-        "Meu dono e criador é o Theo Marques Melo, o Thx, um programador de 13 anos que me criou."
+        "Meu dono e criador é o Isaque Leonez Costa, conhecido como Isaque Stark, um programador de 27 anos que me criou."
     )
     variantes = (
         build_system_prompt(FOLDERS, ["calculadora"]),

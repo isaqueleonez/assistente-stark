@@ -1,13 +1,13 @@
 <#
 .SYNOPSIS
-    Gera o instalador do Jarvis: dist\Jarvis-Setup-<versao>.exe
+    Gera o instalador do Stark: dist\Stark-Setup-<versao>.exe
 
 .DESCRIPTION
     1. cria (ou reaproveita) o ambiente de build .venv-build na raiz do projeto;
-    2. instala nele as versoes EXATAS de packaging\requirements-build.txt (Jarvis, PyInstaller
-       e todas as dependencias) e depois o Jarvis sem dependencias extras;
-    3. roda o PyInstaller com packaging\jarvis.spec (gera dist\Jarvis\Jarvis.exe);
-    4. acha o ISCC.exe do Inno Setup 6 e compila packaging\jarvis.iss;
+    2. instala nele as versoes EXATAS de packaging\requirements-build.txt (Stark, PyInstaller
+       e todas as dependencias) e depois o Stark sem dependencias extras;
+    3. roda o PyInstaller com packaging\stark.spec (gera dist\Stark\Stark.exe);
+    4. acha o ISCC.exe do Inno Setup 6 e compila packaging\stark.iss;
     5. mostra o caminho e o SHA-256 do instalador (para o VirusTotal e a pagina de download).
 
     Uso (PowerShell, na raiz do projeto):
@@ -43,13 +43,13 @@ function Conferir([string]$etapa) {
 }
 
 $Raiz = Split-Path -Parent $PSScriptRoot
-$Spec = Join-Path $PSScriptRoot "jarvis.spec"
-$Iss = Join-Path $PSScriptRoot "jarvis.iss"
+$Spec = Join-Path $PSScriptRoot "stark.spec"
+$Iss = Join-Path $PSScriptRoot "stark.iss"
 $Requisitos = Join-Path $PSScriptRoot "requirements-build.txt"
 $Venv = Join-Path $Raiz ".venv-build"
 $Dist = Join-Path $Raiz "dist"
 $Work = Join-Path $Raiz "build"
-$PastaApp = Join-Path $Dist "Jarvis"
+$PastaApp = Join-Path $Dist "Stark"
 
 Set-Location $Raiz
 
@@ -58,7 +58,7 @@ $linhaVersao = Select-String -Path (Join-Path $Raiz "pyproject.toml") -Pattern '
     Select-Object -First 1
 if (-not $linhaVersao) { Falhar "nao achei a linha version = ""..."" no pyproject.toml." }
 $Versao = $linhaVersao.Matches[0].Groups[1].Value
-Escrever "Jarvis versao $Versao"
+Escrever "Stark versao $Versao"
 
 # --- Python e ambiente de build ----------------------------------------------------------
 if ($Limpar -and (Test-Path $Venv)) {
@@ -85,14 +85,14 @@ if (-not (Test-Path $Requisitos)) { Falhar "nao achei $Requisitos (versoes fixas
 Escrever "Instalando as versoes fixas de packaging\requirements-build.txt"
 & $PyVenv -m pip install --require-virtualenv --quiet -r $Requisitos
 Conferir "A instalacao das dependencias (versoes fixas)"
-Escrever "Instalando o Jarvis (sem buscar outras versoes de dependencias)"
+Escrever "Instalando o Stark (sem buscar outras versoes de dependencias)"
 & $PyVenv -m pip install --require-virtualenv --quiet --no-deps $Raiz
-Conferir "A instalacao do Jarvis"
+Conferir "A instalacao do Stark"
 & $PyVenv -m pip check
 Conferir "A conferencia das dependencias (pip check)"
 
 # --- amostras de voz -----------------------------------------------------------------------
-$amostras = @(Get-ChildItem -Path (Join-Path $Raiz "src\jarvis\ui\amostras") -Filter *.wav -ErrorAction SilentlyContinue)
+$amostras = @(Get-ChildItem -Path (Join-Path $Raiz "src\stark\ui\amostras") -Filter *.wav -ErrorAction SilentlyContinue)
 if ($amostras.Count -eq 0) {
     Write-Host "AVISO: nenhuma amostra de voz encontrada. O botao Ouvir vai mostrar 'amostra indisponivel'." -ForegroundColor Yellow
     Write-Host "       Para gerar: python scripts\gerar_amostras_voz.py" -ForegroundColor Yellow
@@ -101,9 +101,9 @@ if ($amostras.Count -eq 0) {
 }
 
 # --- icone ---------------------------------------------------------------------------------
-# O jarvis.ico e binario e nao vai para o repositorio: num clone limpo (ou no build da
+# O stark.ico e binario e nao vai para o repositorio: num clone limpo (ou no build da
 # nuvem) ele nao existe, e o spec/Inno Setup precisam dele. Gera um se faltar.
-$Icone = Join-Path $Raiz "src\jarvis\ui\jarvis.ico"
+$Icone = Join-Path $Raiz "src\stark\ui\stark.ico"
 if (-not (Test-Path $Icone)) {
     Escrever "Icone nao encontrado; gerando com scripts\gerar_icone.py"
     & $PyVenv (Join-Path $Raiz "scripts\gerar_icone.py")
@@ -115,7 +115,7 @@ if (-not (Test-Path $Icone)) {
 Escrever "Gerando o executavel com o PyInstaller (demora alguns minutos)"
 & $PyVenv -m PyInstaller --noconfirm --clean --distpath $Dist --workpath $Work $Spec
 Conferir "O PyInstaller"
-$Exe = Join-Path $PastaApp "Jarvis.exe"
+$Exe = Join-Path $PastaApp "Stark.exe"
 if (-not (Test-Path $Exe)) { Falhar "o PyInstaller terminou, mas nao achei $Exe." }
 Escrever "Executavel pronto: $Exe"
 
@@ -142,12 +142,12 @@ Escrever "Compilando o instalador com $Iscc"
 & $Iscc "/DAppVersion=$Versao" "/DDistDir=$PastaApp" "/O$Dist" $Iss
 Conferir "O Inno Setup"
 
-$Setup = Join-Path $Dist "Jarvis-Setup-$Versao.exe"
+$Setup = Join-Path $Dist "Stark-Setup-$Versao.exe"
 if (-not (Test-Path $Setup)) { Falhar "o Inno Setup terminou, mas nao achei $Setup." }
 
 $Hash = (Get-FileHash -Algorithm SHA256 -Path $Setup).Hash.ToLower()
 $ArquivoHash = "$Setup.sha256.txt"
-"$Hash  Jarvis-Setup-$Versao.exe" | Out-File -FilePath $ArquivoHash -Encoding ascii
+"$Hash  Stark-Setup-$Versao.exe" | Out-File -FilePath $ArquivoHash -Encoding ascii
 
 Write-Host ""
 Write-Host "Instalador pronto!" -ForegroundColor Green

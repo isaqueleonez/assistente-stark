@@ -553,24 +553,50 @@ class LiveAssistant:
         saber se consegue ver ou nao. Erro ao enviar um quadro nao derruba a
         sessao: quem detecta a queda e o receber/ouvir.
         """
-        camera_ativa = False
+        from stark import visao_tela as modulo_tela
+
+        modo_video = "nenhum"
         while True:
-            fonte = self._fonte_camera
-            ativa = bool(fonte is not None and getattr(fonte, "ativa", False))
-            if ativa != camera_ativa:
-                camera_ativa = ativa
-                aviso = CAMERA_LIGADA_NOTICE if ativa else CAMERA_DESLIGADA_NOTICE
+            fonte_cam = self._fonte_camera
+            cam_ativa = bool(fonte_cam is not None and getattr(fonte_cam, "ativa", False))
+            tela_ativa = bool(modulo_tela.fonte_tela.ativa)
+
+            if cam_ativa:
+                novo_modo = "camera"
+                fonte_atual = fonte_cam
+            elif tela_ativa:
+                novo_modo = "tela"
+                fonte_atual = modulo_tela.fonte_tela
+            else:
+                novo_modo = "nenhum"
+                fonte_atual = None
+
+            if novo_modo != modo_video:
+                anterior = modo_video
+                modo_video = novo_modo
+                if novo_modo == "camera":
+                    aviso = CAMERA_LIGADA_NOTICE
+                elif novo_modo == "tela":
+                    aviso = modulo_tela.TELA_LIGADA_NOTICE
+                elif anterior == "tela":
+                    aviso = modulo_tela.TELA_DESLIGADA_NOTICE
+                else:
+                    aviso = CAMERA_DESLIGADA_NOTICE
                 try:
                     await session.send_client_content(
                         turns=types.Content(role="user", parts=[types.Part(text=aviso)]),
                         turn_complete=False,
                     )
-                    logger.info("camera %s na sessao", "ligada" if ativa else "desligada")
+                    logger.info("video na sessao: %s -> %s", anterior, novo_modo)
                 except Exception:  # noqa: BLE001 - sessao caindo: as outras tarefas avisam
-                    logger.debug("nao consegui avisar a camera ao modelo", exc_info=True)
-            if ativa and fonte is not None:
+                    logger.debug("nao consegui avisar troca de video ao modelo", exc_info=True)
+
+            if fonte_atual is not None:
                 try:
-                    jpeg = fonte.quadro_jpeg()
+                    if novo_modo == "tela":
+                        jpeg = await asyncio.to_thread(fonte_atual.quadro_jpeg)
+                    else:
+                        jpeg = fonte_atual.quadro_jpeg()
                 except Exception:  # noqa: BLE001 - fonte com problema = sem quadro
                     jpeg = None
                 if jpeg:
@@ -579,7 +605,8 @@ class LiveAssistant:
                             video=types.Blob(data=jpeg, mime_type="image/jpeg")
                         )
                     except Exception:  # noqa: BLE001 - quadro perdido nao derruba a voz
-                        logger.debug("nao consegui enviar quadro da camera", exc_info=True)
+                        logger.debug("nao consegui enviar quadro de %s", novo_modo, exc_info=True)
+
             await asyncio.sleep(modulo_camera.INTERVALO_QUADRO_S)
 
     async def _avisar_mute(self, session: Any) -> None:

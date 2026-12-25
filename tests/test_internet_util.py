@@ -413,6 +413,9 @@ def test_nomes_das_ferramentas() -> None:
         "descrever_tela",
         "gerar_quiz",
         "explicar_simples",
+        "ligar_visao_tela",
+        "desligar_visao_tela",
+        "apontar_na_tela",
     )
     for classe in (InternetTools, UtilTools):
         for nome in classe.TOOL_NAMES:
