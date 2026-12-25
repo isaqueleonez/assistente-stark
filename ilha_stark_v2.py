@@ -4,6 +4,7 @@ import json
 import runpy
 import subprocess
 import datetime
+import calendar
 import ctypes
 import asyncio
 import psutil
@@ -458,33 +459,49 @@ class CardClima(QWidget):
         """)
         s_lay = QVBoxLayout(box_sem)
         s_lay.setContentsMargins(12, 10, 12, 10)
-        lbl_sem_t = QLabel("ESTA SEMANA")
-        lbl_sem_t.setStyleSheet("font-size: 10px; font-weight: bold; color: #A1A1AA; letter-spacing: 1px; border: none; background: transparent;")
-        s_lay.addWidget(lbl_sem_t)
+        MESES_PT = [
+            "", "JANEIRO", "FEVEREIRO", "MAR?O", "ABRIL", "MAIO", "JUNHO",
+            "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"
+        ]
+        hoje_cal = datetime.date.today()
+        lbl_titulo_mes = QLabel(f"{MESES_PT[hoje_cal.month]} {hoje_cal.year}")
+        lbl_titulo_mes.setStyleSheet(
+            "color: #A1A1AA; font-size: 11px; font-weight: bold; "
+            "letter-spacing: 1px; border: none; background: transparent;"
+        )
+        s_lay.addWidget(lbl_titulo_mes)
 
-        dias_row = QHBoxLayout()
-        dias_row.setSpacing(4)
-        letras = ["S", "T", "Q", "Q", "S", "S", "D"]
-        inicio_semana = hoje - datetime.timedelta(days=hoje.weekday())
-        for i in range(7):
-            d = inicio_semana + datetime.timedelta(days=i)
-            col = QVBoxLayout()
-            col.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            l_letra = QLabel(letras[i])
-            l_letra.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            l_letra.setStyleSheet("font-size: 9px; color: #71717A; border: none; background: transparent;")
-            l_num = QLabel(str(d.day))
-            l_num.setFixedSize(24, 24)
-            l_num.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            if d == hoje:
-                l_num.setStyleSheet("background-color: #2ED573; color: #09090B; font-weight: bold; border-radius: 12px; font-size: 11px; border: none;")
-            else:
-                l_num.setStyleSheet("color: #E4E4E7; font-size: 11px; border: none; background: transparent;")
-            col.addWidget(l_letra)
-            col.addWidget(l_num)
-            dias_row.addLayout(col)
+        grid_mes = QGridLayout()
+        grid_mes.setHorizontalSpacing(4)
+        grid_mes.setVerticalSpacing(2)
 
-        s_lay.addLayout(dias_row)
+        for col, letra in enumerate(["S", "T", "Q", "Q", "S", "S", "D"]):
+            lbl_d = QLabel(letra)
+            lbl_d.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lbl_d.setStyleSheet(
+                "color: #71717A; font-size: 10px; font-weight: bold; "
+                "border: none; background: transparent;"
+            )
+            grid_mes.addWidget(lbl_d, 0, col)
+
+        cal_mes = calendar.Calendar(firstweekday=0).monthdayscalendar(hoje_cal.year, hoje_cal.month)
+        for lin, semana in enumerate(cal_mes, start=1):
+            for col, dia_num in enumerate(semana):
+                lbl_num = QLabel("" if dia_num == 0 else str(dia_num))
+                lbl_num.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                lbl_num.setFixedSize(22, 22)
+                if dia_num == hoje_cal.day:
+                    lbl_num.setStyleSheet(
+                        "background-color: #2ECC71; color: #000000; "
+                        "border-radius: 11px; border: none; font-size: 11px; font-weight: bold;"
+                    )
+                else:
+                    lbl_num.setStyleSheet(
+                        "color: #E4E4E7; font-size: 11px; border: none; background: transparent;"
+                    )
+                grid_mes.addWidget(lbl_num, lin, col)
+
+        s_lay.addLayout(grid_mes)
         s_lay.addStretch()
 
         lay.addWidget(self.box_clima, 1)
