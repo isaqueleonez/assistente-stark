@@ -1,9 +1,11 @@
+from pathlib import Path
 import sys
 import os
 import json
 import runpy
 import subprocess
 import datetime
+import math
 import calendar
 import ctypes
 import asyncio
@@ -13,7 +15,7 @@ import threading
 import webbrowser
 import tempfile
 from PyQt6.QtCore import Qt, QTimer, QPropertyAnimation, QRect, QEasingCurve, QPointF, QObject, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter, QBrush, QRadialGradient, QPolygonF
+from PyQt6.QtGui import QMovie, QPixmap, QColor, QPainter, QBrush, QPen, QRadialGradient, QPolygonF
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QLabel, QPushButton, QHBoxLayout, QVBoxLayout,
     QStackedWidget, QFrame, QProgressBar, QSlider, QGridLayout,
@@ -407,6 +409,102 @@ class CardMidia(QWidget):
 # ==========================================================
 # CARD 1: CLIMA & SEMANA
 # ==========================================================
+
+# ==========================================================
+# WIDGET DE ANIMA??O 3D DO CLIMA (PROFUNDIDADE E GRADIENTES)
+# ==========================================================
+class AnimacaoClima(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedHeight(78)
+        self.condicao = "nublado"
+        self.fase = 0.0
+        self.base_dir = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)) / "imagem e icone"
+        self.pixmaps = {}
+        self.movies = {}
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        self.lbl_gif = QLabel(self)
+        self.lbl_gif.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_gif.hide()
+        lay.addWidget(self.lbl_gif)
+
+        if self.base_dir.exists():
+            for arq in self.base_dir.iterdir():
+                if not arq.is_file():
+                    continue
+                nome = arq.stem.lower().strip()
+                ext = arq.suffix.lower()
+                if ext == ".gif":
+                    mv = QMovie(str(arq))
+                    mv.setScaledSize(QSize(72, 72))
+                    self.movies[nome] = mv
+                elif ext in (".png", ".jpg", ".jpeg", ".webp"):
+                    pm = QPixmap(str(arq))
+                    if not pm.isNull():
+                        self.pixmaps[nome] = pm.scaled(
+                            68, 68,
+                            Qt.AspectRatioMode.KeepAspectRatio,
+                            Qt.TransformationMode.SmoothTransformation
+                        )
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self._tick)
+        self.timer.start(40)
+        self._atualizar_midia()
+
+    def _atualizar_midia(self):
+        for mv in self.movies.values():
+            mv.stop()
+        if self.condicao in self.movies:
+            self.lbl_gif.setMovie(self.movies[self.condicao])
+            self.movies[self.condicao].start()
+            self.lbl_gif.show()
+        else:
+            self.lbl_gif.hide()
+
+    def definir_condicao(self, texto):
+        t = (texto or "").lower()
+        hora = datetime.datetime.now().hour
+        if any(k in t for k in ("trov", "tempest", "raio")):
+            nova = "tempestade"
+        elif any(k in t for k in ("chuv", "garoa", "aguaceiro", "precipit")):
+            nova = "chuva"
+        elif any(k in t for k in ("nubl", "encober", "nuve", "parcial", "nebl")):
+            nova = "nublado"
+        elif any(k in t for k in ("sol", "limpo", "claro", "ensolar")):
+            nova = "noite" if (hora >= 18 or hora < 5) else "sol"
+        else:
+            nova = "noite" if (hora >= 18 or hora < 5) else "nublado"
+        if nova != self.condicao:
+            self.condicao = nova
+            self._atualizar_midia()
+        self.update()
+
+    def _tick(self):
+        self.fase = (self.fase + 0.06) % (math.pi * 200)
+        if self.condicao not in self.movies:
+            self.update()
+
+    def paintEvent(self, event):
+        if self.condicao in self.movies:
+            return
+        pm = self.pixmaps.get(self.condicao) or self.pixmaps.get("nublado")
+        if not pm and self.pixmaps:
+            pm = next(iter(self.pixmaps.values()))
+        if not pm:
+            return
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        dx = math.sin(self.fase * 0.5) * 4
+        dy = math.cos(self.fase * 0.8) * 3
+        x = (self.width() - pm.width()) / 2 + dx
+        y = (self.height() - pm.height()) / 2 + dy
+        p.drawPixmap(int(x), int(y), pm)
+
+
 class CardClima(QWidget):
     def __init__(self):
         super().__init__()
@@ -444,6 +542,9 @@ class CardClima(QWidget):
 
         c_lay.addWidget(lbl_data)
         c_lay.addWidget(self.lbl_temp)
+        self.anim_clima = AnimacaoClima()
+        c_lay.addStretch()
+        c_lay.addWidget(self.anim_clima)
         c_lay.addStretch()
         c_lay.addWidget(lbl_dia)
         c_lay.addWidget(lbl_dica)
