@@ -611,7 +611,22 @@ class CardClima(QWidget):
         QTimer.singleShot(500, self.atualizar_clima)
 
     def _trocar_cidade(self, event):
-        nova, ok = QInputDialog.getText(self, "Cidade", "Digite o nome da cidade:", text=self.cidade)
+        dlg = QInputDialog(None)
+        dlg.setWindowTitle("Cidade")
+        dlg.setLabelText("Digite o nome da cidade:")
+        dlg.setTextValue(self.cidade)
+        dlg.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowCloseButtonHint)
+        dlg.setStyleSheet("QWidget { background: #1e1e2e; color: #ffffff; font-size: 13px; } QLineEdit { background: #2b2b3d; color: #ffffff; padding: 6px; border: 1px solid #45475a; border-radius: 6px; } QPushButton { background: #2b2b3d; color: #ffffff; padding: 6px 14px; border-radius: 6px; } QPushButton:hover { background: #3e405b; }")
+        janela = self.window()
+        if janela:
+            geo = janela.frameGeometry()
+            dlg.adjustSize()
+            dlg.move(geo.center().x() - dlg.width() // 2, geo.bottom() + 8)
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
+        ok = bool(dlg.exec())
+        nova = dlg.textValue()
         if ok and nova.strip():
             self.cidade = nova.strip()
             self.atualizar_clima()
@@ -846,7 +861,21 @@ class CardTarefas(QWidget):
         self._renderizar()
 
     def adicionar(self):
-        texto, ok = QInputDialog.getText(self, "Nova Tarefa", "O que precisas fazer hoje?")
+        dlg = QInputDialog(None)
+        dlg.setWindowTitle("Nova Tarefa")
+        dlg.setLabelText("O que precisas fazer hoje?")
+        dlg.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowCloseButtonHint)
+        dlg.setStyleSheet("QWidget { background: #1e1e2e; color: #ffffff; font-size: 13px; } QLineEdit { background: #2b2b3d; color: #ffffff; padding: 6px; border: 1px solid #45475a; border-radius: 6px; } QPushButton { background: #2b2b3d; color: #ffffff; padding: 6px 14px; border-radius: 6px; } QPushButton:hover { background: #3e405b; }")
+        janela = self.window()
+        if janela:
+            geo = janela.frameGeometry()
+            dlg.adjustSize()
+            dlg.move(geo.center().x() - dlg.width() // 2, geo.bottom() + 8)
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
+        ok = bool(dlg.exec())
+        texto = dlg.textValue()
         if ok and texto.strip():
             self.tarefas.append({"texto": texto.strip(), "feita": False})
             self._salvar()
