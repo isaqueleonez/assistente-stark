@@ -1,4 +1,4 @@
-﻿; Instalador do Stark (Inno Setup 6).
+; Instalador do Stark (Inno Setup 6).
 ;
 ; Normalmente rodado pelo packaging\build.ps1, que passa a versao lida do pyproject.toml:
 ;   ISCC.exe /DAppVersion=0.12.1 /DDistDir=<raiz>\dist\Stark packaging\stark.iss
