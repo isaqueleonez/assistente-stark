@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="stark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Stark</title>
+  <link rel="stylesheet" href="tema.css" />
+  <link rel="stylesheet" href="paineis.css" />
+</head>
+<body>
+  <main id="stark-raiz">
+    <div id="holograma-topo" title="Arraste para mover • Duplo clique para abrir Central">
+      <canvas id="canvas-holograma"></canvas>
+    </div>
+    <section id="container-abaixo" class="oculto" aria-live="polite"></section>
+  </main>
+
+  <script src="componentes/holograma.js"></script>
+  <script src="bridge.js"></script>
+  <script src="estado.js"></script>
+  <script src="componentes/paineis_rapidos.js"></script>
+  <script>
+    (function () {
+      const canvas = document.getElementById("canvas-holograma");
+      const topo = document.getElementById("holograma-topo");
+      const abaixo = document.getElementById("container-abaixo");
+
+      const holograma = window.StarkHolograma.criarHolograma(canvas, {
+        tamanho: 176,
+        tema: "stark",
+        estado: "ocioso",
+      });
+
+      window.StarkBridge.configurarArrasto(topo);
+      window.StarkBridge.iniciarObservador(abaixo);
+      window.starkUI.iniciar(holograma, abaixo);
+      window.StarkBridge.solicitarRedimensionamento();
+    })();
+  </script>
+</body>
+</html>

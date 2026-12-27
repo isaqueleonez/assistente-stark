@@ -1,0 +1,41 @@
+# Ambiente virtual e cache Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Segredos e dados locais do Stark
+.env
+*.key
+*.pem
+chaves*.json
+segredos*.json
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+
+# Binários pesados (ficam fora do Git; use GitHub Releases / %LOCALAPPDATA%\Stark)
+ollama/
+modelos/
+updates/
+runtime/
+Modelfile
+*.gguf
+*.bin
+*.zip
+*.exe
+
+# Builds e editores
+build/
+dist/
+*.spec
+.vscode/
+.idea/
+
+# Backups temporarios
+*.bak*
