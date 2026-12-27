@@ -1009,7 +1009,7 @@ class DiversaoTools:
         try:
             import ctypes
 
-            ctypes.windll.user32.LockWorkStation()  # type: ignore[attr-defined]
+            __import__("stark.holo_bridge", fromlist=["solicitar_bloqueio_stark"]).solicitar_bloqueio_stark()  # type: ignore[attr-defined]
         except Exception:  # noqa: BLE001 - nunca derrubar o Stark
             logger.warning("não consegui bloquear a tela", exc_info=True)
             return "Senhor, não consegui bloquear a tela agora."

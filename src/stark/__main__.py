@@ -129,7 +129,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             from stark.assistants.live_assistant import LiveAssistant
 
-            asyncio.run(LiveAssistant(settings, registry).run())
+            from stark.holo_bridge import criar_observador_holo
+
+            asyncio.run(LiveAssistant(settings, registry, observer=criar_observador_holo()).run())
     except ConfigError as exc:
         _tell_user(str(exc))
         return 1

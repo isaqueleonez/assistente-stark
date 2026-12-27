@@ -49,7 +49,9 @@ def _fabrica_padrao(settings: Settings, observer: Any) -> Assistente:
     from stark.assistants.live_assistant import LiveAssistant
     from stark.tools import ToolRegistry
 
-    return LiveAssistant(settings, ToolRegistry(settings), observer=observer)
+    from stark.holo_bridge import criar_observador_holo
+
+    return LiveAssistant(settings, ToolRegistry(settings), observer=criar_observador_holo(observer))
 
 
 @dataclass

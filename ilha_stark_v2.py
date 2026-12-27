@@ -147,13 +147,18 @@ LARGURA_EXPANDIDA = 520
 ALTURA_EXPANDIDA = 195
 
 PAGINAS = [
-    "Mídia",
+    "Midia",
     "Clima",
     "Foco",
     "Tarefas",
     "Meu PC",
     "Brilho",
-    "Painel"
+    "Apps",
+    "Casa",
+    "Olho de Deus",
+    "Bloqueio",
+    "Sistema",
+    "Agenda",
 ]
 
 # Códigos de tecla de mídia do Windows (fallback se winsdk não estiver instalado)
@@ -170,66 +175,425 @@ def enviar_tecla_midia(vk_code):
 # ==========================================================
 # WIDGET DOS OLHOS ESTILO HOMEM DE FERRO (CIANO / REATOR ARC)
 # ==========================================================
-class OlhosStark(QWidget):
-    def __init__(self, parent=None):
+class HologramaStark(QWidget):
+    """Holograma orbital flutuante com animacoes de ocioso, ouvindo, pensando e falando."""
+
+    clicado = pyqtSignal()
+    arrastado = pyqtSignal(int, int)
+
+    MAPA_ESTADOS = {
+        "idle": "ocioso",
+        "ocioso": "ocioso",
+        "listening": "ouvindo",
+        "ouvindo": "ouvindo",
+        "thinking": "pensando",
+        "pensando": "pensando",
+        "speaking": "falando",
+        "falando": "falando",
+        "respondendo": "falando",
+        "offline": "ocioso",
+    }
+
+    CORES_ESTADO = {
+        "ocioso": (0.0, 229.0, 255.0),
+        "ouvindo": (0.0, 245.0, 255.0),
+        "pensando": (124.0, 107.0, 255.0),
+        "falando": (143.0, 235.0, 255.0),
+    }
+
+    def __init__(self, parent=None, tamanho=96):
         super().__init__(parent)
-        self.setFixedSize(44, 22)
-        self.piscando = False
+        self._tamanho = max(64, int(tamanho))
+        self.setFixedSize(self._tamanho, self._tamanho)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip("Clique: menu holografico | Arraste: mover | Botao direito: opcoes")
 
-        # Pisca suavemente a cada ~4 segundos
-        self.timer_piscar = QTimer(self)
-        self.timer_piscar.timeout.connect(self._iniciar_piscar)
-        self.timer_piscar.start(4000)
+        self._estado = "ocioso"
+        self._voz_ativa = False
+        self._bloqueado = False
+        self._nivel_alvo = 0.0
+        self._nivel = 0.0
+        self._tempo = 0.0
+        self._ultimo_t = None
+        self._ultima_fala_t = 0.0
+        self._cor = [0.0, 229.0, 255.0]
+        self._cor_alvo = [0.0, 229.0, 255.0]
 
-    def _iniciar_piscar(self):
-        self.piscando = True
+        self._drag_origem = None
+        self._win_origem = None
+        self._moveu_drag = False
+
+        import random
+        rng = random.Random(42)
+        self._particulas = [
+            {
+                "angulo": (math.pi * 2.0 * i) / 24.0 + rng.random() * 0.4,
+                "raio_frac": 0.24 + rng.random() * 0.54,
+                "vel": (0.30 + rng.random() * 0.50) * (1 if i % 2 == 0 else -1),
+                "tam": 0.9 + rng.random() * 1.3,
+                "fase": rng.random() * math.pi * 2.0,
+            }
+            for i in range(24)
+        ]
+
+        self._parar_mic = threading.Event()
+        self._mic_thread = None
+
+        self._timer = QTimer(self)
+        self._timer.timeout.connect(self._tick)
+        self._timer.start(30)  # ~33 FPS suave
+
+        self._iniciar_monitor_mic()
+
+    def estado_atual(self) -> str:
+        return self._estado
+
+    def nivel_atual(self) -> float:
+        return self._nivel_alvo
+
+    def ultima_fala_ts(self) -> float:
+        return self._ultima_fala_t
+
+    def definir_estado(self, novo_estado: str):
+        canonico = self.MAPA_ESTADOS.get(str(novo_estado or "").strip().lower(), "ocioso")
+        if canonico == self._estado:
+            return
+        self._estado = canonico
+        self._cor_alvo = list(self.CORES_ESTADO.get(canonico, (0.0, 229.0, 255.0)))
         self.update()
-        QTimer.singleShot(130, self._fim_piscar)
 
-    def _fim_piscar(self):
-        self.piscando = False
+    def definir_voz_ativa(self, ativa: bool):
+        self._voz_ativa = bool(ativa)
+
+    def definir_bloqueado(self, ativo: bool):
+        self._bloqueado = bool(ativo)
         self.update()
+
+    def definir_nivel_audio(self, valor: float):
+        import time
+        v = max(0.0, min(1.0, float(valor or 0.0)))
+        if v >= 0.12:
+            self._ultima_fala_t = time.monotonic()
+        if v > self._nivel_alvo:
+            self._nivel_alvo = v
+        else:
+            self._nivel_alvo = self._nivel_alvo * 0.65 + v * 0.35
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_origem = event.globalPosition().toPoint()
+            self._win_origem = self.window().pos()
+            self._moveu_drag = False
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._drag_origem is not None and (event.buttons() & Qt.MouseButton.LeftButton):
+            delta = event.globalPosition().toPoint() - self._drag_origem
+            if delta.manhattanLength() > 6:
+                self._moveu_drag = True
+            if self._moveu_drag and self._win_origem is not None:
+                novo_pos = self._win_origem + delta
+                self.arrastado.emit(novo_pos.x(), novo_pos.y())
+                event.accept()
+                return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self._drag_origem is not None:
+            foi_arraste = self._moveu_drag
+            self._drag_origem = None
+            self._win_origem = None
+            self._moveu_drag = False
+            if not foi_arraste:
+                self.clicado.emit()
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def _iniciar_monitor_mic(self):
+        self._mic_thread = threading.Thread(target=self._loop_mic, daemon=True, name="StarkHoloMicRMS")
+        self._mic_thread.start()
+
+    def _rms_int16(self, raw_bytes: bytes) -> float:
+        import array
+        amostras = array.array("h")
+        amostras.frombytes(raw_bytes[: len(raw_bytes) - (len(raw_bytes) % 2)])
+        if not amostras:
+            return 0.0
+        passo = max(1, len(amostras) // 256)
+        soma = 0.0
+        qtd = 0
+        for v in amostras[::passo]:
+            soma += float(v) * float(v)
+            qtd += 1
+        rms = math.sqrt(soma / max(1, qtd))
+        return min(1.0, max(0.0, (rms - 260.0) / 3400.0))
+
+    def _loop_mic(self):
+        try:
+            import sounddevice as sd
+
+            def _cb(indata, frames, time_info, status):
+                if self._parar_mic.is_set():
+                    return
+                try:
+                    self.definir_nivel_audio(self._rms_int16(bytes(indata)))
+                except Exception:
+                    pass
+
+            with sd.RawInputStream(samplerate=16000, blocksize=512, channels=1, dtype="int16", callback=_cb):
+                while not self._parar_mic.is_set():
+                    self._parar_mic.wait(0.25)
+            return
+        except Exception:
+            pass
+
+        pa = None
+        stream = None
+        try:
+            import pyaudio
+            pa = pyaudio.PyAudio()
+            stream = pa.open(
+                format=pyaudio.paInt16,
+                channels=1,
+                rate=16000,
+                input=True,
+                frames_per_buffer=512,
+            )
+            while not self._parar_mic.is_set():
+                dados = stream.read(512, exception_on_overflow=False)
+                self.definir_nivel_audio(self._rms_int16(dados))
+        except Exception:
+            pass
+        finally:
+            try:
+                if stream is not None:
+                    stream.stop_stream()
+                    stream.close()
+            except Exception:
+                pass
+            try:
+                if pa is not None:
+                    pa.terminate()
+            except Exception:
+                pass
+
+    def parar(self):
+        self._parar_mic.set()
+        if self._timer.isActive():
+            self._timer.stop()
+
+    def _tick(self):
+        import time
+        agora = time.monotonic()
+        dt = 0.03 if self._ultimo_t is None else min(0.05, max(0.005, agora - self._ultimo_t))
+        self._ultimo_t = agora
+
+        vel_mapa = {
+            "ocioso": 0.55,
+            "ouvindo": 1.25,
+            "pensando": 2.45,
+            "falando": 1.60,
+        }
+        vel = vel_mapa.get(self._estado, 0.55)
+        if self._nivel_alvo > 0.05:
+            vel = max(vel, 1.05 + self._nivel_alvo * 1.15)
+
+        self._tempo += dt * vel
+        self._nivel_alvo = max(0.0, self._nivel_alvo - dt * 1.55)
+        self._nivel += (self._nivel_alvo - self._nivel) * min(1.0, dt * 14.0)
+        for i in range(3):
+            self._cor[i] += (self._cor_alvo[i] - self._cor[i]) * min(1.0, dt * 7.0)
+        self.update()
+
+    def _qcor(self, alpha_01: float) -> QColor:
+        a = max(0, min(255, int(round(alpha_01 * 255))))
+        return QColor(int(self._cor[0]), int(self._cor[1]), int(self._cor[2]), a)
+
+    def _desenhar_orbita(self, p, cx, cy, r_base, escala_y, inc_rad, dash, alpha, rot_rad, esp):
+        p.save()
+        p.translate(cx, cy)
+        p.rotate(math.degrees(inc_rad))
+        p.rotate(math.degrees(rot_rad))
+        pen_glow = QPen(self._qcor(alpha * 0.34), max(1.8, esp * 2.2))
+        pen_main = QPen(self._qcor(alpha), max(0.9, esp))
+        if dash:
+            pen_main.setStyle(Qt.PenStyle.CustomDashLine)
+            pen_main.setDashPattern(dash)
+            pen_glow.setStyle(Qt.PenStyle.CustomDashLine)
+            pen_glow.setDashPattern(dash)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(pen_glow)
+        p.drawEllipse(QPointF(0.0, 0.0), r_base, r_base * escala_y)
+        p.setPen(pen_main)
+        p.drawEllipse(QPointF(0.0, 0.0), r_base, r_base * escala_y)
+        p.restore()
 
     def paintEvent(self, event):
+        from PyQt6.QtCore import QRectF
+
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        # Brilho azul-ciano (estilo Reator Arc) atrás dos olhos
-        for cx in (12, 32):
-            grad = QRadialGradient(cx, 11, 13)
-            grad.setColorAt(0, QColor(0, 212, 255, 130))
-            grad.setColorAt(1, QColor(0, 212, 255, 0))
-            p.setBrush(QBrush(grad))
-            p.setPen(Qt.PenStyle.NoPen)
-            p.drawEllipse(cx - 13, -2, 26, 26)
+        w = float(self.width())
+        h = float(self.height())
+        tam = min(w, h)
+        cx = w / 2.0
+        cy = h / 2.0
+        raio = tam * 0.36
+        esc = max(0.45, tam / 164.0)
 
-        # Desenho dos olhos angulares da máscara
-        p.setBrush(QBrush(QColor("#E0F9FF")))
-        p.setPen(Qt.PenStyle.NoPen)
-
-        if self.piscando:
-            # Fendas finas inclinadas quando pisca
-            olho_esq = QPolygonF([
-                QPointF(4, 10), QPointF(19, 12),
-                QPointF(18, 13.5), QPointF(5, 11.5)
-            ])
-            olho_dir = QPolygonF([
-                QPointF(25, 12), QPointF(40, 10),
-                QPointF(39, 11.5), QPointF(26, 13.5)
-            ])
+        perfis = {
+            "ocioso": (0.035, 0.78, 0.0),
+            "ouvindo": (0.085, 0.96, 0.90),
+            "pensando": (0.070, 0.95, 0.45),
+            "falando": (0.135, 1.0, 1.15),
+        }
+        pulso, brilho, ondas = perfis.get(self._estado, perfis["ocioso"])
+        nivel = self._nivel
+        if self._estado == "falando":
+            nivel_efetivo = max(nivel, 0.35 + 0.35 * abs(math.sin(self._tempo * 4.4)))
         else:
-            # Formato trapezoidal clássico do visor
-            olho_esq = QPolygonF([
-                QPointF(3, 7), QPointF(19, 10),
-                QPointF(17, 14), QPointF(5, 12)
-            ])
-            olho_dir = QPolygonF([
-                QPointF(25, 10), QPointF(41, 7),
-                QPointF(39, 12), QPointF(27, 14)
-            ])
+            nivel_efetivo = nivel
 
-        p.drawPolygon(olho_esq)
-        p.drawPolygon(olho_dir)
+        t = self._tempo
+        respiracao = 1.0 + math.sin(t * 2.3) * pulso + nivel_efetivo * 0.14
+
+        # 1. Halo externo luminoso (substitui qualquer fundo de caixa)
+        halo = QRadialGradient(cx, cy, raio * 1.38)
+        halo.setColorAt(0.0, self._qcor((0.36 + nivel_efetivo * 0.18) * brilho))
+        halo.setColorAt(0.48, self._qcor(0.14 * brilho))
+        halo.setColorAt(1.0, self._qcor(0.0))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QBrush(halo))
+        p.drawEllipse(QPointF(cx, cy), raio * 1.38, raio * 1.38)
+
+        # 2. Disco escuro sutil bem no miolo para destacar contra fundos claros
+        disco = QRadialGradient(cx, cy, raio * 0.92)
+        disco.setColorAt(0.0, QColor(4, 16, 28, 120))
+        disco.setColorAt(0.75, QColor(4, 14, 24, 90))
+        disco.setColorAt(1.0, QColor(4, 14, 24, 0))
+        p.setBrush(QBrush(disco))
+        p.drawEllipse(QPointF(cx, cy), raio * 0.92, raio * 0.92)
+
+        # 3. 36 marcacoes giratorias
+        p.save()
+        p.translate(cx, cy)
+        p.rotate(math.degrees(t * 0.18))
+        r_ticks = raio * 1.06
+        for i in range(36):
+            a = (math.pi * 2.0 * i) / 36.0
+            longo = (i % 6 == 0)
+            r1 = r_ticks - (3.4 if longo else 1.7) * max(0.85, esc * 1.3)
+            r2 = r_ticks + (2.7 if longo else 1.2) * max(0.85, esc * 1.3)
+            p.setPen(QPen(self._qcor(0.78 if longo else 0.32), 1.3 if longo else 0.8))
+            p.drawLine(QPointF(math.cos(a) * r1, math.sin(a) * r1), QPointF(math.cos(a) * r2, math.sin(a) * r2))
+        p.restore()
+
+        # 4. Colchetes laterais
+        r_brk = raio * 1.22
+        rect_brk = QRectF(cx - r_brk, cy - r_brk, r_brk * 2.0, r_brk * 2.0)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(self._qcor(0.62), max(1.1, 1.8 * esc)))
+        p.drawArc(rect_brk, -26 * 16, 52 * 16)
+        p.drawArc(rect_brk, 154 * 16, 52 * 16)
+
+        # 5. Arcos giratorios duplos de varredura no estado PENSANDO
+        if self._estado == "pensando":
+            r_scan = raio * 1.15
+            rect_scan = QRectF(cx - r_scan, cy - r_scan, r_scan * 2.0, r_scan * 2.0)
+            ang_deg = int((t * 165.0) % 360)
+            p.setPen(QPen(QColor(190, 175, 255, 235), 2.1))
+            p.drawArc(rect_scan, ang_deg * 16, 68 * 16)
+            p.drawArc(rect_scan, (ang_deg + 180) * 16, 68 * 16)
+
+        # 6. Anel base
+        p.setPen(QPen(self._qcor(0.50 + nivel_efetivo * 0.30), max(1.0, 1.6 * esc)))
+        p.drawEllipse(QPointF(cx, cy), raio * 0.94, raio * 0.94)
+
+        # 7. Quatro orbitas inclinadas
+        self._desenhar_orbita(p, cx, cy, raio * 0.92 * respiracao, 0.42, t * 0.48, None, 0.84, 0.2, 1.9 * esc)
+        self._desenhar_orbita(p, cx, cy, raio * 0.86 * respiracao, 0.46, -t * 0.40 + 1.05, [5.0, 3.5], 0.68, 0.1, 1.4 * esc)
+        self._desenhar_orbita(p, cx, cy, raio * 0.74 * respiracao, 0.54, t * 0.65 + 2.1, None, 0.70, 0.3, 1.3 * esc)
+        self._desenhar_orbita(p, cx, cy, raio * 0.58 * respiracao, 0.35, -t * 0.90, [3.0, 3.0], 0.60, 0.0, 1.1 * esc)
+
+        # 8. Barras de onda reativas a voz (ouvindo / pensando / falando)
+        energia_onda = max(ondas, 0.55 + nivel * 0.45 if nivel > 0.04 else 0.0)
+        if energia_onda > 0.10:
+            amp_base = max(nivel_efetivo * 1.35, 0.35 * energia_onda)
+            barras = 28
+            p.save()
+            p.translate(cx, cy)
+            for b in range(barras):
+                ab = (math.pi * 2.0 * b) / barras + t * 0.22
+                onda = abs(math.sin(t * (6.2 if self._estado == "falando" else 5.2) + b * 0.85))
+                comp = max(1.8, (2.2 + onda * 7.5 * amp_base) * max(0.85, esc * 1.25))
+                r_ini = raio * 1.03
+                p.setPen(QPen(self._qcor(min(1.0, 0.52 + onda * 0.42 + nivel_efetivo * 0.2)), 1.45))
+                p.drawLine(
+                    QPointF(math.cos(ab) * r_ini, math.sin(ab) * r_ini),
+                    QPointF(math.cos(ab) * (r_ini + comp), math.sin(ab) * (r_ini + comp)),
+                )
+            p.restore()
+
+        # 9. Aneis concentricos expansivos ao responder (falando) ou detectar fala forte
+        if self._estado == "falando":
+            for idx in range(2):
+                fase = (t * 0.75 + idx * 0.5) % 1.0
+                r_onda = raio * (0.85 + fase * 0.48)
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.setPen(QPen(self._qcor((1.0 - fase) * 0.65), 1.3))
+                p.drawEllipse(QPointF(cx, cy), r_onda, r_onda)
+        elif nivel > 0.08:
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(self._qcor(min(0.78, nivel * 0.85)), 1.2))
+            r_pulso = raio * (0.98 + nivel * 0.28)
+            p.drawEllipse(QPointF(cx, cy), r_pulso, r_pulso)
+
+        # 10. Particulas orbitais
+        p.setPen(Qt.PenStyle.NoPen)
+        for pt in self._particulas:
+            ap = pt["angulo"] + t * pt["vel"]
+            rp = raio * pt["raio_frac"] * (0.94 + 0.08 * math.sin(t * 2.0 + pt["fase"]) + nivel_efetivo * 0.06)
+            px = cx + math.cos(ap) * rp
+            py = cy + math.sin(ap) * rp * 0.72
+            p.setBrush(QBrush(self._qcor(0.42 + 0.45 * abs(math.sin(t * 1.8 + pt["fase"])))))
+            rt = max(0.85, pt["tam"] * esc * 1.35)
+            p.drawEllipse(QPointF(px, py), rt, rt)
+
+        # 11. Nucleo central
+        r_nuc = raio * 0.40 * respiracao
+        nuc = QRadialGradient(cx, cy, r_nuc)
+        nuc.setColorAt(0.0, QColor(255, 255, 255, 255))
+        nuc.setColorAt(0.32, self._qcor(0.96))
+        nuc.setColorAt(0.72, self._qcor(0.28))
+        nuc.setColorAt(1.0, self._qcor(0.0))
+        p.setBrush(QBrush(nuc))
+        p.drawEllipse(QPointF(cx, cy), r_nuc, r_nuc)
+
+        # 12. Arco indicador de microfone ligado (voz ativa / ouvindo)
+        if self._voz_ativa or self._estado == "ouvindo":
+            pulso_mic = 0.65 + 0.35 * math.sin(t * 5.2)
+            r_mic = raio * 1.26
+            rect_mic = QRectF(cx - r_mic, cy - r_mic, r_mic * 2.0, r_mic * 2.0)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(self._qcor(pulso_mic), 2.0))
+            p.drawArc(rect_mic, -162 * 16, 42 * 16)
+
+        # 13. Cadeado (Menu de Bloqueio na Etapa 3)
+        if self._bloqueado:
+            lx = cx + raio * 0.66
+            ly = cy - raio * 0.66
+            s = max(0.65, esc * 1.35)
+            p.setBrush(QBrush(QColor(4, 18, 28, 235)))
+            p.setPen(QPen(self._qcor(0.95), 1.3))
+            p.drawArc(QRectF(lx - 3.2 * s, ly - 6.8 * s, 6.4 * s, 6.4 * s), 0, 180 * 16)
+            p.drawRoundedRect(QRectF(lx - 4.6 * s, ly - 3.6 * s, 9.2 * s, 7.2 * s), 1.5, 1.5)
+
+
+OlhosStark = HologramaStark
 
 
 # ==========================================================
@@ -939,9 +1303,23 @@ class CardTarefas(QWidget):
 # ==========================================================
 # CARD 4: MEU PC
 # ==========================================================
+from PyQt6.QtCore import pyqtSignal as _PcPyqtSignal
+
+
 class CardMeuPC(QWidget):
+    _sig_status = _PcPyqtSignal(str, str, str)  # (acao, mensagem, titulo_popup)
+    _CAMINHO_DIAG = r"C:\ProgramData\StarkOtimizar\diagnostico.json"
+
     def __init__(self):
         super().__init__()
+        self._otim_tool = None
+        self._otim_ativo = False
+        self._diag_ativo = False
+        self._status_msg = ""
+        self._status_ate = 0.0
+        self._cores_barras = {}
+        self._dlg_diag = None
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 6, 10, 6)
         layout.setSpacing(6)
@@ -956,28 +1334,318 @@ class CardMeuPC(QWidget):
         grid.addWidget(self.box_ram, 0, 1)
         grid.addWidget(self.box_disco, 1, 0)
 
-        acoes = QVBoxLayout()
-        btn_taskmgr = QPushButton("Gerenciador ↗")
-        btn_taskmgr.setFixedHeight(28)
-        btn_taskmgr.setCursor(Qt.CursorShape.PointingHandCursor)
-        btn_taskmgr.setStyleSheet("""
-            QPushButton { background-color: rgba(255,255,255,0.08); color: #E4E4E7; border-radius: 10px; font-size: 11px; padding: 0 10px; border: 1px solid rgba(255,255,255,0.08); }
-            QPushButton:hover { background-color: rgba(255,255,255,0.16); }
+        acoes_frame = QFrame()
+        acoes_frame.setStyleSheet("QFrame { background: transparent; border: none; }")
+        acoes_lay = QHBoxLayout(acoes_frame)
+        acoes_lay.setContentsMargins(0, 0, 0, 0)
+        acoes_lay.setSpacing(6)
+
+        self.btn_otimizar = QPushButton("Otimizar PC")
+        self.btn_otimizar.setFixedHeight(34)
+        self.btn_otimizar.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_otimizar.setToolTip("Executa o optimizerDuck com ponto de restauração (o Windows pode pedir permissão).")
+        self.btn_otimizar.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(0, 229, 255, 0.16);
+                color: #DDF8FF;
+                border-radius: 10px;
+                font-size: 11px;
+                font-weight: bold;
+                padding: 0 8px;
+                border: 1px solid rgba(0, 229, 255, 0.42);
+            }
+            QPushButton:hover { background-color: rgba(0, 229, 255, 0.30); color: #FFFFFF; }
+            QPushButton:disabled { background-color: rgba(255, 255, 255, 0.05); color: #71717A; border-color: rgba(255,255,255,0.08); }
         """)
-        btn_taskmgr.clicked.connect(self._abrir_gerenciador)
-        acoes.addStretch()
-        acoes.addWidget(btn_taskmgr)
-        grid.addLayout(acoes, 1, 1)
+        self.btn_otimizar.clicked.connect(self.executar_otimizacao)
+
+        self.btn_diag = QPushButton("Diagnosticar")
+        self.btn_diag.setFixedHeight(34)
+        self.btn_diag.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_diag.setToolTip("Roda o diagnóstico geral do PC (StarkDiagnosticar) em segundo plano.")
+        self.btn_diag.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(46, 213, 115, 0.14);
+                color: #D7FFE6;
+                border-radius: 10px;
+                font-size: 11px;
+                font-weight: bold;
+                padding: 0 8px;
+                border: 1px solid rgba(46, 213, 115, 0.38);
+            }
+            QPushButton:hover { background-color: rgba(46, 213, 115, 0.28); color: #FFFFFF; }
+            QPushButton:disabled { background-color: rgba(255, 255, 255, 0.05); color: #71717A; border-color: rgba(255,255,255,0.08); }
+        """)
+        self.btn_diag.clicked.connect(self.executar_diagnostico)
+
+        acoes_lay.addWidget(self.btn_otimizar)
+        acoes_lay.addWidget(self.btn_diag)
+        grid.addWidget(acoes_frame, 1, 1)
 
         layout.addLayout(grid)
+
+        rodape = QHBoxLayout()
+        rodape.setContentsMargins(0, 0, 0, 0)
+        rodape.setSpacing(6)
+
         self.lbl_info = QLabel("")
-        self.lbl_info.setStyleSheet("font-size: 10px; color: #71717A;")
-        layout.addWidget(self.lbl_info)
+        self.lbl_info.setStyleSheet("font-size: 10px; color: #94A3B8;")
+        rodape.addWidget(self.lbl_info, 1)
+
+        self.btn_ver_diag = QPushButton("Último diag.")
+        self.btn_ver_diag.setFixedHeight(26)
+        self.btn_ver_diag.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_ver_diag.setToolTip("Abre o último diagnostico.json salvo em C:\\ProgramData\\StarkOtimizar.")
+        self.btn_ver_diag.setStyleSheet("""
+            QPushButton { background-color: rgba(255,255,255,0.06); color: #CBD5E1; border-radius: 8px; font-size: 10px; padding: 0 8px; border: 1px solid rgba(255,255,255,0.10); }
+            QPushButton:hover { background-color: rgba(0,229,255,0.18); color: #FFFFFF; border-color: rgba(0,229,255,0.35); }
+        """)
+        self.btn_ver_diag.clicked.connect(self.abrir_ultimo_diagnostico)
+        rodape.addWidget(self.btn_ver_diag)
+
+        btn_taskmgr = QPushButton("Gerenciador ↗")
+        btn_taskmgr.setFixedHeight(26)
+        btn_taskmgr.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_taskmgr.setStyleSheet("""
+            QPushButton { background-color: rgba(255,255,255,0.08); color: #E4E4E7; border-radius: 8px; font-size: 10px; padding: 0 9px; border: 1px solid rgba(255,255,255,0.10); }
+            QPushButton:hover { background-color: rgba(255,255,255,0.16); color: #FFFFFF; }
+        """)
+        btn_taskmgr.clicked.connect(self._abrir_gerenciador)
+        rodape.addWidget(btn_taskmgr)
+
+        layout.addLayout(rodape)
+
+        self._sig_status.connect(self._ao_status)
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.atualizar)
         self.timer.start(2000)
         self.atualizar()
+
+    def _definir_status(self, texto: str, segundos: float = 10.0, destaque: bool = False) -> None:
+        import time
+
+        limpo = " ".join(str(texto or "").split())
+        if len(limpo) > 64:
+            limpo = limpo[:61] + "..."
+        self._status_msg = limpo
+        self._status_ate = time.monotonic() + max(1.0, segundos)
+        cor = "#8FEBFF" if destaque else "#94A3B8"
+        self.lbl_info.setStyleSheet(f"font-size: 10px; color: {cor};")
+        self.lbl_info.setText(limpo)
+
+    def _obter_ferramenta_otimizacao(self):
+        if self._otim_tool is not None:
+            return self._otim_tool
+        import inspect
+
+        src_dir = os.path.join(obter_pasta_base(), "src")
+        if os.path.isdir(src_dir) and src_dir not in sys.path:
+            sys.path.insert(0, src_dir)
+
+        from stark.tools import otimizacao_tools as mod_otim
+
+        cls = None
+        for _nome, obj in inspect.getmembers(mod_otim, inspect.isclass):
+            if obj.__module__ == mod_otim.__name__ and hasattr(obj, "otimizar_pc") and hasattr(obj, "diagnosticar_pc"):
+                cls = obj
+                break
+        if cls is None:
+            raise RuntimeError("Classe de otimização não encontrada em stark.tools.otimizacao_tools.")
+
+        erros = []
+        for fabrica in (
+            lambda: cls(),
+            lambda: cls(__import__("stark.config", fromlist=["Settings"]).Settings.from_env(exigir_chave=False)),
+            lambda: cls(settings=__import__("stark.config", fromlist=["Settings"]).Settings.from_env(exigir_chave=False)),
+            lambda: cls(
+                __import__("stark.config", fromlist=["Settings"]).Settings.from_env(exigir_chave=False),
+                confirm=lambda *_a, **_kw: True,
+            ),
+        ):
+            try:
+                self._otim_tool = fabrica()
+                return self._otim_tool
+            except TypeError as exc:
+                erros.append(str(exc))
+        raise RuntimeError("Não foi possível inicializar OtimizaçãoTools: " + " | ".join(erros))
+
+    def executar_otimizacao(self) -> None:
+        import threading
+
+        if self._otim_ativo:
+            return
+        self._otim_ativo = True
+        self.btn_otimizar.setEnabled(False)
+        self.btn_otimizar.setText("Otimizando...")
+        self._definir_status("Iniciando otimização do PC...", 30.0, destaque=True)
+
+        def _worker():
+            try:
+                tool = self._obter_ferramenta_otimizacao()
+                msg = str(tool.otimizar_pc())
+            except Exception as exc:
+                msg = f"Erro ao iniciar otimização: {exc}"
+            self._sig_status.emit("otimizar_fim", msg, "Otimizar PC")
+
+        threading.Thread(target=_worker, name="stark-ui-otimizar", daemon=True).start()
+
+    def executar_diagnostico(self) -> None:
+        import threading
+
+        if self._diag_ativo:
+            return
+        self._diag_ativo = True
+        self.btn_diag.setEnabled(False)
+        self.btn_diag.setText("Analisando...")
+        self._definir_status("Rodando diagnóstico geral do PC...", 40.0, destaque=True)
+
+        def _worker():
+            try:
+                tool = self._obter_ferramenta_otimizacao()
+                msg = str(tool.diagnosticar_pc())
+            except Exception as exc:
+                msg = f"Erro ao executar diagnóstico: {exc}"
+            self._sig_status.emit("diagnostico_fim", msg, "Diagnóstico do PC")
+
+        threading.Thread(target=_worker, name="stark-ui-diagnostico", daemon=True).start()
+
+    def _formatar_diagnostico_json(self, dados: dict) -> str:
+        partes = [f"Diagnóstico salvo ({dados.get('gerado_em', '?')}):"]
+        alertas = dados.get("alertas") or []
+        partes.append("Alertas: " + ("; ".join(str(a) for a in alertas) if alertas else "nenhum problema crítico detectado."))
+
+        sis = dados.get("sistema") or {}
+        if sis:
+            partes.append(
+                f"Sistema: {sis.get('windows', '?')} | Uptime: {sis.get('uptime_horas', '?')} h | "
+                f"Integridade: {sis.get('integridade_windows', '?')}"
+            )
+            partes.append(
+                f"CPU: {sis.get('cpu_nome', '?')} (uso {sis.get('cpu_uso_pct', '?')}%) | "
+                f"RAM: {sis.get('ram_uso_pct', '?')}% ({sis.get('ram_livre_gb', '?')} GB livres de {sis.get('ram_total_gb', '?')} GB)"
+            )
+            gpus = sis.get("gpus") or []
+            if gpus:
+                partes.append("GPU: " + ", ".join(f"{g.get('nome', '?')} (driver {g.get('driver', '?')})" for g in gpus))
+            bat = sis.get("bateria")
+            if isinstance(bat, dict) and bat.get("carga_pct") is not None:
+                partes.append(f"Bateria: {bat.get('carga_pct')}% ({bat.get('status', '?')})")
+            ult = sis.get("ultima_atualizacao")
+            if isinstance(ult, dict):
+                partes.append(f"Última atualização Windows: {ult.get('id', '?')} em {ult.get('data', '?')}")
+
+        d_log = dados.get("discos_logicos") or []
+        if d_log:
+            partes.append(
+                "Espaço em disco: " + ", ".join(
+                    f"{d.get('unidade', '?')} {d.get('livre_gb', '?')} GB livres ({d.get('livre_pct', '?')}% de {d.get('total_gb', '?')} GB)"
+                    for d in d_log
+                )
+            )
+        d_fis = dados.get("discos_fisicos") or []
+        if d_fis:
+            partes.append(
+                "Saúde física dos discos: " + ", ".join(
+                    f"{d.get('nome', '?')} ({d.get('tipo', '?')}, saúde: {d.get('saude', '?')})"
+                    for d in d_fis
+                )
+            )
+        seg = dados.get("seguranca") or {}
+        dfd = seg.get("defender") or {}
+        if dfd.get("erro"):
+            partes.append(f"Defender: erro ({dfd['erro']})")
+        elif dfd:
+            partes.append(
+                f"Defender: antivírus={dfd.get('antivirus_ativo')}, tempo_real={dfd.get('tempo_real')}, "
+                f"assinaturas={dfd.get('ultima_assinatura', '?')}"
+            )
+        fws = seg.get("firewall") or []
+        if fws:
+            fw_off = [str(f.get("perfil")) for f in fws if not f.get("ativo")]
+            partes.append("Firewall: todos os perfis ativos." if not fw_off else "Firewall desligado em: " + ", ".join(fw_off))
+        return "\n".join(partes)
+
+    def abrir_ultimo_diagnostico(self) -> None:
+        import json
+        from pathlib import Path
+
+        arq = Path(self._CAMINHO_DIAG)
+        if not arq.exists():
+            self._definir_status("Nenhum diagnóstico salvo ainda.", 8.0, destaque=True)
+            return
+        try:
+            dados = json.loads(arq.read_text(encoding="utf-8-sig"))
+            if not isinstance(dados, dict):
+                raise ValueError("Conteúdo inválido no JSON de diagnóstico.")
+            self._mostrar_relatorio("Último Diagnóstico do PC", self._formatar_diagnostico_json(dados))
+        except Exception as exc:
+            self._definir_status(f"Erro ao ler diagnóstico: {exc}", 10.0, destaque=True)
+
+    def _mostrar_relatorio(self, titulo: str, texto: str) -> None:
+        from PyQt6.QtWidgets import QApplication, QDialog, QTextEdit
+
+        if self._dlg_diag is not None:
+            try:
+                self._dlg_diag.close()
+            except Exception:
+                pass
+
+        dlg = QDialog(self)
+        dlg.setWindowTitle(titulo)
+        dlg.setWindowFlags(dlg.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
+        dlg.resize(520, 320)
+        dlg.setStyleSheet("""
+            QDialog { background-color: #061826; color: #E6FBFF; border: 1px solid rgba(0,229,255,0.45); }
+            QLabel { color: #8FEBFF; font-weight: bold; font-size: 12px; }
+            QTextEdit { background-color: #04121D; color: #E6FBFF; border: 1px solid rgba(0,229,255,0.28); border-radius: 8px; padding: 8px; font-family: 'Consolas', 'Segoe UI', monospace; font-size: 11px; }
+            QPushButton { background-color: rgba(0,229,255,0.16); color: #DDF8FF; border: 1px solid rgba(0,229,255,0.40); border-radius: 8px; padding: 5px 14px; font-weight: bold; font-size: 11px; }
+            QPushButton:hover { background-color: rgba(0,229,255,0.32); color: #FFFFFF; }
+        """)
+        lay = QVBoxLayout(dlg)
+        lay.setContentsMargins(14, 12, 14, 12)
+        lay.setSpacing(8)
+        lay.addWidget(QLabel(titulo))
+
+        campo = QTextEdit()
+        campo.setReadOnly(True)
+        campo.setPlainText(texto)
+        lay.addWidget(campo, 1)
+
+        btns = QHBoxLayout()
+        btns.addStretch(1)
+        btn_copiar = QPushButton("Copiar")
+        btn_copiar.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_copiar.clicked.connect(lambda: QApplication.clipboard().setText(texto))
+        btn_fechar = QPushButton("Fechar")
+        btn_fechar.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_fechar.clicked.connect(dlg.close)
+        btns.addWidget(btn_copiar)
+        btns.addWidget(btn_fechar)
+        lay.addLayout(btns)
+
+        self._dlg_diag = dlg
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
+
+    def _ao_status(self, acao: str, msg: str, titulo_popup: str) -> None:
+        if acao == "otimizar_fim":
+            self._otim_ativo = False
+            self.btn_otimizar.setEnabled(True)
+            self.btn_otimizar.setText("Otimizar PC")
+            self._definir_status(msg, 12.0, destaque=True)
+            low = msg.lower()
+            if any(k in low for k in ("erro", "falha", "nao esta configurado", "não está configurado", "nao consegui", "não consegui")):
+                self._mostrar_relatorio(titulo_popup, msg)
+            return
+
+        if acao == "diagnostico_fim":
+            self._diag_ativo = False
+            self.btn_diag.setEnabled(True)
+            self.btn_diag.setText("Diagnosticar")
+            self._definir_status("Diagnóstico concluído." if "erro" not in msg.lower() else msg, 10.0, destaque=True)
+            self._mostrar_relatorio(titulo_popup, msg)
 
     def _abrir_gerenciador(self):
         try:
@@ -1008,17 +1676,35 @@ class CardMeuPC(QWidget):
         lay.addWidget(bar)
         return frame, val, bar
 
+    def _aplicar_cor_barra(self, chave: str, bar: QProgressBar, pct: int) -> None:
+        cor = "#FF5C77" if pct >= 90 else ("#FFC048" if pct >= 70 else "#2ED573")
+        if self._cores_barras.get(chave) != cor:
+            self._cores_barras[chave] = cor
+            bar.setStyleSheet(
+                "QProgressBar { background-color: rgba(255,255,255,0.1); border-radius: 2px; border: none; } "
+                f"QProgressBar::chunk {{ background-color: {cor}; border-radius: 2px; }}"
+            )
+
     def atualizar(self):
+        import time
+
         cpu = int(psutil.cpu_percent())
         ram = psutil.virtual_memory()
         disco = psutil.disk_usage("C:\\")
         self.lbl_cpu.setText(f"{cpu}%")
         self.bar_cpu.setValue(cpu)
+        self._aplicar_cor_barra("cpu", self.bar_cpu, cpu)
         self.lbl_ram.setText(f"{ram.used/(1024**3):.1f} / {ram.total/(1024**3):.0f} GB")
         self.bar_ram.setValue(int(ram.percent))
+        self._aplicar_cor_barra("ram", self.bar_ram, int(ram.percent))
         self.lbl_disco.setText(f"{disco.used/(1024**3):.1f} / {disco.total/(1024**3):.0f} GB")
         self.bar_disco.setValue(int(disco.percent))
-        self.lbl_info.setText(f"{disco.free/(1024**3):.1f} GB livres no C:")
+        self._aplicar_cor_barra("disco", self.bar_disco, int(disco.percent))
+
+        if not (self._otim_ativo or self._diag_ativo or (self._status_msg and time.monotonic() < self._status_ate)):
+            self._status_msg = ""
+            self.lbl_info.setStyleSheet("font-size: 10px; color: #94A3B8;")
+            self.lbl_info.setText(f"{disco.free/(1024**3):.1f} GB livres no C:")
 
 
 # ==========================================================
@@ -1567,131 +2253,1930 @@ class CardPainel(QWidget):
 # ==========================================================
 # JANELA PRINCIPAL DA ILHA
 # ==========================================================
+class PainelVidroHolo(QWidget):
+    """Container translucido com borda neon e cantos chanfrados estilo stark-v3."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._cor = QColor(0, 229, 255)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+
+    def definir_cor(self, r: int, g: int, b: int):
+        self._cor = QColor(r, g, b)
+        self.update()
+
+    def paintEvent(self, event):
+        from PyQt6.QtCore import QRectF
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        rect = QRectF(1.0, 1.0, self.width() - 2.0, self.height() - 2.0)
+
+        p.setBrush(QBrush(QColor(5, 18, 30, 234)))
+        p.setPen(QPen(QColor(self._cor.red(), self._cor.green(), self._cor.blue(), 145), 1.2))
+        p.drawRoundedRect(rect, 16.0, 16.0)
+
+        c = 12.0
+        x1, y1, x2, y2 = rect.left() + 6, rect.top() + 6, rect.right() - 6, rect.bottom() - 6
+        p.setPen(QPen(QColor(self._cor.red(), self._cor.green(), self._cor.blue(), 225), 2.0))
+        p.drawLine(QPointF(x1, y1 + c), QPointF(x1, y1))
+        p.drawLine(QPointF(x1, y1), QPointF(x1 + c, y1))
+        p.drawLine(QPointF(x2 - c, y1), QPointF(x2, y1))
+        p.drawLine(QPointF(x2, y1), QPointF(x2, y1 + c))
+        p.drawLine(QPointF(x1, y2 - c), QPointF(x1, y2))
+        p.drawLine(QPointF(x1, y2), QPointF(x1 + c, y2))
+        p.drawLine(QPointF(x2 - c, y2), QPointF(x2, y2))
+        p.drawLine(QPointF(x2, y2), QPointF(x2, y2 - c))
+
+
+class PainelInfoHolograma(PainelVidroHolo):
+    """Janela independente de informacao/resposta projetada abaixo do holograma fixo."""
+
+    fechar_pedido = pyqtSignal()
+
+    def __init__(self):
+        super().__init__(None)
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setStyleSheet("QLabel { color: #FFFFFF; font-family: 'Segoe UI', sans-serif; }")
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(16, 12, 16, 12)
+        lay.setSpacing(5)
+
+        topo = QHBoxLayout()
+        topo.setContentsMargins(0, 0, 0, 0)
+        self.lbl_estado = QLabel("● INFO")
+        self.lbl_estado.setStyleSheet(
+            "color: #00E5FF; font-size: 10px; font-weight: 700; letter-spacing: 1px; background: transparent;"
+        )
+        self.lbl_titulo = QLabel("")
+        self.lbl_titulo.setStyleSheet(
+            "color: #B6E7F5; font-size: 11px; font-weight: 600; background: transparent;"
+        )
+        btn_x = QPushButton("×")
+        btn_x.setFixedSize(20, 20)
+        btn_x.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_x.setStyleSheet(
+            "QPushButton { background: transparent; color: rgba(200,240,255,0.65); border: none; font-size: 14px; font-weight: bold; }"
+            "QPushButton:hover { color: #FFFFFF; }"
+        )
+        btn_x.clicked.connect(self.fechar_pedido.emit)
+        topo.addWidget(self.lbl_estado)
+        topo.addSpacing(8)
+        topo.addWidget(self.lbl_titulo, 1)
+        topo.addWidget(btn_x)
+        lay.addLayout(topo)
+
+        self.lbl_pergunta = QLabel("")
+        self.lbl_pergunta.setWordWrap(True)
+        self.lbl_pergunta.setStyleSheet(
+            "color: rgba(200, 236, 250, 0.80); font-size: 11px; font-style: italic; background: transparent;"
+        )
+        self.lbl_pergunta.hide()
+        lay.addWidget(self.lbl_pergunta)
+
+        self.lbl_corpo = QLabel("")
+        self.lbl_corpo.setWordWrap(True)
+        self.lbl_corpo.setStyleSheet(
+            "color: #F2FCFF; font-size: 13px; font-weight: 500; background: transparent;"
+        )
+        self.lbl_corpo.hide()
+        lay.addWidget(self.lbl_corpo)
+
+    def atualizar_conteudo(self, estado: str, titulo: str = "", pergunta: str = "", corpo: str = ""):
+        mapa = {
+            "ocioso": ("● INFO", (0, 229, 255), "#00E5FF"),
+            "ouvindo": ("● OUVINDO...", (0, 245, 255), "#00F5FF"),
+            "pensando": ("● PENSANDO...", (124, 107, 255), "#A69BFF"),
+            "falando": ("● RESPONDENDO", (143, 235, 255), "#8FEBFF"),
+        }
+        rot, rgb, hex_cor = mapa.get(estado, mapa["ocioso"])
+        self.definir_cor(*rgb)
+        self.lbl_estado.setText(rot)
+        self.lbl_estado.setStyleSheet(
+            f"color: {hex_cor}; font-size: 10px; font-weight: 700; letter-spacing: 1px; background: transparent;"
+        )
+        self.lbl_titulo.setText(titulo.strip())
+        if pergunta.strip():
+            self.lbl_pergunta.setText(f"Voce: {pergunta.strip()}")
+            self.lbl_pergunta.show()
+        else:
+            self.lbl_pergunta.hide()
+        if corpo.strip():
+            self.lbl_corpo.setText(corpo.strip())
+            self.lbl_corpo.show()
+        else:
+            self.lbl_corpo.hide()
+
+    def altura_para_largura(self, largura: int) -> int:
+        self.setFixedWidth(largura)
+        lay = self.layout()
+        if lay is not None:
+            lay.activate()
+            if lay.hasHeightForWidth():
+                return max(66, min(280, lay.heightForWidth(largura) + 6))
+        return max(74, min(260, self.sizeHint().height() + 6))
+
+
+class CardApps(QWidget):
+    """Gerenciador de apps: escaneia Menu Iniciar do Windows + atalhos manuais."""
+
+    sinal_apps_prontos = pyqtSignal(list)
+
+    def __init__(self):
+        super().__init__()
+        from PyQt6.QtWidgets import QListWidget
+        self._arq_manuais = Path(obter_pasta_dados()) / "apps_stark.json"
+        self._apps_todos = []
+        self._escaneando = False
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(10, 6, 10, 6)
+        lay.setSpacing(6)
+
+        barra = QHBoxLayout()
+        barra.setSpacing(6)
+        self.txt_busca = QLineEdit()
+        self.txt_busca.setPlaceholderText("Filtrar apps instalados ou manuais...")
+        self.txt_busca.setStyleSheet(
+            "QLineEdit { background: rgba(255,255,255,0.07); color: #E8FCFF; "
+            "border: 1px solid rgba(0,229,255,0.28); border-radius: 8px; padding: 5px 10px; font-size: 12px; }"
+        )
+        self.txt_busca.textChanged.connect(self._filtrar_lista)
+        barra.addWidget(self.txt_busca, 1)
+
+        btn_estilo = (
+            "QPushButton { background: rgba(0,229,255,0.16); color: #E8FCFF; "
+            "border: 1px solid rgba(0,229,255,0.35); border-radius: 8px; padding: 5px 10px; "
+            "font-size: 11px; font-weight: 600; }"
+            "QPushButton:hover { background: rgba(0,229,255,0.28); }"
+        )
+        btn_add = QPushButton("+ App")
+        btn_add.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_add.setStyleSheet(btn_estilo)
+        btn_add.clicked.connect(self._adicionar_manual)
+        barra.addWidget(btn_add)
+
+        btn_scan = QPushButton("Reescanear")
+        btn_scan.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_scan.setStyleSheet(btn_estilo)
+        btn_scan.clicked.connect(self.reescanear)
+        barra.addWidget(btn_scan)
+        lay.addLayout(barra)
+
+        self.lista = QListWidget()
+        self.lista.setStyleSheet(
+            "QListWidget { background: rgba(3, 12, 20, 175); color: #E4F8FF; "
+            "border: 1px solid rgba(0,229,255,0.22); border-radius: 10px; font-size: 12px; padding: 4px; }"
+            "QListWidget::item { padding: 5px 8px; border-radius: 6px; }"
+            "QListWidget::item:selected { background: rgba(0,229,255,0.24); color: #FFFFFF; }"
+            "QListWidget::item:hover { background: rgba(0,229,255,0.12); }"
+        )
+        self.lista.itemDoubleClicked.connect(lambda _it: self._abrir_selecionado())
+        lay.addWidget(self.lista, 1)
+
+        rodape = QHBoxLayout()
+        self.lbl_status = QLabel("Carregando aplicativos...")
+        self.lbl_status.setStyleSheet("color: rgba(185,230,245,0.8); font-size: 11px;")
+        rodape.addWidget(self.lbl_status, 1)
+
+        btn_rem = QPushButton("Remover")
+        btn_rem.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_rem.setStyleSheet(
+            "QPushButton { background: rgba(255,92,119,0.16); color: #FFD0D8; "
+            "border: 1px solid rgba(255,92,119,0.40); border-radius: 8px; padding: 4px 10px; font-size: 11px; }"
+            "QPushButton:hover { background: rgba(255,92,119,0.32); }"
+        )
+        btn_rem.clicked.connect(self._remover_manual)
+        rodape.addWidget(btn_rem)
+
+        btn_abrir = QPushButton("Abrir")
+        btn_abrir.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_abrir.setStyleSheet(btn_estilo)
+        btn_abrir.clicked.connect(self._abrir_selecionado)
+        rodape.addWidget(btn_abrir)
+        lay.addLayout(rodape)
+
+        self.sinal_apps_prontos.connect(self._ao_carregar_apps)
+        QTimer.singleShot(250, self.reescanear)
+
+    def _carregar_manuais(self) -> list[dict]:
+        if not self._arq_manuais.exists():
+            return []
+        try:
+            dados = json.loads(self._arq_manuais.read_text(encoding="utf-8"))
+            if isinstance(dados, list):
+                return [x for x in dados if isinstance(x, dict) and x.get("nome") and x.get("caminho")]
+        except Exception:
+            pass
+        return []
+
+    def _salvar_manuais(self, itens: list[dict]):
+        self._arq_manuais.parent.mkdir(parents=True, exist_ok=True)
+        self._arq_manuais.write_text(json.dumps(itens, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def reescanear(self):
+        if self._escaneando:
+            return
+        self._escaneando = True
+        self.lbl_status.setText("Escaneando Menu Iniciar...")
+
+        def _worker():
+            encontrados = []
+            vistos = set()
+            for m in self._carregar_manuais():
+                chave = (m["nome"].strip().lower(), m["caminho"].strip().lower())
+                if chave not in vistos:
+                    vistos.add(chave)
+                    encontrados.append({"nome": m["nome"].strip(), "caminho": m["caminho"].strip(), "manual": True})
+
+            pastas = [
+                Path(os.environ.get("ProgramData", r"C:\ProgramData")) / "Microsoft" / "Windows" / "Start Menu" / "Programs",
+                Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs",
+            ]
+            ignorar = ("uninstall", "desinstalar", "readme", "leiame", "manual", "help", "ajuda")
+            for pasta in pastas:
+                if not pasta.exists():
+                    continue
+                try:
+                    for lnk in pasta.rglob("*.lnk"):
+                        nome = lnk.stem.strip()
+                        baixo = nome.lower()
+                        if not nome or any(t in baixo for t in ignorar):
+                            continue
+                        caminho = str(lnk)
+                        chave = (baixo, caminho.lower())
+                        if chave not in vistos:
+                            vistos.add(chave)
+                            encontrados.append({"nome": nome, "caminho": caminho, "manual": False})
+                except Exception:
+                    pass
+
+            encontrados.sort(key=lambda x: (0 if x["manual"] else 1, x["nome"].lower()))
+            self._escaneando = False
+            self.sinal_apps_prontos.emit(encontrados)
+
+        threading.Thread(target=_worker, daemon=True, name="StarkScanApps").start()
+
+    def _ao_carregar_apps(self, lista_apps: list):
+        self._apps_todos = lista_apps
+        self._filtrar_lista(self.txt_busca.text())
+
+    def _filtrar_lista(self, filtro: str = ""):
+        from PyQt6.QtWidgets import QListWidgetItem
+        termo = (filtro or "").strip().lower()
+        self.lista.clear()
+        qtd = 0
+        for item in self._apps_todos:
+            if termo and termo not in item["nome"].lower():
+                continue
+            prefixo = "★ " if item.get("manual") else "• "
+            wi = QListWidgetItem(prefixo + item["nome"])
+            wi.setData(Qt.ItemDataRole.UserRole, item)
+            wi.setToolTip(item["caminho"])
+            self.lista.addItem(wi)
+            qtd += 1
+        self.lbl_status.setText(f"{qtd} app(s) exibido(s)")
+
+    def _abrir_selecionado(self):
+        wi = self.lista.currentItem()
+        if wi is None:
+            self.lbl_status.setText("Selecione um aplicativo na lista.")
+            return
+        dados = wi.data(Qt.ItemDataRole.UserRole) or {}
+        caminho = str(dados.get("caminho", ""))
+        nome = str(dados.get("nome", "App"))
+        if not caminho:
+            return
+        try:
+            os.startfile(caminho)
+            self.lbl_status.setText(f"Abrindo: {nome}")
+        except Exception as exc:
+            try:
+                subprocess.Popen([caminho])
+                self.lbl_status.setText(f"Abrindo: {nome}")
+            except Exception:
+                self.lbl_status.setText(f"Erro ao abrir {nome}: {exc}")
+
+    def _adicionar_manual(self):
+        from PyQt6.QtWidgets import QFileDialog
+        arq, _ = QFileDialog.getOpenFileName(
+            self,
+            "Selecionar aplicativo ou atalho",
+            str(Path.home()),
+            "Executaveis e atalhos (*.exe *.lnk *.bat *.cmd *.url);;Todos (*.*)",
+        )
+        if not arq:
+            return
+        sugestao = Path(arq).stem
+        nome, ok = QInputDialog.getText(self, "Nome do aplicativo", "Nome para exibir no Stark:", text=sugestao)
+        if not ok or not nome.strip():
+            return
+        manuais = self._carregar_manuais()
+        manuais.append({"nome": nome.strip(), "caminho": arq})
+        self._salvar_manuais(manuais)
+        self.reescanear()
+
+    def _remover_manual(self):
+        wi = self.lista.currentItem()
+        if wi is None:
+            return
+        dados = wi.data(Qt.ItemDataRole.UserRole) or {}
+        if not dados.get("manual"):
+            self.lbl_status.setText("Apenas apps adicionados manualmente (★) podem ser removidos.")
+            return
+        manuais = [
+            m for m in self._carregar_manuais()
+            if not (m["nome"] == dados.get("nome") and m["caminho"] == dados.get("caminho"))
+        ]
+        self._salvar_manuais(manuais)
+        self.reescanear()
+
+
+class CardCasa(QWidget):
+    """Controlador de Casa / Hub: conexao configuravel e botoes de webhook/dispositivos."""
+
+    sinal_status = pyqtSignal(bool, str)
+
+    def __init__(self):
+        super().__init__()
+        self._arq = Path(obter_pasta_dados()) / "casa_stark.json"
+        self._cfg = self._carregar()
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(10, 6, 10, 6)
+        lay.setSpacing(6)
+
+        linha_hub = QHBoxLayout()
+        linha_hub.setSpacing(6)
+        estilo_in = (
+            "QLineEdit { background: rgba(255,255,255,0.07); color: #E8FCFF; "
+            "border: 1px solid rgba(0,229,255,0.28); border-radius: 8px; padding: 4px 8px; font-size: 11px; }"
+        )
+        self.txt_url = QLineEdit(self._cfg.get("hub_url", ""))
+        self.txt_url.setPlaceholderText("URL do Hub Casa / TV Box (ex.: http://192.168.1.100:8080)")
+        self.txt_url.setStyleSheet(estilo_in)
+        linha_hub.addWidget(self.txt_url, 2)
+
+        self.txt_token = QLineEdit(self._cfg.get("hub_token", ""))
+        self.txt_token.setEchoMode(QLineEdit.EchoMode.Password)
+        self.txt_token.setPlaceholderText("Token (opcional)")
+        self.txt_token.setStyleSheet(estilo_in)
+        linha_hub.addWidget(self.txt_token, 1)
+
+        btn_estilo = (
+            "QPushButton { background: rgba(0,229,255,0.16); color: #E8FCFF; "
+            "border: 1px solid rgba(0,229,255,0.35); border-radius: 8px; padding: 4px 9px; "
+            "font-size: 11px; font-weight: 600; }"
+            "QPushButton:hover { background: rgba(0,229,255,0.28); }"
+        )
+        btn_salvar = QPushButton("Salvar")
+        btn_salvar.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_salvar.setStyleSheet(btn_estilo)
+        btn_salvar.clicked.connect(self._salvar_hub)
+        linha_hub.addWidget(btn_salvar)
+
+        btn_testar = QPushButton("Testar")
+        btn_testar.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_testar.setStyleSheet(btn_estilo)
+        btn_testar.clicked.connect(self._testar_hub)
+        linha_hub.addWidget(btn_testar)
+        lay.addLayout(linha_hub)
+
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setStyleSheet(
+            "QScrollArea { background: rgba(3,12,20,155); border: 1px solid rgba(0,229,255,0.20); border-radius: 10px; }"
+            "QWidget { background: transparent; }"
+        )
+        self.wrap = QWidget()
+        self.grid = QGridLayout(self.wrap)
+        self.grid.setContentsMargins(8, 8, 8, 8)
+        self.grid.setSpacing(6)
+        area.setWidget(self.wrap)
+        lay.addWidget(area, 1)
+
+        rodape = QHBoxLayout()
+        self.lbl_status = QLabel("Configure seu Hub ou adicione dispositivos/webhooks (Home Assistant, Voice Monkey, etc.).")
+        self.lbl_status.setStyleSheet("color: rgba(185,230,245,0.85); font-size: 11px;")
+        rodape.addWidget(self.lbl_status, 1)
+
+        btn_add = QPushButton("+ Dispositivo")
+        btn_add.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_add.setStyleSheet(btn_estilo)
+        btn_add.clicked.connect(self._adicionar_rotina)
+        rodape.addWidget(btn_add)
+        lay.addLayout(rodape)
+
+        self.sinal_status.connect(self._ao_status)
+        self._renderizar_rotinas()
+
+    def _carregar(self) -> dict:
+        if self._arq.exists():
+            try:
+                d = json.loads(self._arq.read_text(encoding="utf-8"))
+                if isinstance(d, dict):
+                    d.setdefault("hub_url", "")
+                    d.setdefault("hub_token", "")
+                    d.setdefault("rotinas", [])
+                    return d
+            except Exception:
+                pass
+        return {"hub_url": "", "hub_token": "", "rotinas": []}
+
+    def _salvar_arquivo(self):
+        self._arq.parent.mkdir(parents=True, exist_ok=True)
+        self._arq.write_text(json.dumps(self._cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    def _salvar_hub(self):
+        self._cfg["hub_url"] = self.txt_url.text().strip()
+        self._cfg["hub_token"] = self.txt_token.text().strip()
+        self._salvar_arquivo()
+        self.lbl_status.setText("Configuracao do Hub salva em %APPDATA%\\Stark\\casa_stark.json.")
+
+    def _ao_status(self, ok: bool, msg: str):
+        cor = "#67F7B5" if ok else "#FF8FA3"
+        self.lbl_status.setStyleSheet(f"color: {cor}; font-size: 11px; font-weight: 600;")
+        self.lbl_status.setText(msg)
+
+    def _headers_hub(self) -> dict:
+        tok = self._cfg.get("hub_token", "").strip()
+        return {"Authorization": f"Bearer {tok}"} if tok else {}
+
+    def _testar_hub(self):
+        self._salvar_hub()
+        url = self._cfg["hub_url"]
+        if not url.startswith(("http://", "https://")):
+            self._ao_status(False, "Informe uma URL valida com http:// ou https://")
+            return
+        self.lbl_status.setStyleSheet("color: #8FEBFF; font-size: 11px;")
+        self.lbl_status.setText("Testando conexao com o Hub...")
+
+        def _worker():
+            try:
+                r = requests.get(url, headers=self._headers_hub(), timeout=4)
+                ok = r.status_code < 500
+                self.sinal_status.emit(ok, f"Hub respondeu HTTP {r.status_code}." if ok else f"Hub retornou erro HTTP {r.status_code}.")
+            except Exception as exc:
+                self.sinal_status.emit(False, f"Sem resposta do Hub: {exc}")
+
+        threading.Thread(target=_worker, daemon=True, name="StarkTestHub").start()
+
+    def _renderizar_rotinas(self):
+        while self.grid.count():
+            it = self.grid.takeAt(0)
+            w = it.widget()
+            if w is not None:
+                w.deleteLater()
+
+        rotinas = self._cfg.get("rotinas", [])
+        if not rotinas:
+            vazio = QLabel("Nenhum dispositivo adicionado ainda.\nClique em '+ Dispositivo' para criar atalhos de luzes, TV, Alexa/Voice Monkey ou Home Assistant.")
+            vazio.setWordWrap(True)
+            vazio.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            vazio.setStyleSheet("color: rgba(185,230,245,0.68); font-size: 11px; padding: 14px;")
+            self.grid.addWidget(vazio, 0, 0, 1, 2)
+            return
+
+        for idx, r in enumerate(rotinas):
+            cel = QWidget()
+            cl = QHBoxLayout(cel)
+            cl.setContentsMargins(0, 0, 0, 0)
+            cl.setSpacing(3)
+
+            btn = QPushButton(f"⌂  {r.get('nome', 'Dispositivo')}")
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setStyleSheet(
+                "QPushButton { background: rgba(0,229,255,0.14); color: #EAFBFF; "
+                "border: 1px solid rgba(0,229,255,0.34); border-radius: 9px; padding: 8px 10px; "
+                "font-size: 12px; font-weight: 600; text-align: left; }"
+                "QPushButton:hover { background: rgba(0,229,255,0.28); }"
+            )
+            btn.clicked.connect(lambda _c=False, item=r: self._disparar_rotina(item))
+            cl.addWidget(btn, 1)
+
+            bx = QPushButton("×")
+            bx.setFixedSize(22, 32)
+            bx.setCursor(Qt.CursorShape.PointingHandCursor)
+            bx.setStyleSheet(
+                "QPushButton { background: rgba(255,92,119,0.12); color: #FFB3C0; border: 1px solid rgba(255,92,119,0.28); border-radius: 8px; }"
+                "QPushButton:hover { background: rgba(255,92,119,0.32); color: #FFFFFF; }"
+            )
+            bx.clicked.connect(lambda _c=False, i=idx: self._remover_rotina(i))
+            cl.addWidget(bx)
+
+            self.grid.addWidget(cel, idx // 2, idx % 2)
+
+    def _adicionar_rotina(self):
+        nome, ok = QInputDialog.getText(self, "Novo Dispositivo / Rotina", "Nome do botao (ex.: Luz da Sala):")
+        if not ok or not nome.strip():
+            return
+        url, ok = QInputDialog.getText(self, "Endpoint / Webhook", "URL completa (http:// ou https://):")
+        if not ok or not url.strip().startswith(("http://", "https://")):
+            self._ao_status(False, "URL invalida (precisa comecar com http:// ou https://).")
+            return
+        metodo, ok = QInputDialog.getItem(self, "Metodo HTTP", "Escolha o metodo:", ["GET", "POST"], 0, False)
+        if not ok:
+            return
+        body = ""
+        if metodo == "POST":
+            body, _ = QInputDialog.getText(self, "Corpo JSON (opcional)", "JSON para enviar (deixe vazio se nao precisar):")
+        self._cfg.setdefault("rotinas", []).append(
+            {"nome": nome.strip(), "url": url.strip(), "metodo": metodo, "body": (body or "").strip()}
+        )
+        self._salvar_arquivo()
+        self._renderizar_rotinas()
+        self._ao_status(True, f"Dispositivo '{nome.strip()}' adicionado.")
+
+    def _remover_rotina(self, idx: int):
+        rotinas = self._cfg.get("rotinas", [])
+        if 0 <= idx < len(rotinas):
+            rotinas.pop(idx)
+            self._salvar_arquivo()
+            self._renderizar_rotinas()
+
+    def _disparar_rotina(self, item: dict):
+        url = str(item.get("url", "")).strip()
+        metodo = str(item.get("metodo", "GET")).upper()
+        nome = str(item.get("nome", "Dispositivo"))
+        body = str(item.get("body", "")).strip()
+        if not url.startswith(("http://", "https://")):
+            self._ao_status(False, f"URL invalida para '{nome}'.")
+            return
+        self.lbl_status.setStyleSheet("color: #8FEBFF; font-size: 11px;")
+        self.lbl_status.setText(f"Acionando '{nome}'...")
+
+        def _worker():
+            try:
+                hdrs = self._headers_hub()
+                if metodo == "POST":
+                    payload = json.loads(body) if body else None
+                    r = requests.post(url, json=payload, headers=hdrs, timeout=5)
+                else:
+                    r = requests.get(url, headers=hdrs, timeout=5)
+                ok = 200 <= r.status_code < 400
+                self.sinal_status.emit(ok, f"'{nome}' executado (HTTP {r.status_code})." if ok else f"'{nome}' retornou HTTP {r.status_code}.")
+            except Exception as exc:
+                self.sinal_status.emit(False, f"Erro em '{nome}': {exc}")
+
+        threading.Thread(target=_worker, daemon=True, name="StarkCasaCmd").start()
+
+
+class CardOlhoDeDeus(QWidget):
+    """Lancador isolado do Olho de Deus 3D (stark-v3) + leitura rapida de localizacao."""
+
+    def __init__(self, pedir_loc_fn):
+        super().__init__()
+        self._pedir_loc_fn = pedir_loc_fn
+        self._proc_olho = None
+        self._coords = None
+        self._v3_dir = Path.home() / "Documents" / "stark-v3"
+        self._log_olho = Path(obter_pasta_dados()) / "olho_de_deus.log"
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(14, 12, 14, 12)
+        lay.setSpacing(10)
+
+        titulo = QLabel("OLHO DE DEUS  —  MUNDO AO VIVO (STARK-V3)")
+        titulo.setStyleSheet("color: #00E5FF; font-size: 12px; font-weight: 700; letter-spacing: 1px;")
+        lay.addWidget(titulo)
+
+        self.lbl_loc = QLabel("Clique em 'Atualizar Localizacao' para consultar cidade, IP e coordenadas.")
+        self.lbl_loc.setWordWrap(True)
+        self.lbl_loc.setStyleSheet(
+            "background: rgba(3,12,20,175); color: #E8FCFF; border: 1px solid rgba(0,229,255,0.22); "
+            "border-radius: 10px; padding: 10px; font-size: 12px;"
+        )
+        lay.addWidget(self.lbl_loc)
+
+        botoes = QHBoxLayout()
+        botoes.setSpacing(8)
+        estilo_pri = (
+            "QPushButton { background: rgba(0,229,255,0.26); color: #FFFFFF; "
+            "border: 1px solid #00E5FF; border-radius: 10px; padding: 9px 14px; "
+            "font-size: 12px; font-weight: 700; }"
+            "QPushButton:hover { background: rgba(0,229,255,0.40); }"
+        )
+        estilo_sec = (
+            "QPushButton { background: rgba(255,255,255,0.08); color: #DDF6FF; "
+            "border: 1px solid rgba(0,229,255,0.30); border-radius: 10px; padding: 9px 12px; "
+            "font-size: 11px; font-weight: 600; }"
+            "QPushButton:hover { background: rgba(0,229,255,0.18); }"
+        )
+
+        btn_abrir = QPushButton("Abrir Olho de Deus 3D")
+        btn_abrir.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_abrir.setStyleSheet(estilo_pri)
+        btn_abrir.clicked.connect(self.abrir_olho)
+        botoes.addWidget(btn_abrir)
+
+        btn_fechar = QPushButton("Fechar 3D")
+        btn_fechar.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_fechar.setStyleSheet(estilo_sec)
+        btn_fechar.clicked.connect(self.fechar_olho)
+        botoes.addWidget(btn_fechar)
+
+        btn_loc = QPushButton("Atualizar Local")
+        btn_loc.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_loc.setStyleSheet(estilo_sec)
+        btn_loc.clicked.connect(self._pedir_loc_fn)
+        botoes.addWidget(btn_loc)
+
+        btn_mapa = QPushButton("Abrir Mapa")
+        btn_mapa.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_mapa.setStyleSheet(estilo_sec)
+        btn_mapa.clicked.connect(self._abrir_mapa)
+        botoes.addWidget(btn_mapa)
+        lay.addLayout(botoes)
+
+        self.lbl_status = QLabel("Executado em processo isolado para manter o holograma leve e sem conflito de modulos.")
+        self.lbl_status.setWordWrap(True)
+        self.lbl_status.setStyleSheet("color: rgba(185,230,245,0.75); font-size: 11px;")
+        lay.addWidget(self.lbl_status)
+        lay.addStretch()
+
+    def atualizar_localizacao_texto(self, texto: str, coords=None):
+        self.lbl_loc.setText(texto)
+        if coords:
+            self._coords = coords
+
+    def _abrir_mapa(self):
+        if self._coords:
+            lat, lon = self._coords
+            webbrowser.open(f"https://www.google.com/maps?q={lat},{lon}")
+        else:
+            webbrowser.open("https://www.google.com/maps")
+
+    def abrir_olho(self):
+        if self._proc_olho is not None and self._proc_olho.poll() is None:
+            self.lbl_status.setText("Olho de Deus 3D ja esta aberto.")
+            return
+        v3_src = self._v3_dir / "src"
+        arq_ui = v3_src / "stark" / "olho_de_deus_ui.py"
+        if not arq_ui.exists():
+            self.lbl_status.setText(f"Nao encontrei {arq_ui}.")
+            return
+        py_exec = sys.executable
+        if getattr(sys, "frozen", False):
+            py_exec = shutil.which("python") or shutil.which("py") or ""
+            if not py_exec:
+                self.lbl_status.setText("Python nao encontrado no PATH para abrir o Olho de Deus do stark-v3.")
+                return
+        script = (
+            "import sys\n"
+            "from PyQt6.QtCore import Qt, QTimer\n"
+            "from PyQt6.QtGui import QColor, QLinearGradient, QPainter\n"
+            "from PyQt6.QtWidgets import QApplication\n"
+            "from stark.olho_de_deus_ui import JanelaOlhoDeDeus\n"
+            "\n"
+            "class OlhoDeDeusCheio(JanelaOlhoDeDeus):\n"
+            "    def __init__(self, *args, **kwargs):\n"
+            "        super().__init__(*args, **kwargs)\n"
+            "        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, False)\n"
+            "        self.setAutoFillBackground(True)\n"
+            "        self.setWindowOpacity(1.0)\n"
+            "        pal = self.palette()\n"
+            "        pal.setColor(self.backgroundRole(), QColor(2, 10, 24))\n"
+            "        self.setPalette(pal)\n"
+            "\n"
+            "    def setAttribute(self, attr, on=True):\n"
+            "        if attr == Qt.WidgetAttribute.WA_TranslucentBackground:\n"
+            "            on = False\n"
+            "        return super().setAttribute(attr, on)\n"
+            "\n"
+            "    def setWindowOpacity(self, level):\n"
+            "        return super().setWindowOpacity(1.0)\n"
+            "\n"
+            "    def paintEvent(self, event):\n"
+            "        p = QPainter(self)\n"
+            "        grad = QLinearGradient(0, 0, self.width(), self.height())\n"
+            "        grad.setColorAt(0.0, QColor(1, 5, 14))\n"
+            "        grad.setColorAt(0.5, QColor(3, 13, 30))\n"
+            "        grad.setColorAt(1.0, QColor(1, 6, 16))\n"
+            "        p.fillRect(self.rect(), grad)\n"
+            "        p.end()\n"
+            "        super().paintEvent(event)\n"
+            "\n"
+            "app = QApplication(sys.argv)\n"
+            "w = OlhoDeDeusCheio(tema='stark', modo='universo')\n"
+            "geo = app.primaryScreen().geometry()\n"
+            "w.setGeometry(geo)\n"
+            "w.showFullScreen()\n"
+            "w.raise_()\n"
+            "w.activateWindow()\n"
+            "QTimer.singleShot(120, lambda: (w.setGeometry(app.primaryScreen().geometry()), w.showFullScreen(), w.raise_(), w.activateWindow()))\n"
+            "sys.exit(app.exec())\n"
+        )
+        # Fecha o menu holografico para nao ficar por cima do globo
+        try:
+            win = self.window()
+            if hasattr(win, "_dono") and hasattr(win._dono, "_fechar_menu"):
+                win._dono._fechar_menu()
+            elif hasattr(win, "hide"):
+                win.hide()
+        except Exception:
+            pass
+        try:
+            env = os.environ.copy()
+            env["PYTHONPATH"] = str(v3_src)
+            self._log_olho.parent.mkdir(parents=True, exist_ok=True)
+            log_fh = open(self._log_olho, "w", encoding="utf-8")
+            self._proc_olho = subprocess.Popen(
+                [py_exec, "-c", script],
+                cwd=str(self._v3_dir),
+                env=env,
+                stdout=log_fh,
+                stderr=log_fh,
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            )
+            self.lbl_status.setText("Olho de Deus 3D aberto em tela cheia.")
+        except Exception as exc:
+            self.lbl_status.setText(f"Erro ao iniciar Olho de Deus: {exc}")
+
+    def fechar_olho(self):
+        if self._proc_olho is not None and self._proc_olho.poll() is None:
+            self._proc_olho.terminate()
+            self._proc_olho = None
+            self.lbl_status.setText("Olho de Deus 3D fechado.")
+        else:
+            self.lbl_status.setText("Nenhuma janela do Olho de Deus aberta.")
+
+
+def _caminho_bloqueio_json() -> Path:
+    return Path(obter_pasta_dados()) / "bloqueio_stark.json"
+
+
+def _hash_senha_bloqueio(senha: str, salt_hex: str) -> str:
+    import hashlib
+    return hashlib.pbkdf2_hmac(
+        "sha256",
+        senha.encode("utf-8"),
+        bytes.fromhex(salt_hex),
+        120000,
+    ).hex()
+
+
+def _tem_senha_bloqueio() -> bool:
+    arq = _caminho_bloqueio_json()
+    if not arq.exists():
+        return False
+    try:
+        d = json.loads(arq.read_text(encoding="utf-8"))
+        return bool(d.get("salt") and d.get("hash"))
+    except Exception:
+        return False
+
+
+def _salvar_senha_bloqueio(senha: str) -> None:
+    import secrets
+    salt = secrets.token_hex(16)
+    h = _hash_senha_bloqueio(senha, salt)
+    arq = _caminho_bloqueio_json()
+    arq.parent.mkdir(parents=True, exist_ok=True)
+    arq.write_text(json.dumps({"salt": salt, "hash": h}, indent=2), encoding="utf-8")
+
+
+def _validar_senha_bloqueio(senha: str) -> bool:
+    import hmac
+    arq = _caminho_bloqueio_json()
+    if not arq.exists():
+        return False
+    try:
+        d = json.loads(arq.read_text(encoding="utf-8"))
+        salt = str(d.get("salt", ""))
+        esperado = str(d.get("hash", ""))
+        if not salt or not esperado:
+            return False
+        atual = _hash_senha_bloqueio(senha, salt)
+        return hmac.compare_digest(atual, esperado)
+    except Exception:
+        return False
+
+
+class TelaBloqueioHolografica(QWidget):
+    """Overlay fullscreen de bloqueio holografico estilo stark-v3."""
+
+    desbloqueado = pyqtSignal()
+
+    def __init__(self):
+        super().__init__(None)
+        self._fase = 0.0
+        self._forcar_fechar = False
+        self.setWindowTitle("Stark — Sistema Bloqueado")
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+
+        lay = QVBoxLayout(self)
+        lay.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lay.setSpacing(12)
+
+        self.lbl_relogio = QLabel("00:00")
+        self.lbl_relogio.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_relogio.setStyleSheet("color: #E6FBFF; font-size: 46px; font-weight: 700; background: transparent;")
+        lay.addWidget(self.lbl_relogio)
+
+        self.lbl_titulo = QLabel("STARK  —  ACESSO BLOQUEADO")
+        self.lbl_titulo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_titulo.setStyleSheet("color: #00E5FF; font-size: 14px; font-weight: 700; letter-spacing: 3px; background: transparent;")
+        lay.addWidget(self.lbl_titulo)
+
+        lay.addSpacing(120)  # espaco para o anel orbital central
+
+        linha = QHBoxLayout()
+        linha.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.edit_senha = QLineEdit()
+        self.edit_senha.setEchoMode(QLineEdit.EchoMode.Password)
+        self.edit_senha.setPlaceholderText("Digite a senha da trava...")
+        self.edit_senha.setFixedWidth(260)
+        self.edit_senha.setStyleSheet(
+            "QLineEdit { background: rgba(5, 22, 36, 230); color: #FFFFFF; "
+            "border: 1px solid #00E5FF; border-radius: 10px; padding: 9px 14px; font-size: 13px; }"
+        )
+        self.edit_senha.returnPressed.connect(self._tentar_desbloquear)
+        linha.addWidget(self.edit_senha)
+
+        btn = QPushButton("Desbloquear")
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.setStyleSheet(
+            "QPushButton { background: rgba(0,229,255,0.28); color: #FFFFFF; "
+            "border: 1px solid #00E5FF; border-radius: 10px; padding: 9px 16px; font-size: 13px; font-weight: 700; }"
+            "QPushButton:hover { background: rgba(0,229,255,0.45); }"
+        )
+        btn.clicked.connect(self._tentar_desbloquear)
+        linha.addWidget(btn)
+        lay.addLayout(linha)
+
+        self.lbl_msg = QLabel("")
+        self.lbl_msg.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_msg.setStyleSheet("color: #FF8FA3; font-size: 12px; font-weight: 600; background: transparent;")
+        lay.addWidget(self.lbl_msg)
+
+        self._timer = QTimer(self)
+        self._timer.setInterval(40)
+        self._timer.timeout.connect(self._tick)
+
+    def ativar(self):
+        self._forcar_fechar = False
+        self.edit_senha.clear()
+        self.lbl_msg.clear()
+        self.lbl_relogio.setText(datetime.datetime.now().strftime("%H:%M"))
+        geo = QApplication.primaryScreen().geometry()
+        self.setGeometry(geo)
+        self.showFullScreen()
+        self.raise_()
+        self.activateWindow()
+        self.edit_senha.setFocus()
+        self._timer.start()
+
+    def desbloquear_remoto(self):
+        self._forcar_fechar = True
+        self._timer.stop()
+        self.hide()
+        self.desbloqueado.emit()
+
+    def encerrar_forca(self):
+        self._forcar_fechar = True
+        self._timer.stop()
+        self.close()
+
+    def _tentar_desbloquear(self):
+        if _validar_senha_bloqueio(self.edit_senha.text()):
+            self.desbloquear_remoto()
+        else:
+            self.lbl_msg.setText("Senha incorreta.")
+            self.edit_senha.clear()
+            self.edit_senha.setFocus()
+
+    def _tick(self):
+        self._fase += 0.05
+        self.lbl_relogio.setText(datetime.datetime.now().strftime("%H:%M"))
+        self.update()
+
+    def closeEvent(self, event):
+        if not self._forcar_fechar and self.isVisible():
+            event.ignore()
+            return
+        super().closeEvent(event)
+
+    def keyPressEvent(self, event):
+        if event.key() in (Qt.Key.Key_Escape, Qt.Key.Key_F4):
+            event.ignore()
+            return
+        super().keyPressEvent(event)
+
+    def paintEvent(self, event):
+        from PyQt6.QtCore import QRectF
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        w, h = float(self.width()), float(self.height())
+        p.fillRect(self.rect(), QColor(3, 10, 18, 245))
+
+        cx, cy = w / 2.0, h / 2.0 - 10.0
+        halo = QRadialGradient(cx, cy, 240.0)
+        halo.setColorAt(0.0, QColor(0, 229, 255, 65))
+        halo.setColorAt(1.0, QColor(0, 229, 255, 0))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QBrush(halo))
+        p.drawEllipse(QPointF(cx, cy), 240.0, 240.0)
+
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(QColor(0, 229, 255, 190), 2.5))
+        ang = int((self._fase * 42.0) % 360)
+        p.drawArc(QRectF(cx - 56, cy - 56, 112, 112), ang * 16, 110 * 16)
+        p.drawArc(QRectF(cx - 56, cy - 56, 112, 112), (ang + 180) * 16, 110 * 16)
+        p.setPen(QPen(QColor(143, 235, 255, 110), 1.4))
+        p.drawEllipse(QPointF(cx, cy), 42.0, 42.0)
+
+        # Cadeado central
+        p.setPen(QPen(QColor(225, 250, 255, 240), 2.4))
+        p.drawArc(QRectF(cx - 12, cy - 22, 24, 24), 0, 180 * 16)
+        p.setBrush(QBrush(QColor(6, 28, 44, 230)))
+        p.drawRoundedRect(QRectF(cx - 17, cy - 10, 34, 26), 5.0, 5.0)
+        p.setBrush(QBrush(QColor(0, 229, 255, 255)))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.drawEllipse(QPointF(cx, cy + 3), 3.0, 3.0)
+
+
+class CardBloqueio(QWidget):
+    """Configuracao da trava holografica e bloqueio rapido do Windows."""
+
+    def __init__(self, ativar_trava_fn):
+        super().__init__()
+        self._ativar_trava_fn = ativar_trava_fn
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(14, 12, 14, 12)
+        lay.setSpacing(10)
+
+        titulo = QLabel("TRAVA DE BLOQUEIO STARK")
+        titulo.setStyleSheet("color: #00E5FF; font-size: 12px; font-weight: 700; letter-spacing: 1px;")
+        lay.addWidget(titulo)
+
+        self.lbl_estado = QLabel("")
+        self.lbl_estado.setStyleSheet("color: #E8FCFF; font-size: 12px;")
+        lay.addWidget(self.lbl_estado)
+
+        linha_senha = QHBoxLayout()
+        linha_senha.setSpacing(6)
+        estilo_in = (
+            "QLineEdit { background: rgba(255,255,255,0.07); color: #FFFFFF; "
+            "border: 1px solid rgba(0,229,255,0.30); border-radius: 8px; padding: 6px 10px; font-size: 12px; }"
+        )
+        self.txt_senha = QLineEdit()
+        self.txt_senha.setEchoMode(QLineEdit.EchoMode.Password)
+        self.txt_senha.setPlaceholderText("Nova senha (min. 4 caracteres)")
+        self.txt_senha.setStyleSheet(estilo_in)
+        linha_senha.addWidget(self.txt_senha, 1)
+
+        self.txt_conf = QLineEdit()
+        self.txt_conf.setEchoMode(QLineEdit.EchoMode.Password)
+        self.txt_conf.setPlaceholderText("Confirmar senha")
+        self.txt_conf.setStyleSheet(estilo_in)
+        linha_senha.addWidget(self.txt_conf, 1)
+
+        btn_salvar = QPushButton("Salvar Senha")
+        btn_salvar.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_salvar.setStyleSheet(
+            "QPushButton { background: rgba(0,229,255,0.18); color: #E8FCFF; "
+            "border: 1px solid rgba(0,229,255,0.40); border-radius: 8px; padding: 6px 12px; font-size: 11px; font-weight: 600; }"
+            "QPushButton:hover { background: rgba(0,229,255,0.32); }"
+        )
+        btn_salvar.clicked.connect(self._salvar_senha)
+        linha_senha.addWidget(btn_salvar)
+        lay.addLayout(linha_senha)
+
+        botoes = QHBoxLayout()
+        botoes.setSpacing(8)
+        btn_travar = QPushButton("Ativar Trava Stark Agora")
+        btn_travar.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_travar.setStyleSheet(
+            "QPushButton { background: rgba(0,229,255,0.26); color: #FFFFFF; "
+            "border: 1px solid #00E5FF; border-radius: 10px; padding: 9px 14px; font-size: 12px; font-weight: 700; }"
+            "QPushButton:hover { background: rgba(0,229,255,0.42); }"
+        )
+        btn_travar.clicked.connect(self._ativar_trava_fn)
+        botoes.addWidget(btn_travar)
+
+        lay.addLayout(botoes)
+
+        dica = QLabel("A senha e salva apenas como hash PBKDF2-SHA256 em %APPDATA%\\Stark\\bloqueio_stark.json.")
+        dica.setWordWrap(True)
+        dica.setStyleSheet("color: rgba(185,230,245,0.68); font-size: 10px;")
+        lay.addWidget(dica)
+        lay.addStretch()
+        self.atualizar_status()
+
+    def atualizar_status(self):
+        if _tem_senha_bloqueio():
+            self.lbl_estado.setText("Status: senha configurada e pronta para uso.")
+        else:
+            self.lbl_estado.setText("Status: nenhuma senha configurada ainda. Defina uma abaixo antes de travar.")
+
+    def _salvar_senha(self):
+        s1 = self.txt_senha.text()
+        s2 = self.txt_conf.text()
+        if len(s1) < 4:
+            self.lbl_estado.setText("A senha precisa ter pelo menos 4 caracteres.")
+            return
+        if s1 != s2:
+            self.lbl_estado.setText("As senhas nao coincidem.")
+            return
+        _salvar_senha_bloqueio(s1)
+        self.txt_senha.clear()
+        self.txt_conf.clear()
+        self.lbl_estado.setText("Senha salva com sucesso! Clique em 'Ativar Trava Stark Agora' quando quiser.")
+
+
+class CardAgenda(QWidget):
+    """Relogio digital ao vivo + calendario mensal destacando hoje."""
+
+    _DIAS_SEM = (
+        "Segunda-feira", "Terca-feira", "Quarta-feira",
+        "Quinta-feira", "Sexta-feira", "Sabado", "Domingo",
+    )
+    _MESES = (
+        "janeiro", "fevereiro", "marco", "abril", "maio", "junho",
+        "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+    )
+
+    def __init__(self):
+        super().__init__()
+        from PyQt6.QtCore import QDate, QLocale, Qt, QTimer
+        from PyQt6.QtWidgets import QCalendarWidget, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+
+        self._hoje_destacado = QDate.currentDate()
+
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(6, 4, 6, 4)
+        lay.setSpacing(10)
+
+        # Coluna esquerda: relogio + data por extenso + botao Hoje
+        col_esq = QVBoxLayout()
+        col_esq.setContentsMargins(0, 4, 0, 4)
+        col_esq.setSpacing(4)
+
+        lbl_tit = QLabel("HORARIO & DATA")
+        lbl_tit.setStyleSheet("color: #8FEBFF; font-size: 10px; font-weight: 700; letter-spacing: 1px;")
+        col_esq.addWidget(lbl_tit)
+
+        self.lbl_hora = QLabel("00:00:00")
+        self.lbl_hora.setStyleSheet("color: #00E5FF; font-size: 26px; font-weight: 700;")
+        col_esq.addWidget(self.lbl_hora)
+
+        self.lbl_dia_sem = QLabel("")
+        self.lbl_dia_sem.setStyleSheet("color: #FFFFFF; font-size: 13px; font-weight: 700;")
+        col_esq.addWidget(self.lbl_dia_sem)
+
+        self.lbl_data = QLabel("")
+        self.lbl_data.setWordWrap(True)
+        self.lbl_data.setStyleSheet("color: #A8E9F5; font-size: 11px;")
+        col_esq.addWidget(self.lbl_data)
+
+        col_esq.addStretch(1)
+
+        btn_hoje = QPushButton("Ir para hoje")
+        btn_hoje.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_hoje.setStyleSheet(
+            "QPushButton { background: rgba(0,229,255,0.14); color: #DDF8FF; "
+            "border: 1px solid rgba(0,229,255,0.40); border-radius: 8px; "
+            "font-size: 10px; font-weight: 700; padding: 4px 10px; }"
+            "QPushButton:hover { background: rgba(0,229,255,0.28); color: #FFFFFF; }"
+        )
+        btn_hoje.clicked.connect(self.ir_para_hoje)
+        col_esq.addWidget(btn_hoje, 0, Qt.AlignmentFlag.AlignLeft)
+
+        w_esq = QWidget()
+        w_esq.setFixedWidth(164)
+        w_esq.setLayout(col_esq)
+        lay.addWidget(w_esq)
+
+        # Coluna direita: calendario compacto
+        self.cal = QCalendarWidget()
+        self.cal.setLocale(QLocale(QLocale.Language.Portuguese, QLocale.Country.Brazil))
+        self.cal.setGridVisible(False)
+        self.cal.setVerticalHeaderFormat(QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader)
+        self.cal.setHorizontalHeaderFormat(QCalendarWidget.HorizontalHeaderFormat.SingleLetterDayNames)
+        self.cal.setStyleSheet(
+            "QCalendarWidget QWidget { background-color: #061826; color: #E6FBFF; alternate-background-color: #082032; }"
+            "QCalendarWidget QWidget#qt_calendar_navigationbar { background-color: #041320; border-bottom: 1px solid rgba(0,229,255,0.28); }"
+            "QCalendarWidget QToolButton { color: #8FEBFF; background: transparent; border: none; font-size: 11px; font-weight: 700; padding: 2px 6px; }"
+            "QCalendarWidget QToolButton:hover { background: rgba(0,229,255,0.18); border-radius: 5px; }"
+            "QCalendarWidget QToolButton::menu-indicator { image: none; width: 0px; }"
+            "QCalendarWidget QMenu { background-color: #061826; color: #E6FBFF; border: 1px solid rgba(0,229,255,0.35); }"
+            "QCalendarWidget QSpinBox { background-color: #061826; color: #00E5FF; border: 1px solid rgba(0,229,255,0.30); border-radius: 4px; font-size: 11px; }"
+            "QCalendarWidget QAbstractItemView:enabled { background-color: #051624; color: #DDF8FF; font-size: 10px; selection-background-color: #00B8D4; selection-color: #021018; outline: 0; }"
+            "QCalendarWidget QAbstractItemView:disabled { color: #3B5F70; }"
+        )
+        self._destacar_hoje(self._hoje_destacado)
+        lay.addWidget(self.cal, 1)
+
+        self._timer_relogio = QTimer(self)
+        self._timer_relogio.setInterval(1000)
+        self._timer_relogio.timeout.connect(self._atualizar_relogio)
+        self._timer_relogio.start()
+        self._atualizar_relogio()
+
+    def _destacar_hoje(self, hoje) -> None:
+        from PyQt6.QtGui import QColor, QFont, QTextCharFormat
+
+        if self._hoje_destacado is not None:
+            self.cal.setDateTextFormat(self._hoje_destacado, QTextCharFormat())
+        fmt = QTextCharFormat()
+        fmt.setBackground(QColor(0, 110, 140))
+        fmt.setForeground(QColor(255, 255, 255))
+        f = QFont()
+        f.setBold(True)
+        fmt.setFont(f)
+        self.cal.setDateTextFormat(hoje, fmt)
+        self._hoje_destacado = hoje
+
+    def _atualizar_relogio(self) -> None:
+        from PyQt6.QtCore import QDate
+
+        agora = datetime.datetime.now()
+        self.lbl_hora.setText(agora.strftime("%H:%M:%S"))
+        self.lbl_dia_sem.setText(self._DIAS_SEM[agora.weekday()])
+        self.lbl_data.setText(f"{agora.day} de {self._MESES[agora.month - 1]} de {agora.year}")
+        hoje = QDate.currentDate()
+        if hoje != self._hoje_destacado:
+            self._destacar_hoje(hoje)
+
+    def ir_para_hoje(self) -> None:
+        from PyQt6.QtCore import QDate
+
+        hoje = QDate.currentDate()
+        if hoje != self._hoje_destacado:
+            self._destacar_hoje(hoje)
+        self.cal.setSelectedDate(hoje)
+        self.cal.showToday()
+        self._atualizar_relogio()
+
+
+class JanelaPopupMenu(QWidget):
+    """Janela independente do menu holografico (2 linhas de abas sem aperto)."""
+
+    def __init__(self, dono, largura: int, altura_corpo: int):
+        super().__init__(None)
+        self._dono = dono
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setStyleSheet("QLabel { color: #FFFFFF; font-family: 'Segoe UI', sans-serif; }")
+
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+
+        self.moldura = PainelVidroHolo(self)
+        outer.addWidget(self.moldura)
+
+        menu_lay = QVBoxLayout(self.moldura)
+        menu_lay.setContentsMargins(14, 10, 14, 12)
+        menu_lay.setSpacing(7)
+
+        btn_fechar = QPushButton("× Fechar")
+        btn_fechar.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_fechar.setStyleSheet(
+            "QPushButton { background: rgba(255,92,119,0.12); color: #FFD0D8; "
+            "border: 1px solid rgba(255,92,119,0.35); border-radius: 10px; "
+            "font-size: 10px; font-weight: 700; padding: 2px 10px; }"
+            "QPushButton:hover { background: rgba(255,92,119,0.30); color: #FFFFFF; }"
+        )
+        btn_fechar.clicked.connect(self._dono.alternar_expansao)
+
+        barra_topo = QHBoxLayout()
+        barra_topo.setContentsMargins(0, 0, 0, 0)
+        barra_topo.setSpacing(6)
+        lbl_cab = QLabel("STARK // MODULOS")
+        lbl_cab.setStyleSheet("color: rgba(143,235,255,0.65); font-size: 10px; font-weight: 700; letter-spacing: 1px;")
+        barra_topo.addWidget(lbl_cab)
+        barra_topo.addStretch(1)
+        barra_topo.addWidget(btn_fechar)
+        menu_lay.addLayout(barra_topo)
+
+        self.lbl_contexto = QLabel("")
+        self.lbl_contexto.setWordWrap(True)
+        self.lbl_contexto.setStyleSheet(
+            "color: #8FEBFF; font-size: 11px; font-weight: 600; "
+            "background: rgba(0, 229, 255, 0.10); border: 1px solid rgba(0, 229, 255, 0.25); "
+            "border-radius: 8px; padding: 4px 10px;"
+        )
+        self.lbl_contexto.hide()
+        menu_lay.addWidget(self.lbl_contexto)
+
+        grade_abas = QGridLayout()
+        grade_abas.setContentsMargins(0, 0, 0, 0)
+        grade_abas.setHorizontalSpacing(5)
+        grade_abas.setVerticalSpacing(5)
+
+        self.botoes_aba = []
+        for i, rotulo in enumerate(PAGINAS):
+            btn = QPushButton(rotulo)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda _c=False, idx=i: self._dono.ir_para_pagina(idx))
+            linha = i // 6
+            coluna = i % 6
+            grade_abas.addWidget(btn, linha, coluna)
+            self.botoes_aba.append(btn)
+        menu_lay.addLayout(grade_abas)
+
+        self.card_midia = CardMidia()
+        self.card_clima = CardClima()
+        self.card_foco = CardFoco()
+        self.card_tarefas = CardTarefas()
+        self.card_pc = CardMeuPC()
+        self.card_brilho = CardBrilho()
+        self.card_apps = CardApps()
+        self.card_casa = CardCasa()
+        self.card_olho = CardOlhoDeDeus(self._dono._buscar_localizacao_async)
+        self.card_bloqueio = CardBloqueio(self._dono.ativar_bloqueio)
+        self.card_painel = CardPainel(self._dono.ir_para_pagina)
+        self.card_agenda = CardAgenda()
+
+        self.stack = QStackedWidget()
+        self.stack.setStyleSheet("QStackedWidget { background: transparent; border: none; }")
+        self.stack.addWidget(self.card_midia)     # 0
+        self.stack.addWidget(self.card_clima)     # 1
+        self.stack.addWidget(self.card_foco)      # 2
+        self.stack.addWidget(self.card_tarefas)   # 3
+        self.stack.addWidget(self.card_pc)        # 4
+        self.stack.addWidget(self.card_brilho)    # 5
+        self.stack.addWidget(self.card_apps)      # 6
+        self.stack.addWidget(self.card_casa)      # 7
+        self.stack.addWidget(self.card_olho)      # 8
+        self.stack.addWidget(self.card_bloqueio)  # 9
+        self.stack.addWidget(self.card_painel)    # 10
+        self.stack.addWidget(self.card_agenda)    # 11
+        menu_lay.addWidget(self.stack, 1)
+
+        self.setFixedWidth(largura)
+        self._altura_base = altura_corpo + 132
+        self.setFixedHeight(self._altura_base)
+
+    def definir_contexto(self, texto: str = ""):
+        t = texto.strip()
+        if t:
+            self.lbl_contexto.setText(t[:180])
+            self.lbl_contexto.show()
+            self.setFixedHeight(self._altura_base + 40)
+        else:
+            self.lbl_contexto.hide()
+            self.setFixedHeight(self._altura_base)
+
+    def atualizar_abas(self, indice_atual: int):
+        for i, btn in enumerate(self.botoes_aba):
+            if i == indice_atual:
+                btn.setStyleSheet(
+                    "QPushButton { background: rgba(0,229,255,0.26); color: #FFFFFF; border: 1px solid #00E5FF; "
+                    "border-radius: 10px; font-size: 11px; font-weight: 700; padding: 4px 8px; }"
+                )
+            else:
+                btn.setStyleSheet(
+                    "QPushButton { background: rgba(255,255,255,0.05); color: rgba(205,236,248,0.82); "
+                    "border: 1px solid rgba(0,229,255,0.20); border-radius: 10px; font-size: 11px; font-weight: 600; padding: 4px 8px; }"
+                    "QPushButton:hover { background: rgba(0,229,255,0.14); color: #FFFFFF; }"
+                )
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key.Key_Escape:
+            self._dono._fechar_menu()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+    def verificar_atualizacao_manual(self):
+        return self._dono.verificar_atualizacao_manual()
+
+    def alternar_expansao(self):
+        return self._dono.alternar_expansao()
+
+    def ir_para_pagina(self, indice):
+        return self._dono.ir_para_pagina(indice)
+
+    def mudar_pagina(self, delta):
+        return self._dono.mudar_pagina(delta)
+
+
 class IlhaStarkV2(QWidget):
+    """Holograma fixo no topo + janelas independentes + Apps, Casa, Olho de Deus e Bloqueio."""
+
+    _localizacao_pronta = pyqtSignal(str, str, object)
+
     def __init__(self):
         super().__init__()
         self.expandida = False
         self.indice_atual = 0
+        self._info_visivel = False
+        self._posicao_fixa = True
+
+        self._largura_holo = 112
+        self._altura_holo = 108
+        self._largura_info = 420
+        self._largura_menu = 680
+        self._altura_menu_corpo = 260
+
+        self._estado_arquivo = Path(obter_pasta_dados()) / "estado_holo.json"
+        self._ultimo_mtime_ns = 0
+        self._ultimo_seq = -1
+        self._ultimo_rota_seq = -1
+        self._ultimo_bloqueio_seq = -1
+        self._ultimo_ts_externo = 0.0
+        self._info_expira_em = 0.0
+        self._estado_demo_ate = 0.0
+        self._estava_falando_mic = False
+        self._pensando_ate_mic = 0.0
+        self._painel_dinamico = ""
+        self._buscando_loc = False
 
         self.setWindowFlags(
-            Qt.WindowType.FramelessWindowHint |
-            Qt.WindowType.WindowStaysOnTopHint |
-            Qt.WindowType.Tool
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setFixedSize(self._largura_holo, self._altura_holo)
 
-        self.container = QFrame(self)
-        self.container.setObjectName("Container")
-        self.container.setStyleSheet("""
-            QFrame#Container {
-                background-color: rgba(14, 15, 18, 245);
-                border-radius: 22px;
-                border: 1px solid rgba(255, 255, 255, 0.08);
-            }
-            QLabel { color: #FFFFFF; font-family: 'Segoe UI', sans-serif; }
-            QPushButton#SetaNav {
-                background-color: rgba(255, 255, 255, 0.06);
-                color: #A1A1AA;
-                border-radius: 14px;
-                border: none;
-                font-size: 16px;
-                font-weight: bold;
-            }
-            QPushButton#SetaNav:hover { background-color: rgba(255, 255, 255, 0.16); color: #FFFFFF; }
-        """)
+        layout_raiz = QVBoxLayout(self)
+        layout_raiz.setContentsMargins(0, 0, 0, 0)
+        layout_raiz.setSpacing(0)
+        layout_raiz.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        self.olhos = OlhosStark()
-        self.lbl_titulo = QLabel(PAGINAS[self.indice_atual])
-        self.lbl_titulo.setStyleSheet("font-size: 13px; font-weight: bold; color: #FFFFFF;")
-        self.lbl_titulo.hide()
+        self.holograma = HologramaStark(tamanho=96)
+        self.olhos = self.holograma
+        self.holograma.clicado.connect(self.alternar_expansao)
+        self.holograma.arrastado.connect(self._ao_arrastar_holograma)
+        layout_raiz.addWidget(self.holograma, 0, Qt.AlignmentFlag.AlignCenter)
 
-        self.lbl_hora = QLabel("00:00")
-        self.lbl_hora.setStyleSheet("font-size: 14px; font-weight: 600; color: #E4E4E7;")
+        self._centralizar_no_topo()
 
-        header_layout = QHBoxLayout()
-        header_layout.setContentsMargins(14, 0, 14, 0)
-        header_layout.addWidget(self.olhos)
-        header_layout.addSpacing(6)
-        header_layout.addWidget(self.lbl_titulo)
-        header_layout.addStretch()
-        header_layout.addWidget(self.lbl_hora)
+        self.janela_info = PainelInfoHolograma()
+        self.janela_info.fechar_pedido.connect(self._esconder_info)
+        self.janela_info.hide()
 
-        self.header_widget = QWidget()
-        self.header_widget.setFixedHeight(ALTURA_COMPACTA)
-        self.header_widget.setLayout(header_layout)
+        self.janela_menu = JanelaPopupMenu(self, self._largura_menu, self._altura_menu_corpo)
+        self.janela_menu.hide()
 
-        self.corpo_widget = QWidget()
-        self.corpo_widget.hide()
-        corpo_layout = QHBoxLayout(self.corpo_widget)
-        corpo_layout.setContentsMargins(10, 0, 10, 4)
+        self.tela_bloqueio = TelaBloqueioHolografica()
+        self.tela_bloqueio.desbloqueado.connect(lambda: self.holograma.definir_bloqueado(False))
 
-        self.btn_esq = QPushButton("‹")
-        self.btn_esq.setObjectName("SetaNav")
-        self.btn_esq.setFixedSize(28, 28)
-        self.btn_esq.clicked.connect(lambda: self.mudar_pagina(-1))
+        self.stack = self.janela_menu.stack
+        self.card_painel = self.janela_menu.card_painel
 
-        self.stack = QStackedWidget()
-        self.stack.addWidget(CardMidia())
-        self.stack.addWidget(CardClima())
-        self.stack.addWidget(CardFoco())
-        self.stack.addWidget(CardTarefas())
-        self.stack.addWidget(CardMeuPC())
-        self.stack.addWidget(CardBrilho())
-        self.card_painel = CardPainel(self.ir_para_pagina)
-        self.stack.addWidget(self.card_painel)
+        self._anim_menu = QPropertyAnimation(self.janela_menu, b"windowOpacity")
+        self._anim_menu.setDuration(140)
+        self._anim_menu.setEasingCurve(QEasingCurve.Type.OutCubic)
 
-        self.btn_dir = QPushButton("›")
-        self.btn_dir.setObjectName("SetaNav")
-        self.btn_dir.setFixedSize(28, 28)
-        self.btn_dir.clicked.connect(lambda: self.mudar_pagina(1))
+        self._anim_info = QPropertyAnimation(self.janela_info, b"windowOpacity")
+        self._anim_info.setDuration(140)
+        self._anim_info.setEasingCurve(QEasingCurve.Type.OutCubic)
 
-        corpo_layout.addWidget(self.btn_esq)
-        corpo_layout.addWidget(self.stack, 1)
-        corpo_layout.addWidget(self.btn_dir)
+        self._localizacao_pronta.connect(self._ao_receber_localizacao)
+        self.janela_menu.atualizar_abas(self.indice_atual)
 
-        self.rodape_widget = QWidget()
-        self.rodape_widget.hide()
-        rodape_layout = QHBoxLayout(self.rodape_widget)
-        rodape_layout.setContentsMargins(0, 0, 0, 10)
-        rodape_layout.setSpacing(6)
-        rodape_layout.addStretch()
+        self.timer_estado_voz = QTimer(self)
+        self.timer_estado_voz.timeout.connect(self._sincronizar_estado_holograma)
+        self.timer_estado_voz.start(110)
 
-        self.pontos = []
-        for i in range(len(PAGINAS)):
-            ponto = QFrame()
-            ponto.setCursor(Qt.CursorShape.PointingHandCursor)
-            ponto.mousePressEvent = lambda e, idx=i: self.ir_para_pagina(idx)
-            rodape_layout.addWidget(ponto)
-            self.pontos.append(ponto)
-        rodape_layout.addStretch()
+        self.timer_info_viva = QTimer(self)
+        self.timer_info_viva.timeout.connect(self._atualizar_info_dinamica)
+        self.timer_info_viva.start(1000)
 
-        layout_principal = QVBoxLayout(self.container)
-        layout_principal.setContentsMargins(0, 0, 0, 0)
-        layout_principal.setSpacing(0)
-        layout_principal.addWidget(self.header_widget)
-        layout_principal.addWidget(self.corpo_widget, 1)
-        layout_principal.addWidget(self.rodape_widget)
-
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(0, 0, 0, 0)
-        outer.addWidget(self.container)
-
-        self.anim = QPropertyAnimation(self, b"geometry")
-        self.anim.setDuration(220)
-        self.anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-
-        self.timer_hora = QTimer(self)
-        self.timer_hora.timeout.connect(self._atualizar_hora)
-        self.timer_hora.start(1000)
-        self._atualizar_hora()
-
-        self._atualizar_pontos()
-        self._posicionar_topo(LARGURA_COMPACTA, ALTURA_COMPACTA, animar=False)
+        _app_inst = QApplication.instance()
+        if _app_inst is not None:
+            _app_inst.aboutToQuit.connect(self._encerrar_janelas)
 
         self.verificador = VerificadorAtualizacao()
         self.verificador.atualizacao_encontrada.connect(self._ao_encontrar_atualizacao)
         self.verificador.sem_atualizacao.connect(self._ao_estar_atualizado)
         QTimer.singleShot(3000, self.verificador.iniciar)
+
+    def _encerrar_janelas(self):
+        self.holograma.parar()
+        self.janela_info.close()
+        self.janela_menu.close()
+        self.tela_bloqueio.encerrar_forca()
+
+    def closeEvent(self, event):
+        self._encerrar_janelas()
+        super().closeEvent(event)
+
+    def ativar_bloqueio(self):
+        if self.tela_bloqueio.isVisible():
+            self.tela_bloqueio.raise_()
+            return
+        if not _tem_senha_bloqueio():
+            self._abrir_aba_direta(9, "Defina uma senha de pelo menos 4 caracteres antes de ativar a trava.")
+            return
+        self._fechar_menu()
+        self._esconder_info()
+        self.holograma.definir_bloqueado(True)
+        self.tela_bloqueio.ativar()
+
+    def _centralizar_no_topo(self):
+        tela_geo = QApplication.primaryScreen().availableGeometry()
+        x = tela_geo.center().x() - self._largura_holo // 2
+        y = tela_geo.top() + 8
+        self.move(x, y)
+
+    def _posicionar_abaixo_do_holo(self, janela: QWidget, largura: int, altura: int):
+        tela_geo = QApplication.primaryScreen().availableGeometry()
+        holo_geo = self.geometry()
+        cx = holo_geo.center().x()
+        x = max(tela_geo.left() + 8, min(cx - largura // 2, tela_geo.right() - largura - 8))
+        y = min(holo_geo.bottom() + 6, tela_geo.bottom() - altura - 8)
+        janela.setGeometry(x, y, largura, altura)
+
+    def _mostrar_com_fade(self, janela: QWidget, anim: QPropertyAnimation):
+        if janela.isVisible():
+            janela.setWindowOpacity(1.0)
+            janela.raise_()
+            return
+        anim.stop()
+        janela.setWindowOpacity(0.0)
+        janela.show()
+        janela.raise_()
+        anim.setStartValue(0.0)
+        anim.setEndValue(1.0)
+        anim.start()
+
+    def _normalizar_texto(self, texto: str) -> str:
+        import unicodedata
+        base = unicodedata.normalize("NFKD", str(texto or ""))
+        return "".join(ch for ch in base if not unicodedata.combining(ch)).lower().strip()
+
+    def _rotear_intencao(self, pergunta: str = "", ferramenta: str = "", painel: str = "", aba: str = ""):
+        import re
+
+        aba_n = self._normalizar_texto(aba)
+        painel_n = self._normalizar_texto(painel)
+        ferr_n = self._normalizar_texto(ferramenta)
+        texto = self._normalizar_texto(f"{ferramenta} {pergunta}")
+
+        mapa_abas = {
+            "midia": 0, "musica": 0, "spotify": 0,
+            "clima": 1, "tempo": 1,
+            "foco": 2, "pomodoro": 2, "timer": 2,
+            "tarefa": 3, "tarefas": 3, "lembretes": 3,
+            "pc": 4, "meu pc": 4, "meu_pc": 4, "otimizacao": 4, "diagnostico": 4,
+            "brilho": 5, "tela": 5,
+            "app": 6, "apps": 6, "aplicativos": 6, "programas": 6,
+            "casa": 7, "hub": 7, "alexa": 7, "dispositivos": 7,
+            "olho": 8, "olho de deus": 8, "olho_de_deus": 8, "globo": 8,
+            "bloqueio": 9, "trava": 9, "lock": 9,
+            "sistema": 10, "config": 10, "atualizacao": 10, "api": 10, "voz": 10,
+            "agenda": 11, "calendario": 11, "relogio": 11, "hora": 11, "horario": 11, "data": 11,
+        }
+        if aba_n == "olho_3d":
+            return ("acao", "olho_3d")
+        if aba_n in ("localizacao", "local", "gps", "ip", "mapa"):
+            return ("acao", "localizacao")
+        if aba_n in mapa_abas:
+            return ("aba", mapa_abas[aba_n])
+
+        if painel_n in ("hora", "horario", "data", "calendario", "agenda", "relogio"):
+            return ("aba", 11)
+        if painel_n in ("localizacao", "local", "gps", "ip", "mapa"):
+            return ("acao", "localizacao")
+        if painel_n == "olho_3d":
+            return ("acao", "olho_3d")
+        if painel_n in mapa_abas:
+            return ("aba", mapa_abas[painel_n])
+
+        if ferr_n:
+            if any(k in ferr_n for k in ("bloquear", "travar", "lock_workstation", "lock_screen", "lock_pc")):
+                return ("acao", "bloquear")
+            if "olho" in ferr_n or "globo" in ferr_n:
+                return ("acao", "olho_3d")
+            if any(k in ferr_n for k in ("localiza", "endereco_ip", "gps")):
+                return ("acao", "localizacao")
+            if any(k in ferr_n for k in ("otimizar", "diagnosticar", "limpar_temporarios")):
+                return ("aba", 4)
+            if any(k in ferr_n for k in ("clima", "previsao", "chuva", "tempo_")):
+                return ("aba", 1)
+            if any(k in ferr_n for k in ("current_time", "hora", "horario", "data", "dia_da_semana", "dias_ate", "calend", "relog")):
+                return ("aba", 11)
+            if any(k in ferr_n for k in ("musica", "volume", "spotify", "midia")):
+                return ("aba", 0)
+            if any(k in ferr_n for k in ("app", "programa")):
+                return ("aba", 6)
+            if any(k in ferr_n for k in ("alexa", "aparelho", "casa", "hub")):
+                return ("aba", 7)
+            if any(k in ferr_n for k in ("tarefa", "lembrete", "agenda")):
+                return ("aba", 3)
+
+        if not texto:
+            return (None, None)
+
+        if (
+            any(k in texto for k in ("olho de deus", "mundo ao vivo", "globo 3d", "abre o globo", "abrir globo", "mostra o globo", "satelite", "estacao espacial"))
+            or re.search(r"iss", texto)
+        ):
+            return ("acao", "olho_3d")
+
+        if any(k in texto for k in ("localizacao", "onde estou", "onde eu estou", "minha cidade", "meu bairro", "meu endereco", "meu ip", "coordenada", "gps", "em que cidade", "em que bairro", "meu local")):
+            return ("acao", "localizacao")
+
+        regras = [
+            (("otimiz", "diagnost", "desempenho", "meu pc", "computador", "cpu", "processador", "memoria ram", "uso de ram", "disco", "ssd", "temperatura do pc", "temperatura da cpu", "lento", "travando", "gerenciador de tarefas", "limpar temporarios"), ("aba", 4)),
+            (("trava de bloqueio", "tela de bloqueio", "bloquear tela", "bloquear o pc", "menu de bloqueio", "trava stark"), ("aba", 9)),
+            (("controlador de casa", "smart home", "alexa", "luz da ", "lampada", "tomada", "ar condicionado", "aparelho", "hub casa"), ("aba", 7)),
+            (("meus apps", "lista de apps", "abrir app", "abrir programa", "gerenciar apps", "aplicativos"), ("aba", 6)),
+            (("foco", "pomodoro", "timer", "cronometro", "temporizador", "tempo de foco", "concentrar", "contagem"), ("aba", 2)),
+            (("brilho", "claridade", "escurecer tela", "clarear tela", "luz da tela"), ("aba", 5)),
+            (("tarefa", "lembrete", "afazer", "pendencia", "pendente", "o que tenho pra fazer"), ("aba", 3)),
+            (("musica", "midia", "spotify", "tocando", "pausar", "proxima musica", "musica anterior", "play", "pause"), ("aba", 0)),
+            (("clima", "previsao", "vai chover", "chuva", "temperatura", "umidade", "calor", "frio", "quantos graus", "tempo hoje", "tempo agora"), ("aba", 1)),
+            (("que hora", "qual a hora", "qual hora", "hora certa", "horario", "que dia", "dia e hoje", "dia de hoje", "qual o dia", "qual a data", "data de hoje", "dia da semana", "calendario", "relogio", "agenda"), ("aba", 11)),
+            (("atualiza", "nova versao", "chave api", "configuracao", "configurar api", "ativar voz", "parar voz"), ("aba", 10)),
+        ]
+        for chaves, destino in regras:
+            if any(k in texto for k in chaves):
+                return destino
+
+        if re.search(r"horas?", texto):
+            return ("aba", 11)
+
+        return (None, None)
+
+    def _refrescar_card_aba(self, indice: int):
+        try:
+            if indice == 1 and hasattr(self.janela_menu.card_clima, "atualizar_clima"):
+                self.janela_menu.card_clima.atualizar_clima()
+            elif indice == 3 and hasattr(self.janela_menu.card_tarefas, "_renderizar"):
+                self.janela_menu.card_tarefas._renderizar()
+            elif indice == 4 and hasattr(self.janela_menu.card_pc, "atualizar"):
+                self.janela_menu.card_pc.atualizar()
+            elif indice == 8:
+                self._buscar_localizacao_async()
+            elif indice == 9:
+                self.janela_menu.card_bloqueio.atualizar_status()
+        except Exception:
+            pass
+
+    def _abrir_aba_direta(self, indice: int, contexto: str = ""):
+        self._info_visivel = False
+        self._painel_dinamico = ""
+        self._info_expira_em = 0.0
+        self.janela_info.hide()
+
+        self.indice_atual = max(0, min(int(indice), len(PAGINAS) - 1))
+        self.stack.setCurrentIndex(self.indice_atual)
+        self.janela_menu.atualizar_abas(self.indice_atual)
+        self.janela_menu.definir_contexto(contexto)
+        self._refrescar_card_aba(self.indice_atual)
+        if self.indice_atual == 11 and hasattr(self.janela_menu, 'card_agenda'):
+            self.janela_menu.card_agenda.ir_para_hoje()
+
+        self.expandida = True
+        self._posicionar_abaixo_do_holo(
+            self.janela_menu,
+            self.janela_menu.width(),
+            self.janela_menu.height(),
+        )
+        self._mostrar_com_fade(self.janela_menu, self._anim_menu)
+
+    def _fechar_menu(self):
+        self.expandida = False
+        self._anim_menu.stop()
+        self.janela_menu.hide()
+
+    def _buscar_localizacao_async(self):
+        if self._buscando_loc:
+            return
+        self._buscando_loc = True
+
+        def _worker():
+            texto = "Nao foi possivel consultar a localizacao agora."
+            coords = None
+            try:
+                r = requests.get("https://ipapi.co/json/", timeout=5)
+                if r.status_code == 200:
+                    d = r.json()
+                    partes = [p for p in (d.get("city", ""), d.get("region", ""), d.get("country_name", "")) if p]
+                    local = ", ".join(partes) if partes else "Local desconhecido"
+                    ip = d.get("ip", "")
+                    lat = d.get("latitude")
+                    lon = d.get("longitude")
+                    if lat is not None and lon is not None:
+                        coords = (lat, lon)
+                    linha2 = f"IP: {ip}" if ip else ""
+                    if coords:
+                        linha2 = f"{linha2}  |  {lat}, {lon}" if linha2 else f"{lat}, {lon}"
+                    texto = f"{local}\n{linha2}".strip()
+                else:
+                    raise RuntimeError("fallback")
+            except Exception:
+                try:
+                    r2 = requests.get("http://ip-api.com/json/?lang=pt-BR", timeout=5)
+                    if r2.status_code == 200:
+                        d2 = r2.json()
+                        partes = [p for p in (d2.get("city", ""), d2.get("regionName", ""), d2.get("country", "")) if p]
+                        local = ", ".join(partes) if partes else "Local desconhecido"
+                        ip = d2.get("query", "")
+                        lat = d2.get("lat")
+                        lon = d2.get("lon")
+                        if lat is not None and lon is not None:
+                            coords = (lat, lon)
+                        texto = f"{local}\nIP: {ip}  |  {lat}, {lon}".strip()
+                except Exception:
+                    pass
+            finally:
+                self._buscando_loc = False
+            self._localizacao_pronta.emit("Localizacao", texto, coords)
+
+        threading.Thread(target=_worker, daemon=True, name="StarkGeoIP").start()
+
+    def _ao_receber_localizacao(self, titulo: str, texto: str, coords):
+        self.janela_menu.card_olho.atualizar_localizacao_texto(texto, coords)
+        if self._painel_dinamico == "localizacao" and self._info_visivel:
+            self.janela_info.atualizar_conteudo(self.holograma.estado_atual(), titulo, "", texto)
+            h_card = self.janela_info.altura_para_largura(self._largura_info)
+            self._posicionar_abaixo_do_holo(self.janela_info, self._largura_info, h_card)
+
+    def contextMenuEvent(self, event):
+        from PyQt6.QtWidgets import QMenu
+        menu = QMenu(self)
+        menu.setStyleSheet(
+            "QMenu { background-color: #071624; color: #E4F8FF; border: 1px solid rgba(0,229,255,0.45); padding: 4px; }"
+            "QMenu::item { padding: 6px 14px; border-radius: 6px; }"
+            "QMenu::item:selected { background-color: rgba(0,229,255,0.22); }"
+        )
+        proc = getattr(self.card_painel, "processo_voz", None)
+        voz_ligada = bool(proc is not None and proc.poll() is None)
+        a_voz = menu.addAction("Parar Voz" if voz_ligada else "Ativar Voz")
+
+        a_fixa = menu.addAction("Travar holograma no topo")
+        a_fixa.setCheckable(True)
+        a_fixa.setChecked(self._posicao_fixa)
+        a_cent = menu.addAction("Centralizar no topo")
+
+        menu.addSeparator()
+        a_sair = menu.addAction("Fechar Stark")
+
+        acao = menu.exec(event.globalPos())
+        if acao == a_voz:
+            self.card_painel.alternar_voz()
+        elif acao == a_fixa:
+            self._posicao_fixa = a_fixa.isChecked()
+            if self._posicao_fixa:
+                self._centralizar_no_topo()
+                if self.expandida:
+                    self._posicionar_abaixo_do_holo(self.janela_menu, self.janela_menu.width(), self.janela_menu.height())
+                elif self._info_visivel:
+                    self._posicionar_abaixo_do_holo(self.janela_info, self._largura_info, self.janela_info.height())
+        elif acao == a_cent:
+            self._posicao_fixa = True
+            self._centralizar_no_topo()
+            if self.expandida:
+                self._posicionar_abaixo_do_holo(self.janela_menu, self.janela_menu.width(), self.janela_menu.height())
+            elif self._info_visivel:
+                self._posicionar_abaixo_do_holo(self.janela_info, self._largura_info, self.janela_info.height())
+        elif acao == a_sair:
+            self._encerrar_janelas()
+            QApplication.quit()
+
+    def _executar_demo_animacoes(self):
+        import time
+        self._fechar_menu()
+        self._estado_demo_ate = time.monotonic() + 7.5
+        self._mostrar_info("ouvindo", "Microfone", "Que horas sao?", "Capturando sua voz...", ttl=2.6)
+        QTimer.singleShot(
+            2400,
+            lambda: self._mostrar_info("pensando", "Stark", "Que horas sao?", "Consultando o sistema...", ttl=2.6),
+        )
+        QTimer.singleShot(
+            4800,
+            lambda: self._mostrar_info(
+                "falando",
+                "Stark",
+                "Que horas sao?",
+                f"Agora sao {datetime.datetime.now().strftime('%H:%M')}!",
+                ttl=3.2,
+            ),
+        )
+
+    def _ao_arrastar_holograma(self, novo_x: int, novo_y: int):
+        if self._posicao_fixa:
+            return
+        tela_geo = QApplication.primaryScreen().availableGeometry()
+        x = max(tela_geo.left() + 4, min(novo_x, tela_geo.right() - self._largura_holo - 4))
+        y = max(tela_geo.top() + 4, min(novo_y, tela_geo.bottom() - self._altura_holo - 4))
+        self.move(x, y)
+        if self.expandida:
+            self._posicionar_abaixo_do_holo(self.janela_menu, self.janela_menu.width(), self.janela_menu.height())
+        elif self._info_visivel:
+            self._posicionar_abaixo_do_holo(self.janela_info, self._largura_info, self.janela_info.height())
+
+    def _mostrar_info(self, estado: str, titulo: str = "", pergunta: str = "", corpo: str = "", ttl: float = 8.0, painel: str = ""):
+        import time
+        self._fechar_menu()
+        self.holograma.definir_estado(estado)
+        self._painel_dinamico = painel
+
+        if painel == "hora" and not corpo:
+            agora = datetime.datetime.now()
+            corpo = agora.strftime("%H:%M:%S  |  %d/%m/%Y")
+        elif painel == "pc" and not corpo:
+            corpo = self._resumo_pc()
+        elif painel == "localizacao" and not corpo:
+            corpo = "Consultando localizacao aproximada..."
+            self._buscar_localizacao_async()
+
+        self.janela_info.atualizar_conteudo(self.holograma.estado_atual(), titulo, pergunta, corpo)
+        h_card = self.janela_info.altura_para_largura(self._largura_info)
+        self._posicionar_abaixo_do_holo(self.janela_info, self._largura_info, h_card)
+
+        self._info_visivel = True
+        self._info_expira_em = time.monotonic() + max(2.0, ttl) if ttl > 0 else 0.0
+        self._mostrar_com_fade(self.janela_info, self._anim_info)
+
+    def _resumo_pc(self) -> str:
+        try:
+            cpu = psutil.cpu_percent(interval=None)
+            ram = psutil.virtual_memory().percent
+            return f"CPU: {cpu:.0f}%   |   Memoria RAM: {ram:.0f}%"
+        except Exception:
+            return "Monitoramento indisponivel no momento."
+
+    def _atualizar_info_dinamica(self):
+        if not self._info_visivel or self.expandida or not self._painel_dinamico:
+            return
+        if self._painel_dinamico == "hora":
+            agora = datetime.datetime.now()
+            self.janela_info.atualizar_conteudo("ocioso", "Horario", "", agora.strftime("%H:%M:%S  |  %d/%m/%Y"))
+        elif self._painel_dinamico == "pc":
+            self.janela_info.atualizar_conteudo("ocioso", "Meu PC", "", self._resumo_pc())
+
+    def _esconder_info(self):
+        self._info_visivel = False
+        self._painel_dinamico = ""
+        self._info_expira_em = 0.0
+        self._anim_info.stop()
+        self.janela_info.hide()
+
+    def _ler_estado_externo(self):
+        import time
+        from PyQt6.QtCore import QTimer
+
+        if not self._estado_arquivo.exists():
+            return
+        try:
+            st = self._estado_arquivo.stat()
+            if st.st_mtime_ns == self._ultimo_mtime_ns:
+                return
+            self._ultimo_mtime_ns = st.st_mtime_ns
+            dados = json.loads(self._estado_arquivo.read_text(encoding="utf-8-sig"))
+            if not isinstance(dados, dict):
+                return
+        except Exception:
+            return
+
+        seq = dados.get("seq")
+        if seq is not None and seq == self._ultimo_seq:
+            return
+        if seq is not None:
+            self._ultimo_seq = seq
+
+        self._ultimo_ts_externo = time.monotonic()
+
+        # Controle explicito de bloqueio remoto (somente trava Stark)
+        bloq_seq = dados.get("bloqueio_seq")
+        idade_evt = (time.time() - float(dados.get("ts", 0) or 0)) if dados.get("ts") else 0.0
+        if bloq_seq is not None:
+            if bloq_seq != self._ultimo_bloqueio_seq:
+                self._ultimo_bloqueio_seq = bloq_seq
+                if idade_evt < 15.0:
+                    if dados.get("bloqueio") is True:
+                        self.ativar_bloqueio()
+                        return
+                    if dados.get("bloqueio") is False:
+                        self.tela_bloqueio.desbloquear_remoto()
+                        return
+        elif idade_evt < 15.0 and dados.get("bloqueio") is True:
+            self.ativar_bloqueio()
+            return
+        elif idade_evt < 15.0 and dados.get("bloqueio") is False:
+            self.tela_bloqueio.desbloquear_remoto()
+            return
+
+        estado = str(dados.get("estado", "ocioso"))
+        titulo = str(dados.get("titulo", "Stark"))
+        pergunta = str(dados.get("pergunta", ""))
+        resposta = str(dados.get("resposta", dados.get("conteudo", "")))
+        painel = str(dados.get("painel", ""))
+        aba = str(dados.get("aba", ""))
+        ferramenta = str(dados.get("ferramenta", dados.get("tool", "")))
+        ttl = float(dados.get("ttl", 9.0) or 9.0)
+
+        if "nivel" in dados:
+            try:
+                self.holograma.definir_nivel_audio(float(dados["nivel"]))
+            except Exception:
+                pass
+
+        self.holograma.definir_estado(estado)
+
+        rota_seq = dados.get("rota_seq")
+        chave_rota = f"{self._normalizar_texto(pergunta)}|{self._normalizar_texto(ferramenta)}|{self._normalizar_texto(painel)}|{self._normalizar_texto(aba)}"
+        agora_mono = time.monotonic()
+        if rota_seq is not None:
+            nova_rota = rota_seq != self._ultimo_rota_seq
+            if nova_rota:
+                self._ultimo_rota_seq = rota_seq
+        else:
+            ultima_chave = getattr(self, "_ultima_chave_rota", "")
+            ultimo_ts = getattr(self, "_ultima_ts_rota", 0.0)
+            proc_olho = getattr(self.janela_menu.card_olho, "_proc_olho", None)
+            olho_rodando = proc_olho is not None and proc_olho.poll() is None
+            repetido = (chave_rota == ultima_chave) and ((agora_mono - ultimo_ts) < 12.0) and (self.expandida or olho_rodando)
+            nova_rota = bool(chave_rota.strip("|")) and not repetido
+
+        if nova_rota:
+            tipo, alvo = self._rotear_intencao(pergunta, ferramenta, painel, aba)
+            if tipo is not None:
+                self._ultima_chave_rota = chave_rota
+                self._ultima_ts_rota = agora_mono
+            if tipo == "acao" and alvo == "bloquear":
+                self.ativar_bloqueio()
+                return
+            if tipo == "acao" and alvo == "olho_3d":
+                ctx = f"Voce: {pergunta.strip()}" if pergunta.strip() else "Abrindo Olho de Deus 3D..."
+                if resposta.strip():
+                    ctx += f"  —  {resposta.strip()}"
+                self._abrir_aba_direta(8, ctx)
+                QTimer.singleShot(140, self.janela_menu.card_olho.abrir_olho)
+                return
+            if tipo == "acao" and alvo == "localizacao":
+                ctx = f"Voce: {pergunta.strip()}" if pergunta.strip() else "Consultando localizacao..."
+                if resposta.strip():
+                    ctx += f"  —  {resposta.strip()}"
+                self._abrir_aba_direta(8, ctx)
+                self._buscar_localizacao_async()
+                return
+            if tipo == "aba":
+                ctx = f"Voce: {pergunta.strip()}" if pergunta.strip() else f"Modulo: {PAGINAS[alvo]}"
+                if resposta.strip():
+                    ctx += f"  —  {resposta.strip()}"
+                self._abrir_aba_direta(alvo, ctx)
+                return
+            if tipo == "info":
+                self._mostrar_info(estado, titulo or alvo.title(), pergunta, resposta, ttl=ttl, painel=alvo)
+                return
+
+        if self.expandida:
+            if resposta.strip() and pergunta.strip():
+                self.janela_menu.definir_contexto(f"Voce: {pergunta.strip()}  —  {resposta.strip()}")
+            elif resposta.strip():
+                self.janela_menu.definir_contexto(resposta.strip())
+            return
+
+        if pergunta or resposta:
+            self._mostrar_info(estado, titulo, pergunta, resposta, ttl=ttl)
+        elif estado in ("pensando", "falando", "respondendo"):
+            self._mostrar_info(estado, titulo, "", "", ttl=ttl)
+        elif estado in ("ocioso", "idle") and self._info_visivel:
+            self._info_expira_em = min(self._info_expira_em, time.monotonic() + 2.5)
+
+    def _sincronizar_estado_holograma(self):
+        import time
+        agora = time.monotonic()
+        proc = getattr(self.card_painel, "processo_voz", None)
+        ativa = bool(proc is not None and proc.poll() is None)
+        self.holograma.definir_voz_ativa(ativa)
+
+        if agora < self._estado_demo_ate:
+            return
+
+        self._ler_estado_externo()
+
+        if (agora - self._ultimo_ts_externo) >= 4.0:
+            if ativa:
+                falando_agora = (agora - self.holograma.ultima_fala_ts()) < 0.85
+                if falando_agora:
+                    self._estava_falando_mic = True
+                    self._pensando_ate_mic = agora + 2.6
+                    self.holograma.definir_estado("ouvindo")
+                elif self._estava_falando_mic and agora < self._pensando_ate_mic:
+                    self.holograma.definir_estado("pensando")
+                else:
+                    self._estava_falando_mic = False
+                    self.holograma.definir_estado("ouvindo")
+            else:
+                self._estava_falando_mic = False
+                if not self._info_visivel:
+                    self.holograma.definir_estado("ocioso")
+
+        if self._info_visivel and self._info_expira_em > 0.0 and agora >= self._info_expira_em:
+            self._esconder_info()
 
     def verificar_atualizacao_manual(self):
         self.card_painel.btn_checar_update.setEnabled(False)
@@ -1702,17 +4187,17 @@ class IlhaStarkV2(QWidget):
         self.card_painel.btn_checar_update.setEnabled(True)
         self.card_painel.btn_checar_update.setText("🔄 Atualizar")
 
-        msg = QMessageBox(self)
+        msg = QMessageBox(None)
         msg.setWindowTitle("Stark Atualizado")
-        msg.setText(f"Você já está usando a versão mais recente (v{VERSAO_ATUAL}).")
+        msg.setText(f"Voce ja esta usando a versao mais recente (v{VERSAO_ATUAL}).")
         msg.setIcon(QMessageBox.Icon.Information)
         msg.setStandardButtons(QMessageBox.StandardButton.Ok)
         msg.setWindowFlags(msg.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
         msg.setStyleSheet("""
-            QMessageBox { background-color: #18181B; border: 1px solid #3F3F46; }
+            QMessageBox { background-color: #0B1926; border: 1px solid #00E5FF; }
             QLabel { color: #FFFFFF; font-size: 12px; }
-            QPushButton { background-color: #27272A; color: #FFFFFF; padding: 6px 16px; border-radius: 6px; font-weight: bold; }
-            QPushButton:hover { background-color: #3F3F46; }
+            QPushButton { background-color: #163247; color: #FFFFFF; padding: 6px 16px; border-radius: 6px; font-weight: bold; }
+            QPushButton:hover { background-color: #1F4A68; }
         """)
         msg.exec()
 
@@ -1721,11 +4206,11 @@ class IlhaStarkV2(QWidget):
         self.card_painel.btn_checar_update.setText("🔄 Atualizar")
         self.card_painel.mostrar_atualizacao(versao_nova, url)
 
-        msg = QMessageBox(self)
-        msg.setWindowTitle("Atualização do Stark")
+        msg = QMessageBox(None)
+        msg.setWindowTitle("Atualizacao do Stark")
         msg.setText(
-            f"Nova versão disponível: {versao_nova}\n"
-            f"Você está usando a v{VERSAO_ATUAL}.\n\n"
+            f"Nova versao disponivel: {versao_nova}\n"
+            f"Voce esta usando a v{VERSAO_ATUAL}.\n\n"
             "Deseja baixar e instalar agora?"
         )
         msg.setIcon(QMessageBox.Icon.Information)
@@ -1733,71 +4218,29 @@ class IlhaStarkV2(QWidget):
         msg.setDefaultButton(QMessageBox.StandardButton.Yes)
         msg.setWindowFlags(msg.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
         msg.setStyleSheet("""
-            QMessageBox { background-color: #18181B; border: 1px solid #3F3F46; }
+            QMessageBox { background-color: #0B1926; border: 1px solid #00E5FF; }
             QLabel { color: #FFFFFF; font-size: 12px; }
-            QPushButton { background-color: #27272A; color: #FFFFFF; padding: 6px 16px; border-radius: 6px; font-weight: bold; }
-            QPushButton:hover { background-color: #3F3F46; }
+            QPushButton { background-color: #163247; color: #FFFFFF; padding: 6px 16px; border-radius: 6px; font-weight: bold; }
+            QPushButton:hover { background-color: #1F4A68; }
         """)
-        # Fechar no "X" retorna Rejected / No e NÃO fecha o Stark
         resp = msg.exec()
         if resp == QMessageBox.StandardButton.Yes:
             self.card_painel._baixar_e_instalar(versao_nova, url)
-
-    def _atualizar_hora(self):
-        self.lbl_hora.setText(datetime.datetime.now().strftime("%H:%M"))
-
-    def _posicionar_topo(self, w, h, animar=True):
-        tela = QApplication.primaryScreen().geometry()
-        x = (tela.width() - w) // 2
-        y = 12
-        destino = QRect(x, y, w, h)
-        if animar:
-            self.anim.stop()
-            self.anim.setStartValue(self.geometry())
-            self.anim.setEndValue(destino)
-            self.anim.start()
-        else:
-            self.setGeometry(destino)
-
-    def _atualizar_pontos(self):
-        for i, ponto in enumerate(self.pontos):
-            if i == self.indice_atual:
-                ponto.setFixedSize(20, 5)
-                ponto.setStyleSheet("background-color: #FFFFFF; border-radius: 2px;")
-            else:
-                ponto.setFixedSize(5, 5)
-                ponto.setStyleSheet("background-color: rgba(255, 255, 255, 0.25); border-radius: 2px;")
-        self.lbl_titulo.setText(PAGINAS[self.indice_atual])
 
     def mudar_pagina(self, delta):
         self.ir_para_pagina((self.indice_atual + delta) % len(PAGINAS))
 
     def ir_para_pagina(self, indice):
-        self.indice_atual = indice
-        self.stack.setCurrentIndex(indice)
-        self._atualizar_pontos()
+        self.indice_atual = max(0, min(indice, len(PAGINAS) - 1))
+        self.stack.setCurrentIndex(self.indice_atual)
+        self.janela_menu.atualizar_abas(self.indice_atual)
+        self._refrescar_card_aba(self.indice_atual)
 
     def alternar_expansao(self):
-        self.expandida = not self.expandida
         if self.expandida:
-            self.lbl_titulo.show()
-            self.corpo_widget.show()
-            self.rodape_widget.show()
-            self._posicionar_topo(LARGURA_EXPANDIDA, ALTURA_EXPANDIDA, animar=True)
+            self._fechar_menu()
         else:
-            self.lbl_titulo.hide()
-            self.corpo_widget.hide()
-            self.rodape_widget.hide()
-            self._posicionar_topo(LARGURA_COMPACTA, ALTURA_COMPACTA, animar=True)
-
-    def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton and event.position().y() <= ALTURA_COMPACTA:
-            self.alternar_expansao()
-        super().mousePressEvent(event)
-
-    def wheelEvent(self, event):
-        if self.expandida:
-            self.mudar_pagina(-1 if event.angleDelta().y() > 0 else 1)
+            self._abrir_aba_direta(self.indice_atual, "")
 
 
 if __name__ == "__main__":
