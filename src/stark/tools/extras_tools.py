@@ -1581,27 +1581,38 @@ class ExtrasTools:
                 cliente = self._fabrica_gemini()
             else:
                 from google import genai
+                from stark import visao_modelo as _vm_ex
                 from google.genai import types
 
                 cliente = genai.Client(
                     api_key=self._settings.api_key,
                     http_options=types.HttpOptions(
-                        timeout=20_000,
+                        timeout=_vm_ex.TIMEOUT_VISAO_MS,
                         retry_options=types.HttpRetryOptions(attempts=1),
                     ),
                 )
-            from google.genai import types as genai_types
+            import os
 
-            resposta = cliente.models.generate_content(
-                model=getattr(self._settings, "text_model", "gemini-3.5-flash-lite"),
-                contents=[
-                    genai_types.Part.from_bytes(data=conteudo, mime_type=mime),
-                    (
-                        "Descreva esta imagem em português do Brasil para uma pessoa "
-                        "que não pode vê-la: o que aparece, onde, cores principais e "
-                        "qualquer texto legível. Poucas frases, direto."
-                    ),
-                ],
+            from google.genai import types as genai_types
+            from stark import visao_modelo as _vm_ex
+
+            modelo_padrao = str(
+                getattr(self._settings, "text_model", "gemini-3.5-flash-lite") or "gemini-3.5-flash-lite"
+            ).strip()
+            conteudos_img = [
+                genai_types.Part.from_bytes(data=conteudo, mime_type=mime),
+                (
+                    "Descreva esta imagem em português do Brasil de forma objetiva: "
+                    "o que aparece, onde está cada item, cores principais e todo texto "
+                    "claramente legível (lido literalmente, sem adivinhar partes borradas)."
+                ),
+            ]
+            modelos_img = _vm_ex.cadeia_modelos(modelo_padrao, priorizar_precisao=False)
+            resposta, _mod_img = _vm_ex.gerar_conteudo_visao(
+                cliente,
+                conteudos_img,
+                modelos=modelos_img,
+                config_base={"temperature": 0.1},
             )
             texto = str(getattr(resposta, "text", "") or "").strip()
             return texto or "Não consegui descrever essa imagem agora, senhor."

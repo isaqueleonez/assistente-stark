@@ -5,14 +5,17 @@ import ctypes
 import hashlib
 import io
 import logging
+import os
 import sys
 import threading
 import time
 
 logger = logging.getLogger(__name__)
 
-# Troque para True se quiser que o Stark ja inicie olhando a tela o tempo todo.
-INICIAR_LIGADA = False
+# Sempre ativa por padrao; defina STARK_VISAO_SEMPRE_ATIVA=0 no .env para iniciar desligada.
+from stark.visao_modelo import env_visao as _env_visao
+
+INICIAR_LIGADA = _env_visao("STARK_VISAO_SEMPRE_ATIVA", "1").lower() not in {"0", "false", "nao", "off"}
 
 # False = monitor principal (texto mais nitido). Troque para True se usar 2+ monitores.
 TODOS_MONITORES = False
@@ -21,8 +24,11 @@ TODOS_MONITORES = False
 DESENHAR_GRADE = True
 DESENHAR_CURSOR = True
 
-LARGURA_MAX_PX = 1280
-QUALIDADE_JPEG = 78
+# 1920px = nitidez 1:1 em monitor Full HD (menus e botoes pequenos sem borrao).
+LARGURA_MAX_PX = 1920
+QUALIDADE_JPEG = 90
+# 0 = chroma 4:4:4 (evita borrao em texto colorido fino sobre fundo escuro).
+JPEG_SUBSAMPLING = 0
 INTERVALO_MIN_S = 1.0
 REENVIO_ESTATICO_S = 8.0
 
@@ -93,7 +99,7 @@ def _anotar_imagem(
     w, h = base.size
 
     if DESENHAR_GRADE:
-        fonte_grade = _carregar_fonte(12)
+        fonte_grade = _carregar_fonte(14)
         for p in range(10, 100, 10):
             cor_linha = (0, 220, 255, 85) if p == 50 else (0, 220, 255, 48)
             gx = int(round(w * (p / 100.0)))
@@ -129,7 +135,7 @@ def _anotar_imagem(
         draw.line([(px, py + 5), (px, py + r + 8)], fill=(255, 32, 80, 255), width=2)
         draw.ellipse([px - 2, py - 2, px + 2, py + 2], fill=(255, 32, 80, 255))
 
-        fonte_cur = _carregar_fonte(11)
+        fonte_cur = _carregar_fonte(13)
         tag = f"CURSOR {int(round(fx * 100))},{int(round(fy * 100))}%"
         bx = draw.textbbox((0, 0), tag, font=fonte_cur)
         tw, th = bx[2] - bx[0], bx[3] - bx[1]
@@ -196,7 +202,7 @@ class FonteTela:
             img = _anotar_imagem(img, cursor_xy, orig_w, orig_h)
 
             buf = io.BytesIO()
-            img.save(buf, format="JPEG", quality=QUALIDADE_JPEG)
+            img.save(buf, format="JPEG", quality=QUALIDADE_JPEG, subsampling=JPEG_SUBSAMPLING)
             dados = buf.getvalue()
         except Exception:
             logger.debug("falha ao capturar quadro da tela", exc_info=True)

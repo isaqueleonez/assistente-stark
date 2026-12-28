@@ -49,10 +49,12 @@ _MISSING_KEY_MESSAGE = (
 )
 
 LOG_NOME = "stark.log"
+RENDER_URL_PADRAO = "https://stark-ai-4o27.onrender.com"
 
 __all__ = [
     "PROJECT_ROOT",
     "ConfigError",
+    "RENDER_URL_PADRAO",
     "Settings",
     "congelado",
     "pasta_logs",
@@ -132,6 +134,7 @@ _SEGREDOS: frozenset[str] = frozenset(
         "OPENAI_API_KEY",
         "ANTHROPIC_API_KEY",
         "EMAIL_SENHA_APP",
+        "STARK_RENDER_TOKEN",
     }
 )
 
@@ -272,6 +275,11 @@ class Settings:
     delete_timeout_s: float = 120.0
     project_root: Path = field(default_factory=raiz_projeto)
     log_file: Path = field(default_factory=_log_padrao)
+    # Modo de IA: "api" (chave direta do Gemini, padrao) ou "render" (servidor Render).
+    modo_ia: str = "api"
+    render_url: str = ""
+    render_token: str = field(default="", repr=False)
+    render_timeout_s: float = 60.0
     # De onde veio a GEMINI_API_KEY: "ambiente", "projeto", "usuario" ou "" (sem chave).
     api_key_source: str = ""
 
@@ -308,8 +316,21 @@ class Settings:
 
         fontes = _fontes(env_file, env_usuario)
         prefs = preferencias.carregar(preferencias_arquivo)
+        modo_ia_bruto = fontes.valor("STARK_MODO_IA", "api").lower()
+        modo_ia = modo_ia_bruto if modo_ia_bruto in ("api", "render") else "api"
+        render_url = fontes.valor("STARK_RENDER_URL").strip("\"'").rstrip("/")
+        if render_url.lower().endswith("/index.html"):
+            render_url = render_url[: -len("/index.html")].rstrip("/")
+        if modo_ia == "render" and not render_url:
+            render_url = RENDER_URL_PADRAO
+        render_token = fontes.valor("STARK_RENDER_TOKEN")
+        render_timeout_s = fontes.decimal(
+            "STARK_RENDER_TIMEOUT_S", cls.render_timeout_s, 5.0, 180.0
+        )
+
         api_key, origem = fontes.origem("GEMINI_API_KEY")
-        if not api_key and exigir_chave:
+        usa_render = modo_ia == "render" and bool(render_url)
+        if not api_key and not usa_render and exigir_chave:
             raise ConfigError(_MISSING_KEY_MESSAGE)
 
         perfil_salvo = prefs.get(preferencias.CHAVE_PERFIL_VOZ)
@@ -400,6 +421,10 @@ class Settings:
             ),
             log_detalhado=fontes.valor("JARVIS_LOG_DETALHADO", "" if congelado() else "1")
             in ("1", "true", "sim", "on"),
+            modo_ia=modo_ia,
+            render_url=render_url,
+            render_token=render_token,
+            render_timeout_s=render_timeout_s,
             api_key_source=origem,
         )
 
@@ -407,6 +432,16 @@ class Settings:
     def has_api_key(self) -> bool:
         """True quando existe uma GEMINI_API_KEY (de qualquer fonte)."""
         return bool(self.api_key)
+
+    @property
+    def uses_render(self) -> bool:
+        """True quando o modo selecionado e o servidor Render com URL."""
+        return self.modo_ia == "render" and bool(self.render_url)
+
+    @property
+    def ia_configurada(self) -> bool:
+        """True quando ha GEMINI_API_KEY ou modo Render configurado."""
+        return self.has_api_key or self.uses_render
 
     @property
     def elevenlabs_configurado(self) -> bool:

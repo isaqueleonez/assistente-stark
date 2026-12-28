@@ -99,6 +99,11 @@ def _com_permissao(
         if not permissoes.permitido(nome, _ler_permissoes(fonte)):
             logger.info("ferramenta bloqueada pelas permissoes: %s", nome)
             return permissoes.mensagem_bloqueio(nome)
+        from stark import emergencia
+
+        if emergencia.ferramenta_bloqueada(nome):
+            logger.warning("ferramenta barrada por emergencia (Esc 2x): %s", nome)
+            return emergencia.MSG_ABORTADO
         return func(*args, **kwargs)
 
     return checar
@@ -183,6 +188,9 @@ class ToolRegistry:
                 self._tools[name] = _com_permissao(
                     name, safe_tool(getattr(provider, name)), self._permissoes_atuais
                 )
+        from stark import emergencia
+
+        emergencia.iniciar_monitor()
         logger.info("ferramentas registradas: %s", ", ".join(self._tools))
 
     def _outros_drives(self) -> bool:

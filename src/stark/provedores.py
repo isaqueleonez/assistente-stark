@@ -45,6 +45,14 @@ PROVEDORES: dict[str, dict[str, Any]] = {
         "onde_pegar": "Google AI Studio (aistudio.google.com/apikey)",
         "precisa_chave": True,
     },
+    "render": {
+        "nome": "Servidor Render (central)",
+        "tipo": "gratis",
+        "modelo_padrao": "POST /conversar",
+        "descricao": "Usa o seu servidor central no Render, sem chave do Google no PC.",
+        "onde_pegar": "STARK_RENDER_URL (padrão já embutido no Stark).",
+        "precisa_chave": False,
+    },
     "groq": {
         "nome": "Groq",
         "tipo": "gratis",
@@ -101,6 +109,7 @@ def _chave(settings: Settings, provedor: str) -> str:
     """A chave guardada para o provedor ("" se nao tem / nao precisa)."""
     return {
         "gemini": settings.api_key,
+        "render": settings.render_token,
         "groq": settings.groq_api_key,
         "openrouter": settings.openrouter_api_key,
         "openai": settings.openai_api_key,
@@ -113,6 +122,8 @@ def chave_configurada(settings: Settings, provedor: str) -> bool:
     dados = PROVEDORES.get(provedor)
     if dados is None:
         return False
+    if provedor == "render":
+        return bool(_render_url(settings))
     if not dados["precisa_chave"]:
         return True
     return bool(_chave(settings, provedor).strip())
@@ -229,6 +240,44 @@ def _gerar_anthropic(
     return texto or None
 
 
+def _render_url(settings: Settings) -> str:
+    """URL base efetiva do servidor Render (usa a padrao se vazia)."""
+    from stark.render_client import RENDER_URL_PADRAO
+
+    return (settings.render_url or "").strip() or RENDER_URL_PADRAO
+
+
+def _gerar_render(
+    settings: Settings, prompt: str, transporte: httpx.BaseTransport | None = None
+) -> str | None:
+    """Servidor Render: POST /conversar reaproveitando render_client."""
+    from stark.render_client import RENDER_TIMEOUT_S, enviar_mensagem_render
+
+    url_base = _render_url(settings)
+    timeout_s = settings.render_timeout_s or RENDER_TIMEOUT_S
+    try:
+        if transporte is not None:
+            with httpx.Client(transport=transporte, timeout=timeout_s) as cliente:
+                return enviar_mensagem_render(
+                    prompt,
+                    url_base,
+                    origem="pc",
+                    token=settings.render_token,
+                    timeout_s=timeout_s,
+                    cliente=cliente,
+                )
+        return enviar_mensagem_render(
+            prompt,
+            url_base,
+            origem="pc",
+            token=settings.render_token,
+            timeout_s=timeout_s,
+        )
+    except Exception as erro:  # noqa: BLE001 - provedor nunca levanta; sem logar prompt/token
+        logger.warning("provedor render falhou (%s)", type(erro).__name__)
+        return None
+
+
 def _gerar_um(
     settings: Settings,
     provedor: str,
@@ -238,6 +287,8 @@ def _gerar_um(
     """Gera com UM provedor, sem reserva (usado no teste e na tentativa principal)."""
     if provedor == "gemini":
         return _gerar_gemini(settings, prompt, _modelo(settings, "gemini"))
+    if provedor == "render":
+        return _gerar_render(settings, prompt, transporte)
     if provedor in _BASES_OPENAI:
         return _gerar_compativel_openai(settings, provedor, prompt, transporte)
     if provedor == "anthropic":
@@ -256,6 +307,8 @@ def gerar_texto(
     (``httpx.MockTransport``); o Gemini usa o cliente do Google, nao o httpx.
     """
     provedor = settings.provedor_texto if settings.provedor_texto in PROVEDORES else "gemini"
+    if settings.uses_render and provedor == "gemini":
+        provedor = "render"
     texto = _gerar_um(settings, provedor, prompt, transporte)
     if texto is None and provedor != "gemini":
         logger.info("provedor %s falhou; tentando o Gemini (gratis)", provedor)
@@ -278,6 +331,12 @@ def testar_provedor(
             return False, (
                 "Não consegui falar com o Ollama, senhor. Confira se ele está "
                 "aberto e se o modelo já foi baixado."
+            )
+        if provedor == "render":
+            return False, (
+                "Não consegui falar com o servidor no Render, senhor. Confira "
+                "STARK_RENDER_URL, STARK_RENDER_TOKEN (se houver) e a internet "
+                "(ele pode estar acordando)."
             )
         return False, (
             f"Não consegui falar com o {nome}, senhor. Confira a chave, o modelo e a internet."

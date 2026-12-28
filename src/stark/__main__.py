@@ -88,6 +88,14 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    import sys as _sys
+
+    _cli_args = list(argv) if argv is not None else _sys.argv[1:]
+    if _cli_args and _cli_args[0] in ("doctor", "--doctor"):
+        from stark.doctor import cli as _doctor_cli
+
+        return int(_doctor_cli(_cli_args[1:]))
+
     from stark.atualizador import aplicar_atualizacao_pendente
     aplicar_atualizacao_pendente()
     """Ponto de entrada da CLI.
@@ -119,6 +127,28 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
 
         # Imports tardios: so carregam SDK/pyaudio depois que a configuracao foi validada.
+        if args.modo == "texto" and settings.uses_render:
+            from stark.holo_bridge import criar_observador_holo
+            from stark.render_client import RenderTextAssistant
+            from stark.tools import ToolRegistry
+
+            registry = ToolRegistry(settings)
+            RenderTextAssistant(
+                settings,
+                registry=registry,
+                observer=criar_observador_holo(),
+            ).run()
+            return 0
+
+        if args.modo == "voz" and settings.uses_render:
+            _tell_user(
+                "O modo Render usa a rota de texto (POST /conversar) e não transmite "
+                "áudio em tempo real (Gemini Live). Use 'stark --modo texto' para "
+                "conversar pelo Render ou troque STARK_MODO_IA para 'api' na "
+                "configuração da Ilha Stark para usar o modo voz."
+            )
+            return 1
+
         from stark.tools import ToolRegistry
 
         registry = ToolRegistry(settings)
@@ -128,7 +158,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             TextAssistant(settings, registry).run()
         else:
             from stark.assistants.live_assistant import LiveAssistant
-
             from stark.holo_bridge import criar_observador_holo
 
             asyncio.run(LiveAssistant(settings, registry, observer=criar_observador_holo()).run())

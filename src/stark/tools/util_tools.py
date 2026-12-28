@@ -652,27 +652,41 @@ class UtilTools:
                 cliente = self._fabrica_gemini()
             else:
                 from google import genai
+                from stark import visao_modelo as _vm_dt
                 from google.genai import types
 
                 cliente = genai.Client(
                     api_key=self._settings.api_key,
                     http_options=types.HttpOptions(
-                        timeout=15_000,
+                        timeout=_vm_dt.TIMEOUT_VISAO_MS,
                         retry_options=types.HttpRetryOptions(attempts=1),
                     ),
                 )
-            from google.genai import types as genai_types
+            import os
 
-            resposta = cliente.models.generate_content(
-                model=getattr(self._settings, "text_model", "gemini-3.5-flash-lite"),
-                contents=[
-                    genai_types.Part.from_bytes(data=png, mime_type="image/png"),
-                    (
-                        "Descreva em português do Brasil, em poucas frases, o que está "
-                        "na tela do computador: qual programa/site está aberto e o "
-                        "conteúdo principal. Seja curto e direto."
-                    ),
-                ],
+            from google.genai import types as genai_types
+            from stark import visao_modelo as _vm_dt
+
+            modelo_padrao = str(
+                getattr(self._settings, "text_model", "gemini-3.5-flash-lite") or "gemini-3.5-flash-lite"
+            ).strip()
+            prompt_tela = (
+                "Descreva em português do Brasil, em poucas frases objetivas, o que está "
+                "visível na tela: programa/site em primeiro plano, conteúdo principal e "
+                "os textos, botões ou abas relevantes lidos literalmente. "
+                "Não invente nomes nem suponha o que está ilegível; se algum texto estiver "
+                "pequeno ou borrado demais, diga que não dá para ler com certeza."
+            )
+            conteudos_tela = [
+                genai_types.Part.from_bytes(data=png, mime_type="image/png"),
+                prompt_tela,
+            ]
+            modelos_tela = _vm_dt.cadeia_modelos(modelo_padrao, priorizar_precisao=False)
+            resposta, _mod_tela = _vm_dt.gerar_conteudo_visao(
+                cliente,
+                conteudos_tela,
+                modelos=modelos_tela,
+                config_base={"temperature": 0.1},
             )
             texto = str(getattr(resposta, "text", "") or "").strip()
             return texto or MSG_TELA_FALHOU
@@ -738,7 +752,7 @@ class UtilTools:
         visao_tela.fonte_tela.desligar()
         return "Visao continua da tela desligada."
 
-    def apontar_na_tela(self, alvo: str, clicar: bool = False) -> str:
+    def apontar_na_tela(self, alvo: str, clicar: bool = False, dry_run: bool = False) -> str:
         """Encontra um texto, botao, icone ou link visivel na tela e move o mouse direto nele.
 
         Use SEMPRE que o usuario pedir para colocar o mouse ou clicar em um elemento
@@ -747,10 +761,117 @@ class UtilTools:
         Args:
             alvo: nome ou descricao curta do elemento visivel na tela.
             clicar: True para clicar com o botao esquerdo apos mover.
+            dry_run: True para destacar visualmente o alvo sem mover o mouse nem clicar.
         """
+        import os as _os_emg
+
+        from stark import emergencia as _emergencia
+        from stark import visao_modelo as _vm
+
+        _seq_emg = _emergencia.versao_disparo()
         descricao = str(alvo or "").strip()
         if not descricao:
             return "Senhor, diga qual texto, botao ou icone devo procurar na tela."
+        # Atalho nativo opcional: Windows UI Automation (precisao de pixel, zero cota).
+        # Ativa so se 'uiautomation' estiver instalado, nao desativado via STARK_UIA=0,
+        # e houver match unico e exato na janela em primeiro plano.
+        if _vm.env_visao("STARK_UIA", "1").strip().lower() not in {"0", "false", "nao", "off"}:
+            try:
+                import re as _re_uia
+                import time as _time_uia
+                import unicodedata as _ud_uia
+                import uiautomation as _uia  # type: ignore[import-not-found]
+                from stark.os_integration import entrada as _ent_uia
+
+                def _norm_uia(s: str) -> str:
+                    sem = "".join(
+                        c for c in _ud_uia.normalize("NFKD", s) if not _ud_uia.combining(c)
+                    )
+                    s_limpo = _re_uia.sub(r"\s+", " ", sem.strip().lower())
+                    return _re_uia.sub(
+                        r"^(?:botao|icone|aba|link|menu|opcao|item)\s+(?:de\s+|do\s+|da\s+)?",
+                        "",
+                        s_limpo,
+                    ).strip()
+
+                _alvo_norm = _norm_uia(descricao)
+                _tela_uia = _ent_uia.tamanho_tela() or (1920, 1080)
+                _tw, _th = _tela_uia
+                _limite_t = _time_uia.monotonic() + 0.8
+                _matches_uia: list[tuple[int, int, int, int, str]] = []
+
+                with _uia.UIAutomationInitializerInThread():
+                    _fg = _uia.GetForegroundControl()
+                    if _fg is not None and _alvo_norm:
+                        _pilha: list[tuple[Any, int]] = [(_fg, 0)]
+                        while _pilha and _time_uia.monotonic() < _limite_t:
+                            _ctrl, _prof = _pilha.pop()
+                            if _prof > 10:
+                                continue
+                            try:
+                                _nome_c = str(_ctrl.Name or "").strip()
+                                if _nome_c and _norm_uia(_nome_c) == _alvo_norm:
+                                    if not getattr(_ctrl, "IsOffscreen", False):
+                                        _rc = _ctrl.BoundingRectangle
+                                        _l, _t, _r, _b = int(_rc.left), int(_rc.top), int(_rc.right), int(_rc.bottom)
+                                        _w, _h = _r - _l, _b - _t
+                                        if (
+                                            _w >= 4
+                                            and _h >= 4
+                                            and not (_w > _tw * 0.75 and _h > _th * 0.75)
+                                            and _r > 0
+                                            and _b > 0
+                                            and _l < _tw
+                                            and _t < _th
+                                        ):
+                                            _matches_uia.append((max(0, _l), max(0, _t), min(_tw, _r), min(_th, _b), _nome_c))
+                                            if len(_matches_uia) > 1:
+                                                break
+                                if _prof < 10:
+                                    for _filho in _ctrl.GetChildren():
+                                        _pilha.append((_filho, _prof + 1))
+                            except Exception:
+                                continue
+
+                if len(_matches_uia) == 1:
+                    _ul, _ut, _ur, _ub, _unome = _matches_uia[0]
+                    _ucx = int(round((_ul + _ur) / 2.0))
+                    _ucy = int(round((_ut + _ub) / 2.0))
+                    _dry_uia = bool(dry_run) or (
+                        _vm.env_visao("STARK_DRY_RUN", "").strip().lower() in {"1", "true", "sim", "on"}
+                    )
+                    if _emergencia.foi_abortado_desde(_seq_emg):
+                        return _emergencia.MSG_ABORTADO
+                    if _dry_uia:
+                        from stark import overlay_dryrun as _ov_uia
+
+                        _ok_ov = _ov_uia.mostrar_alvo(
+                            _ul, _ut, _ur, _ub, _ucx, _ucy, f"[UIA] {_unome}", duracao_s=3.5, cor="#00F0FF"
+                        )
+                        _nota_ov = "e destacado na tela" if _ok_ov else "(overlay indisponivel)"
+                        return f"[DRY RUN/UIA] '{_unome}' exato em ({_ucx}, {_ucy}) {_nota_ov}. Nenhum clique executado."
+                    if not _ent_uia.mover_mouse(_ucx, _ucy):
+                        return "Senhor, encontrei o controle nativo, mas nao consegui mover o mouse."
+                    if clicar:
+                        _time_uia.sleep(0.06)
+                        if _emergencia.foi_abortado_desde(_seq_emg):
+                            return _emergencia.MSG_ABORTADO
+                        _ent_uia.clicar("esquerdo", False)
+                    try:
+                        from stark import visao_tela as _vt_uia
+
+                        _vt_uia.fonte_tela.pedir_novo_quadro()
+                    except Exception:
+                        pass
+                    _acao_u = "cliquei" if clicar else "posicionei o mouse"
+                    _pxu = (_ucx / max(_tw - 1, 1)) * 100.0
+                    _pyu = (_ucy / max(_th - 1, 1)) * 100.0
+                    return f"Pronto, senhor, {_acao_u} em '{_unome}' via UIA ({_pxu:.1f},{_pyu:.1f}%)."
+            except ImportError:
+                pass
+            except Exception:
+                logger.debug("atalho UIAutomation ignorado; seguindo para visao", exc_info=True)
+
         if not str(getattr(self._settings, "api_key", "") or "").strip():
             return "Senhor, falta a chave GEMINI_API_KEY para localizar itens na tela."
 
@@ -766,10 +887,24 @@ class UtilTools:
 
             from stark.os_integration import entrada as entrada_windows
 
+            import os
+
+            from PIL import Image
+
             rgb = imagem.convert("RGB") if imagem.mode != "RGB" else imagem
-            buf = io.BytesIO()
-            rgb.save(buf, format="JPEG", quality=88)
-            jpg = buf.getvalue()
+            orig_w, orig_h = rgb.size
+
+            def _codificar_img(img_alvo: Any) -> tuple[bytes, str]:
+                b_png = io.BytesIO()
+                img_alvo.save(b_png, format="PNG")
+                raw_png = b_png.getvalue()
+                if len(raw_png) <= 3_000_000:
+                    return raw_png, "image/png"
+                b_jpg = io.BytesIO()
+                img_alvo.save(b_jpg, format="JPEG", quality=92, subsampling=0)
+                return b_jpg.getvalue(), "image/jpeg"
+
+            img_bytes, img_mime = _codificar_img(rgb)
 
             if self._fabrica_gemini is not None:
                 cliente = self._fabrica_gemini()
@@ -780,54 +915,261 @@ class UtilTools:
                 cliente = genai.Client(
                     api_key=self._settings.api_key,
                     http_options=types.HttpOptions(
-                        timeout=15_000,
+                        timeout=_vm.TIMEOUT_VISAO_MS,
                         retry_options=types.HttpRetryOptions(attempts=1),
                     ),
                 )
             from google.genai import types as genai_types
 
-            prompt = (
-                f'Localize na imagem da tela o elemento, texto, link ou botao: "{descricao}". '
-                "Se houver mais de um parecido, escolha o mais provavel e visivel. "
-                "Responda APENAS um JSON no formato: "
-                '{"achou": true, "box_2d": [ymin, xmin, ymax, xmax], "label": "texto lido"} '
-                "onde box_2d usa coordenadas inteiras normalizadas de 0 a 1000 "
-                "(0,0 = canto superior esquerdo; 1000,1000 = canto inferior direito). "
-                'Se nao estiver visivel, responda: {"achou": false, "box_2d": [], "label": ""}.'
-            )
-            resposta = cliente.models.generate_content(
-                model=getattr(self._settings, "text_model", "gemini-3.5-flash-lite"),
-                contents=[
-                    genai_types.Part.from_bytes(data=jpg, mime_type="image/jpeg"),
-                    prompt,
-                ],
-                config=genai_types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    temperature=0.0,
-                ),
-            )
-            bruto = str(getattr(resposta, "text", "") or "").strip()
-            bruto = re.sub(r"^```(?:json)?\s*|\s*```$", "", bruto, flags=re.I | re.S).strip()
-            m_json = re.search(r"\{[\s\S]*\}", bruto)
-            dados = json.loads(m_json.group(0) if m_json else bruto)
+            modelo_padrao = str(
+                getattr(self._settings, "text_model", "gemini-3.5-flash-lite") or "gemini-3.5-flash-lite"
+            ).strip()
+            modelos_rapidos = _vm.cadeia_modelos(modelo_padrao, priorizar_precisao=False)
+            modelos_precisos = _vm.cadeia_modelos(modelo_padrao, priorizar_precisao=True)
 
-            box = dados.get("box_2d") if isinstance(dados, dict) else None
-            if not isinstance(dados, dict) or not dados.get("achou") or not isinstance(box, list) or len(box) != 4:
+            def _ler_json(resp: Any) -> dict[str, Any]:
+                txt = str(getattr(resp, "text", "") or "").strip()
+                txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.I | re.S).strip()
+                m_j = re.search(r"\{[\s\S]*\}", txt)
+                parsed = json.loads(m_j.group(0) if m_j else txt)
+                return parsed if isinstance(parsed, dict) else {}
+
+            def _conf_num(obj: dict[str, Any]) -> float | None:
+                val = obj.get("confianca")
+                if val is None or isinstance(val, bool):
+                    return None
+                try:
+                    bruto_c = str(val).replace("%", "").strip()
+                    num = float(bruto_c)
+                    if 0.0 <= num <= 1.0 and "." in bruto_c:
+                        num *= 100.0
+                    return max(0.0, min(100.0, num))
+                except (TypeError, ValueError):
+                    return None
+
+            def _box_valida(obj: dict[str, Any]) -> tuple[float, float, float, float] | None:
+                if not isinstance(obj, dict) or not obj.get("achou"):
+                    return None
+                bx = obj.get("box_2d")
+                if not isinstance(bx, list) or len(bx) != 4:
+                    return None
+                try:
+                    y0, x0, y1, x1 = (float(v) for v in bx)
+                except (TypeError, ValueError):
+                    return None
+                if not (0.0 <= y0 <= y1 <= 1000.0 and 0.0 <= x0 <= x1 <= 1000.0):
+                    return None
+                return (y0, x0, y1, x1)
+
+            def _box_absurda(bx: tuple[float, float, float, float]) -> bool:
+                return ((bx[3] - bx[1]) / 10.0) > 75.0 and ((bx[2] - bx[0]) / 10.0) > 75.0
+
+            def _chamar_loc(payload: bytes, mime: str, prompt_txt: str, lista_modelos: list[str]) -> tuple[dict[str, Any], str]:
+                conteudos = [genai_types.Part.from_bytes(data=payload, mime_type=mime), prompt_txt]
+                resp, mod_ok = _vm.gerar_conteudo_visao(
+                    cliente,
+                    conteudos,
+                    modelos=lista_modelos,
+                    config_base={"response_mime_type": "application/json", "temperature": 0.0},
+                )
+                return _ler_json(resp), mod_ok
+
+            prompt_p1 = (
+                f'Localize na tela o elemento clicável exato (texto, botão, aba, ícone ou link): "{descricao}". '
+                "Regras obrigatórias:\n"
+                "1. Só marque achou=true se o texto ou ícone realmente corresponder ao pedido e estiver visível.\n"
+                "2. Não invente nem chute se estiver ilegível.\n"
+                "3. O box_2d deve abraçar APENAS o texto/botão/ícone clicável em si (não o card nem a janela inteira).\n"
+                'Responda APENAS JSON: {"achou": true, "box_2d": [ymin, xmin, ymax, xmax], "label": "texto literal lido", "confianca": 0-100} '
+                "com inteiros de 0 a 1000 (0,0 = topo esquerdo; 1000,1000 = base direita). "
+                'Se não estiver claramente visível, responda: {"achou": false, "box_2d": [], "label": "", "confianca": 0}.'
+            )
+            dados, _mod_final = _chamar_loc(img_bytes, img_mime, prompt_p1, modelos_rapidos)
+            box_p1 = _box_valida(dados)
+            conf_p1 = _conf_num(dados)
+
+            # Escalonamento automatico: se o modelo rapido nao achou, trouxe area gigante
+            # ou veio com confianca < 80%, confirma com os modelos de 0.2px (3.5-flash / 3.6-flash).
+            escalar_para = [m for m in modelos_precisos if m != _mod_final and m != "gemini-3.5-flash-lite"]
+            if escalar_para and (
+                box_p1 is None
+                or _box_absurda(box_p1)
+                or (conf_p1 is not None and conf_p1 < 80.0)
+            ):
+                try:
+                    d_esc, mod_esc = _chamar_loc(img_bytes, img_mime, prompt_p1, escalar_para)
+                    box_esc = _box_valida(d_esc)
+                    if box_esc is not None and not _box_absurda(box_esc):
+                        c_esc = _conf_num(d_esc)
+                        adotar = (
+                            box_p1 is None
+                            or _box_absurda(box_p1)
+                            or c_esc is None
+                            or conf_p1 is None
+                            or c_esc >= conf_p1
+                        )
+                        if adotar:
+                            dados = d_esc
+                            box_p1 = box_esc
+                            _mod_final = mod_esc
+                except Exception:
+                    logger.debug("escalonamento P1 falhou; mantendo resultado inicial", exc_info=True)
+
+            if box_p1 is None:
                 return f"Senhor, nao encontrei '{descricao}' visivel na tela agora."
 
-            ymin, xmin, ymax, xmax = (float(v) for v in box)
-            if not (0.0 <= ymin <= ymax <= 1000.0 and 0.0 <= xmin <= xmax <= 1000.0):
-                return f"Senhor, as coordenadas retornadas para '{descricao}' vieram invalidas."
+            ymin, xmin, ymax, xmax = box_p1
+
+            # Passagem 2: recorte com zoom ao redor da deteccao para refinar o centro.
+            if orig_w > 0 and orig_h > 0:
+                p_left = int(round((xmin / 1000.0) * orig_w))
+                p_top = int(round((ymin / 1000.0) * orig_h))
+                p_right = int(round((xmax / 1000.0) * orig_w))
+                p_bottom = int(round((ymax / 1000.0) * orig_h))
+                bw = max(1, p_right - p_left)
+                bh = max(1, p_bottom - p_top)
+                if bw < orig_w * 0.7 or bh < orig_h * 0.7:
+                    pad_x = max(int(bw * 1.2), 180)
+                    pad_y = max(int(bh * 1.5), 140)
+                    c_left = max(0, p_left - pad_x)
+                    c_top = max(0, p_top - pad_y)
+                    c_right = min(orig_w, p_right + pad_x)
+                    c_bottom = min(orig_h, p_bottom + pad_y)
+                    cw = c_right - c_left
+                    ch = c_bottom - c_top
+                    if cw >= 40 and ch >= 30:
+                        try:
+                            recorte = rgb.crop((c_left, c_top, c_right, c_bottom))
+                            fator = min(2.5, 960.0 / float(cw))
+                            if fator > 1.15:
+                                recorte_env = recorte.resize(
+                                    (max(1, int(round(cw * fator))), max(1, int(round(ch * fator)))),
+                                    Image.Resampling.LANCZOS,
+                                )
+                            else:
+                                recorte_env = recorte
+                            crop_bytes, crop_mime = _codificar_img(recorte_env)
+                            prompt_p2 = (
+                                f'Este é um recorte ampliado da tela. Confirme se existe aqui o elemento clicável exato: "{descricao}". '
+                                "Se ele NÃO corresponder de fato ao pedido, responda achou=false. "
+                                "Se existir, devolva o box_2d bem justo em volta APENAS desse texto/botão/ícone dentro DESTE recorte. "
+                                'Responda APENAS JSON: {"achou": true, "box_2d": [ymin, xmin, ymax, xmax], "label": "texto literal lido", "confianca": 0-100} '
+                                "com coordenadas de 0 a 1000 relativas a este recorte."
+                            )
+                            p2_lista = [_mod_final] + [m for m in modelos_rapidos if m != _mod_final]
+                            d2, mod_p2 = _chamar_loc(crop_bytes, crop_mime, prompt_p2, p2_lista)
+                            box2 = _box_valida(d2)
+                            c2 = _conf_num(d2)
+                            desempate = [m for m in modelos_precisos if m != mod_p2 and m != "gemini-3.5-flash-lite"]
+                            if desempate and (d2.get("achou") is False or box2 is None or (c2 is not None and c2 < 80.0)):
+                                try:
+                                    d2_tb, mod_tb = _chamar_loc(crop_bytes, crop_mime, prompt_p2, desempate)
+                                    box2_tb = _box_valida(d2_tb)
+                                    if d2_tb.get("achou") is False:
+                                        return f"Senhor, não consegui confirmar '{descricao}' com precisão no recorte da tela."
+                                    if box2_tb is not None:
+                                        d2 = d2_tb
+                                        box2 = box2_tb
+                                        mod_p2 = mod_tb
+                                except Exception:
+                                    logger.debug("desempate P2 falhou; usando P2 inicial", exc_info=True)
+                            if d2.get("achou") is False:
+                                return f"Senhor, não consegui confirmar '{descricao}' com precisão no recorte da tela."
+                            if box2 is not None:
+                                cymin, cxmin, cymax, cxmax = box2
+                                abs_ymin = c_top + (cymin / 1000.0) * ch
+                                abs_ymax = c_top + (cymax / 1000.0) * ch
+                                abs_xmin = c_left + (cxmin / 1000.0) * cw
+                                abs_xmax = c_left + (cxmax / 1000.0) * cw
+                                ymin = max(0.0, min(1000.0, (abs_ymin / orig_h) * 1000.0))
+                                ymax = max(0.0, min(1000.0, (abs_ymax / orig_h) * 1000.0))
+                                xmin = max(0.0, min(1000.0, (abs_xmin / orig_w) * 1000.0))
+                                xmax = max(0.0, min(1000.0, (abs_xmax / orig_w) * 1000.0))
+                                _conf_p1_val = dados.get("confianca")
+                                dados = dict(d2)
+                                if dados.get("confianca") is None and _conf_p1_val is not None:
+                                    dados["confianca"] = _conf_p1_val
+                                _mod_final = mod_p2
+                        except Exception:
+                            logger.debug("refino em recorte falhou; usando passagem 1", exc_info=True)
+
+            def _ler_conf(obj: dict[str, Any]) -> float | None:
+                val = obj.get("confianca")
+                if val is None or isinstance(val, bool):
+                    return None
+                try:
+                    bruto_c = str(val).replace("%", "").strip()
+                    num = float(bruto_c)
+                    if 0.0 <= num <= 1.0 and "." in bruto_c:
+                        num *= 100.0
+                    return max(0.0, min(100.0, num))
+                except (TypeError, ValueError):
+                    return None
+
+            _conf_final = _ler_conf(dados)
+            _conf_min_env = _vm.env_visao("STARK_VISION_MIN_CONF", "").strip()
+            try:
+                _conf_min = float(_conf_min_env) if _conf_min_env else (70.0 if clicar else 50.0)
+            except ValueError:
+                _conf_min = 70.0 if clicar else 50.0
+
+            _larg_pct = (xmax - xmin) / 10.0
+            _alt_pct = (ymax - ymin) / 10.0
+            _box_absurdo = _larg_pct > 75.0 and _alt_pct > 75.0
+            _conf_baixa = _conf_final is not None and _conf_final < _conf_min
+            _motivo_seg = ""
+            if _box_absurdo:
+                _motivo_seg = f"area grande demais ({_larg_pct:.0f}%x{_alt_pct:.0f}% da tela)"
+            elif _conf_baixa and _conf_final is not None:
+                _motivo_seg = f"confianca baixa ({_conf_final:.0f}% < {_conf_min:.0f}%)"
 
             tela = entrada_windows.tamanho_tela()
             largura, altura = tela if tela else (rgb.width, rgb.height)
             cx = min(max(int(round(((xmin + xmax) / 2.0 / 1000.0) * (largura - 1))), 0), largura - 1)
             cy = min(max(int(round(((ymin + ymax) / 2.0 / 1000.0) * (altura - 1))), 0), altura - 1)
 
+            _emg_dry_ativo = bool(dry_run) or (
+                _vm.env_visao("STARK_DRY_RUN", "").strip().lower() in {"1", "true", "sim", "on"}
+            )
+            if _emergencia.foi_abortado_desde(_seq_emg):
+                return _emergencia.MSG_ABORTADO
+            if _emg_dry_ativo or _motivo_seg:
+                from stark import overlay_dryrun as _ov_dry
+                _ow, _oh = rgb.size
+                _ol_l = max(0, min(_ow - 1, int(round((xmin / 1000.0) * _ow))))
+                _ol_t = max(0, min(_oh - 1, int(round((ymin / 1000.0) * _oh))))
+                _ol_r = max(_ol_l + 4, min(_ow, int(round((xmax / 1000.0) * _ow))))
+                _ol_b = max(_ol_t + 4, min(_oh, int(round((ymax / 1000.0) * _oh))))
+                _ol_cx = int(round((_ol_l + _ol_r) / 2.0))
+                _ol_cy = int(round((_ol_t + _ol_b) / 2.0))
+                _ol_lbl = str(dados.get("label") or descricao).strip()
+                _dur_s = 3.5 if not _motivo_seg else 4.5
+                _ov_cor = "#FFB020" if (_motivo_seg and not _emg_dry_ativo) else "#00F0FF"
+                _exibiu = _ov_dry.mostrar_alvo(
+                    _ol_l, _ol_t, _ol_r, _ol_b, _ol_cx, _ol_cy, _ol_lbl, duracao_s=_dur_s, cor=_ov_cor
+                )
+                _conf_txt = f" | conf={_conf_final:.0f}%" if _conf_final is not None else ""
+                if _motivo_seg and not _emg_dry_ativo:
+                    _dest = f"e destaquei em ambar por {_dur_s:.1f}s" if _exibiu else "(overlay indisponivel)"
+                    return (
+                        f"Por seguranca, nao cliquei em '{_ol_lbl}' ({_motivo_seg}{_conf_txt}). "
+                        f"Marquei ({_ol_cx}, {_ol_cy}) {_dest} para voce conferir."
+                    )
+                if _exibiu:
+                    return (
+                        f"[DRY RUN/{_mod_final}] Alvo '{_ol_lbl}' localizado em ({_ol_cx}, {_ol_cy}){_conf_txt} "
+                        f"e destacado na tela por {_dur_s:.1f}s. Nenhum clique executado."
+                    )
+                return (
+                    f"[DRY RUN/{_mod_final}] Alvo '{_ol_lbl}' localizado em ({_ol_cx}, {_ol_cy}){_conf_txt} "
+                    "(overlay visual indisponivel neste ambiente). Nenhum clique executado."
+                )
             if not entrada_windows.mover_mouse(cx, cy):
                 return "Senhor, encontrei o item, mas nao consegui mover o mouse agora."
             if clicar:
                 time.sleep(0.08)
+                if _emergencia.foi_abortado_desde(_seq_emg):
+                    return _emergencia.MSG_ABORTADO
                 entrada_windows.clicar("esquerdo", False)
 
             try:

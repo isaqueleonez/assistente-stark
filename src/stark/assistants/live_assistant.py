@@ -296,8 +296,8 @@ class LiveAssistant:
             declaration.behavior = types.Behavior.NON_BLOCKING
         return types.LiveConnectConfig(
             response_modalities=[types.Modality.AUDIO],
-            # Quadros da camera em resolucao media: presenca sem gastar cota a toa.
-            media_resolution=types.MediaResolution.MEDIA_RESOLUTION_MEDIUM,
+            # Resolucao alta para ler menus, codigos e botoes pequenos com precisao.
+            media_resolution=types.MediaResolution.MEDIA_RESOLUTION_HIGH,
             system_instruction=system_prompt,
             tools=[types.Tool(function_declarations=declarations)],
             speech_config=types.SpeechConfig(
