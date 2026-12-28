@@ -285,8 +285,14 @@ class InternetTools:
         """Diz o clima agora e a previsao de hoje e amanhã de uma cidade.
 
         Args:
-            cidade: nome da cidade; vazio usa a cidade salva nas configurações.
+            cidade: nome da cidade; vazio usa a cidade salva ou localização atual.
         """
+        if not " ".join(str(cidade or "").split()):
+            try:
+                from stark import localizacao as _loc
+                cidade = _loc.obter_cidade_atual() or cidade
+            except Exception:  # noqa: BLE001
+                pass
         nome = (
             " ".join(str(cidade or "").split())
             or str(getattr(self._settings, "cidade", "") or "").strip()

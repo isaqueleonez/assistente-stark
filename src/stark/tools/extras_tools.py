@@ -1817,6 +1817,12 @@ class ExtrasTools:
             or str(getattr(self._settings, "cidade", "") or "").strip()
         )
         if not nome:
+            try:
+                from stark import localizacao as _loc
+                nome = _loc.obter_cidade_atual()
+            except Exception:  # noqa: BLE001
+                nome = ""
+        if not nome:
             return "Qual cidade, senhor? Diga o nome ou salve a sua cidade nas configurações."
         resposta = self._get(
             URL_GEOCODING,

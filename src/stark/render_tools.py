@@ -537,6 +537,7 @@ class RoteadorLocal:
             "desligar pc | reiniciar pc | suspender pc (pede confirmacao)\n"
             "- Seguranca / Diagnostico: parar (ou Esc 2x) | retomar | doctor | doctor ping | "
             "dry run on/off | dry run <alvo>\n"
+            "- Localizacao: minha localizacao | atualizar localizacao | status localizacao | ativar localizacao | definir localizacao <link/endereco/lat,lon> | abrir no mapa\n"
             "- Demo (sem cota): demo on | demo off | demo status | demo rodar\n"
             "- Dica: use '/ia <mensagem>' para enviar direto ao Render."
         )
@@ -601,6 +602,13 @@ class RoteadorLocal:
 
         if _ri.parece_saida_terminal(bruto):
             return "Parece que voce colou uma saida do terminal — nao enviei ao Render."
+
+        from stark import localizacao as _loc
+
+        _res_loc = _loc.processar_comando(bruto)
+        if _res_loc is not None:
+            self._emitir_tool("localizacao", True)
+            return _res_loc
 
         if self._confirmacao_pendente is not None:
             return self._tentar_executar_legado(bruto)
