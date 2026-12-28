@@ -1,10 +1,10 @@
-[build-system]
+﻿[build-system]
 requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "stark-thx"
-version = "2.0.22"
+version = "2.0.23"
 description = "Stark: assistente de voz e texto em português com Gemini Live e uma lista fechada de ações seguras no Windows e no Linux."
 readme = "README.md"
 requires-python = ">=3.11"

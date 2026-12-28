@@ -1,4 +1,4 @@
-import logging
+﻿import logging
 import os
 import shutil
 import sys
@@ -125,7 +125,7 @@ def _ler_versao():
     return "0.0.0"
 
 
-VERSAO_ATUAL = "2.0.22"
+VERSAO_ATUAL = "2.0.23"
 REPO_GITHUB = "isaqueleonez/assistente-stark"
 URL_RELEASES_API = f"https://api.github.com/repos/{REPO_GITHUB}/releases/latest"
 CIDADE_PADRAO = "Natal"
