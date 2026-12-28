@@ -7,11 +7,14 @@ Modelo (nomes fixos, guardado em ``preferencias.json`` na chave ``"permissoes"``
 
 Regras:
 - PADRAO TUDO DESLIGADO. Sem chave no arquivo, arquivo corrompido ou valor estranho: desligado.
-- So ``current_time`` e a memoria (``lembrar``/``esquecer``/``o_que_voce_lembra``) sao sempre
-  liberadas: a memoria so mexe no ``memoria.json`` da pasta de dados do proprio app, nunca
-  nos arquivos do usuario, entao nao pede permissao de arquivos.
+- Itens marcados com ``None`` em ``EXIGENCIAS`` sao sempre liberados (ex.: ``current_time``,
+  memoria/financas/tempo/tarefas locais e controles de volume/midia).
+- Comandos do sistema, bloqueio e energia exigem ``apps``; notas do Obsidian exigem
+  ``arquivos`` (``ler`` para consultar e ``ler_gravar`` para criar).
 - Ferramenta que nao esta no mapa ``EXIGENCIAS`` fica bloqueada (lista fechada).
 - ``outros_drives`` e um modificador aplicado no caminho (``PathGuard``), nao uma ferramenta.
+- As acoes ``desktop_*`` e ``piloto`` do modo Render ficam em ``render_tools.py`` e conferem
+  a chave ``apps`` diretamente (exceto leitura de ``desktop_elements``).
 
 Este modulo nao le disco: quem le e grava e ``stark.ui.preferencias``. Nada aqui levanta
 excecao para quem chama.
@@ -57,21 +60,22 @@ _EXCLUIR = (CHAVE_ARQUIVOS, "ler_gravar_excluir")
 EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
     {
         "current_time": None,
-        # volume, midia e controle total do sistema (sempre liberados)
+        # volume e midia (sempre liberados)
         "aumentar_volume": None,
         "abaixar_volume": None,
         "mutar_volume": None,
         "play_pause_musica": None,
         "proxima_musica": None,
         "musica_anterior": None,
-        "executar_comando_windows": None,
-        "desligar_pc": None,
-        "reiniciar_pc": None,
-        "suspender_pc": None,
-        # obsidian: cofre E:\Cérebro
-        "listar_notas_obsidian": None,
-        "ler_nota_obsidian": None,
-        "criar_nota_obsidian": None,
+        # comandos e energia do sistema (atras de "apps", como bloquear_tela)
+        "executar_comando_windows": (CHAVE_APPS, True),
+        "desligar_pc": (CHAVE_APPS, True),
+        "reiniciar_pc": (CHAVE_APPS, True),
+        "suspender_pc": (CHAVE_APPS, True),
+        # obsidian: caminho configuravel do cofre (ex.: E:\Cérebro no Windows)
+        "listar_notas_obsidian": _LER,
+        "ler_nota_obsidian": _LER,
+        "criar_nota_obsidian": _GRAVAR,
         # programas
         "list_open_apps": (CHAVE_APPS, True),
         "open_app": (CHAVE_APPS, True),
@@ -322,6 +326,8 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "list_open_apps": "ver os programas abertos",
         "open_app": "abrir programas",
         "close_app": "fechar programas",
+        "controlar_midia": "controlar a mídia",
+        "tocar_spotify": "tocar música no Spotify",
         "open_website": "abrir sites",
         "web_search": "pesquisar na internet",
         "ideia_video": "sugerir ideias de vídeo",
@@ -521,8 +527,6 @@ NOMES_AMIGAVEIS: Mapping[str, str] = types.MappingProxyType(
         "listar_aparelhos": "ver os aparelhos",
         "ativar_tradutor": "ligar o Modo Tradutor",
         "desativar_tradutor": "desligar o Modo Tradutor",
-        "otimizar_pc": "otimizar o computador",
-        "diagnosticar_pc": "verificar a saude geral do computador",
     }
 )
 NOME_DESCONHECIDO = "ação desconhecida"
@@ -537,8 +541,10 @@ MSG_BLOQUEIO = (
 DESCRICOES_ARQUIVOS: Mapping[str, str] = types.MappingProxyType(
     {
         "nenhum": "Não mexe em nenhum arquivo nem pasta.",
-        "ler": "Vê pastas, procura, abre e lê arquivos. Não muda nada.",
-        "ler_gravar": "Também cria pastas e documentos, copia, move e renomeia.",
+        "ler": "Vê pastas, procura, abre e lê arquivos e notas do Obsidian. Não muda nada.",
+        "ler_gravar": (
+            "Também cria pastas, documentos e notas no Obsidian, copia, move e renomeia."
+        ),
         "ler_gravar_excluir": (
             "Também manda arquivos para a Lixeira. Mesmo assim ele sempre pergunta antes de apagar."
         ),
@@ -557,7 +563,9 @@ DESCRICOES_CHAVES: Mapping[str, tuple[str, str]] = types.MappingProxyType(
         CHAVE_APPS: (
             "Abrir, fechar e controlar programas",
             "Abre, fecha e lista os programas pelo nome. Também digita textos neles, "
-            "aperta atalhos seguros e usa o mouse (mover, clicar e rolar a página).",
+            "aperta atalhos seguros, usa o mouse (mover, clicar e rolar a página), "
+            "executa comandos no sistema, bloqueia a tela e desliga, reinicia ou "
+            "suspende o computador (ações de energia continuam pedindo confirmação).",
         ),
         CHAVE_INTERNET: (
             "Abrir sites, pesquisar e YouTube",

@@ -2,8 +2,9 @@
 
 Trata erros de digitacao comuns, comandos compostos ("abra X e coloque Y"),
 variacoes de imperativo ("abra", "feche", "coloque", "toque"), fallback opcional
-via Ollama local (qwen2.5:1.5b) com allowlist estrita e aviso quando o Render
-finge ter executado uma acao no PC.
+via Ollama local (STARK_OLLAMA_ROUTER_MODEL / STARK_OLLAMA_MODEL / qwen2.5:3b)
+com allowlist estrita, cooldown de rede, guarda de negacoes e aviso quando o
+Render finge ter executado uma acao no PC.
 """
 
 from __future__ import annotations
@@ -12,14 +13,24 @@ import difflib
 import json
 import logging
 import re
+import threading
+import time
 import unicodedata
 import urllib.error
 import urllib.request
-from typing import Any
 
 from stark.visao_modelo import env_visao
 
 logger = logging.getLogger(__name__)
+
+_OLLAMA_COOLDOWN_S = 30.0
+_ollama_lock = threading.Lock()
+_ollama_cooldown_ate = 0.0
+
+_THINK_BLOCK_RE = re.compile(r"<think>[\s\S]*?</think>", re.IGNORECASE)
+_AVISO_FAKE_EXEC = (
+    "[Aviso local: o servidor Render nao tem acesso ao seu PC — essa acao NAO foi executada.]"
+)
 
 # Apps conhecidos para correcao leve de digitacao (cutoff >= 0.80, len >= 4).
 _APP_ALVOS: tuple[str, ...] = (
@@ -63,12 +74,16 @@ _NAO_E_APP = frozenset({
     "olhos", "os olhos", "jogo comigo", "o jogo comigo", "conta", "a conta",
 })
 
-# Substituicoes de digitacao preservando texto fora do termo (case-insensitive).
+# Substituicoes de digitacao e reconhecimento de voz (case-insensitive).
 _TYPOS: tuple[tuple[str, str], ...] = (
     (r"\b(?:sportfy|spotfy|spotiify|spotifay|spotifi|spotyfi|espotify|spottify|spoyify|spodify)\b", "spotify"),
     (r"\bhomen\b", "homem"),
     (r"\b(?:youtbe|yotube|youtobe|youtub|yutube)\b", "youtube"),
     (r"\b(?:chorme|crome)\b", "chrome"),
+    (r"\b(?:edje|[eé]dige)\b", "edge"),
+    (r"\b(?:vs\s*c[oó]digo|v\s*s\s*code)\b", "vscode"),
+    (r"\b(?:notpad|notepd)\b", "notepad"),
+    (r"\b(?:t[eé]legran|telegran)\b", "telegram"),
     (r"\b(?:whatssap|whatsap|wathsapp|wpp|whats|zap)\b", "whatsapp"),
     (r"\b(?:olho\s+d[ei]\s+deuz|olhode\s+deus|olho\s+de\s+deuz)\b", "olho de deus"),
     (r"\b(?:muscia|msica|muisca|mussica)\b", "musica"),
@@ -97,10 +112,17 @@ _SEP_COMPOSTO_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Prefixo de comando do modo piloto (evita capturar frases como "piloto de formula 1").
+_PILOTO_PREFIX_RE = re.compile(
+    r"^\s*(?:modo\s+piloto(?:\s*[:\-])?|piloto\s*[:\-]|pilot\s*[:\-]|piloto\s+(?!d[eao]s?\b))\s*(?P<objetivo>.+?)\s*$",
+    re.IGNORECASE,
+)
+
 # Prefixo de comandos de seguranca/meta/texto livre que nunca devem ser divididos.
 _PREFIXOS_LEGADO = (
     "dry run ", "dryrun ", "simular clique ", "testar clique ",
     "ensaio ", "apontar ", "aponta ", "procure na tela ",
+    "piloto ", "modo piloto ", "pilot ",
     "/cmd ", "executar comando ", "pesquisar ", "buscar na web ",
     "lembrar ", "lembra que ", "anotar na memoria ", "esquecer ",
     "adicionar tarefa ", "nova tarefa ", "concluir tarefa ",
@@ -111,6 +133,7 @@ _PREFIXOS_LEGADO = (
 
 _EXATOS_LEGADO = frozenset({
     "parar", "stop", "abortar", "emergencia", "parada de emergencia",
+    "parar piloto", "cancelar piloto",
     "retomar", "retomar stark", "destravar emergencia", "resetar emergencia",
     "doctor", "/doctor", "readiness", "/readiness", "checar sistema",
     "verificar sistema", "doctor ping", "/doctor --ping", "doctor --ping",
@@ -123,7 +146,7 @@ _EXATOS_LEGADO = frozenset({
     "desbloquear stark", "destravar stark", "remover bloqueio", "tirar bloqueio",
 })
 
-# Allowlist estrita para o classificador Ollama local (qwen2.5:1.5b).
+# Allowlist estrita para o classificador Ollama local.
 _OLLAMA_NO_ARG = frozenset({
     "olho_de_deus", "aumentar_volume", "abaixar_volume", "mutar_volume",
     "play_pause_musica", "proxima_musica", "musica_anterior", "tirar_print",
@@ -153,16 +176,29 @@ _HINT_ACAO_RE = re.compile(
 
 _PERGUNTA_RE = re.compile(
     r"^(?:como|por\s+que|porque|o\s+que|qual|quais|quem|onde|quando|"
-    r"explique|me\s+explique|resuma|traduza|defina|diferenca\s+entre)\b",
+    r"explique|me\s+explique|resuma|traduza|defina|diferenca\s+entre|"
+    r"tem\s+como|e\s+possivel|voce\s+sabe|por\s+acaso)\b",
+    re.IGNORECASE,
+)
+
+# Impede que "nao desliga o pc" ou "nao abre o chrome" virem acao (sem bloquear
+# titulos como "toca nao desista no spotify").
+_NEGACAO_COMANDO_RE = re.compile(
+    r"^(?:nao|nunca|jamais|nem|evite)\b"
+    r"|\b(?:nao|nunca|jamais)\s+(?:abr|fech|toc|toqu|coloc|coloqu|bot|poe|ponha|"
+    r"aument|abaix|diminu|sub|baix|mut|desmut|silenci|paus|pul|avanc|volt|"
+    r"lig|ativ|deslig|desativ|reinici|suspen|bloque|tranc|otimiz|diagnostic|tir)\w*",
     re.IGNORECASE,
 )
 
 _FAKE_EXEC_RE = (
     re.compile(r"enviando\s+(?:a\s+linha\s+de\s+comando|os\s+comandos?|o\s+comando).*terminal"),
     re.compile(r"iniciando\s+o\s+protocolo\s+olho\s+de\s+deus"),
-    re.compile(r"abrindo\s+o\s+(?:spotify|chrome|navegador|olho\s+de\s+deus|bloco\s+de\s+notas|terminal|vs\s*code|whatsapp|discord|youtube|calculadora)"),
+    re.compile(r"(?:abrindo|fechando|fechei)\s+o\s+(?:spotify|chrome|navegador|olho\s+de\s+deus|bloco\s+de\s+notas|terminal|vs\s*code|whatsapp|discord|youtube|calculadora)"),
     re.compile(r"colocando\s+.{1,70}\s+para\s+tocar"),
     re.compile(r"executando\s+.{1,70}\s+(?:no\s+(?:seu\s+)?pc|no\s+terminal|localmente)"),
+    re.compile(r"(?:desligando|reiniciando|suspendendo)\s+(?:o\s+)?(?:pc|computador)"),
+    re.compile(r"(?:mutando|aumentando|abaixando)\s+(?:o\s+)?volume"),
 )
 
 _NEGACAO_RE = re.compile(
@@ -174,6 +210,35 @@ def _norm(texto: str) -> str:
     sem = "".join(c for c in unicodedata.normalize("NFKD", texto) if not unicodedata.combining(c))
     sem = re.sub(r"\s+", " ", sem.strip().lower())
     return re.sub(r"[?!.,;:]+$", "", sem).strip()
+
+
+def _limpar_resposta_modelo(texto: str) -> str:
+    """Remove blocos <think>...</think> e aplica a persona do Stark."""
+    limpo = _THINK_BLOCK_RE.sub("", texto or "")
+    try:
+        from stark.stark_engines import apply_persona
+
+        limpo = apply_persona(limpo)
+    except Exception:  # noqa: BLE001
+        pass
+    return limpo.strip()
+
+
+def _ollama_em_cooldown() -> bool:
+    with _ollama_lock:
+        return time.monotonic() < _ollama_cooldown_ate
+
+
+def _marcar_cooldown_ollama(segundos: float = _OLLAMA_COOLDOWN_S) -> None:
+    global _ollama_cooldown_ate
+    with _ollama_lock:
+        _ollama_cooldown_ate = time.monotonic() + segundos
+
+
+def _limpar_cooldown_ollama() -> None:
+    global _ollama_cooldown_ate
+    with _ollama_lock:
+        _ollama_cooldown_ate = 0.0
 
 
 def _corrigir_typos(texto: str) -> str:
@@ -227,9 +292,30 @@ def parece_saida_terminal(texto: str) -> bool:
     return bool(re.match(r"^\[(?:DRY RUN|OK|ERRO|AVISO|INFO)(?:[ /:\]]|$)", texto.strip(), re.IGNORECASE))
 
 
+def eh_comando_piloto(texto: str) -> str | None:
+    """Extrai o objetivo quando o texto pede o modo piloto; caso contrario devolve None."""
+    limpo = _limpar_cortesias(texto)
+    m = _PILOTO_PREFIX_RE.match(limpo)
+    if not m:
+        return None
+    objetivo = m.group("objetivo").strip()
+    if not objetivo or _PERGUNTA_RE.search(_norm(objetivo)):
+        return None
+    try:
+        from stark.stark_pilot import is_a_request
+
+        if not is_a_request(objetivo):
+            return None
+    except Exception:  # noqa: BLE001
+        pass
+    return objetivo
+
+
 def deve_ir_direto_legado(texto: str) -> bool:
     chave = _norm(texto)
-    return chave in _EXATOS_LEGADO or any(chave.startswith(p) for p in _PREFIXOS_LEGADO)
+    if chave in _EXATOS_LEGADO or any(chave.startswith(p) for p in _PREFIXOS_LEGADO):
+        return True
+    return eh_comando_piloto(texto) is not None
 
 
 def _interpretar_segmento(seg: str, ctx_app: str | None) -> tuple[str, str | None] | None:
@@ -237,6 +323,9 @@ def _interpretar_segmento(seg: str, ctx_app: str | None) -> tuple[str, str | Non
     if not s:
         return None
     k = _norm(s)
+
+    if _NEGACAO_COMANDO_RE.search(k):
+        return None
 
     # 1) Olho de Deus (todas as variacoes)
     if re.match(
@@ -357,14 +446,22 @@ def _interpretar_segmento(seg: str, ctx_app: str | None) -> tuple[str, str | Non
 def _classificar_ollama(texto: str) -> list[tuple[str, str | None]]:
     if env_visao("STARK_OLLAMA_ROUTER", "1").lower() in {"0", "false", "nao", "off"}:
         return []
-    k = _norm(texto)
+    k = _norm(_limpar_cortesias(texto))
     if not k or len(k) > 220:
         return []
-    if _PERGUNTA_RE.search(k) or not _HINT_ACAO_RE.search(k):
+    if _PERGUNTA_RE.search(k) or _NEGACAO_COMANDO_RE.search(k) or not _HINT_ACAO_RE.search(k):
+        return []
+    if _ollama_em_cooldown():
         return []
 
-    modelo = env_visao("STARK_OLLAMA_MODEL", "qwen2.5:1.5b")
+    modelo = (
+        env_visao("STARK_OLLAMA_ROUTER_MODEL", "").strip()
+        or env_visao("STARK_OLLAMA_MODEL", "").strip()
+        or "qwen2.5:3b"
+    )
     base_url = env_visao("STARK_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+    if base_url.endswith("/v1"):
+        base_url = base_url[:-3].rstrip("/")
     endpoint = base_url if base_url.endswith("/api/chat") else f"{base_url}/api/chat"
 
     permitidas = sorted(_OLLAMA_NO_ARG | _OLLAMA_COM_ARG | set(CRITICOS_MAP.keys()))
@@ -375,7 +472,7 @@ def _classificar_ollama(texto: str) -> list[tuple[str, str | None]]:
         "Tools permitidas: " + ", ".join(permitidas) + ". "
         "Para musica no spotify use tool='tocar_spotify' com arg=nome limpo da musica/artista."
     )
-    payload = json.dumps({
+    corpo: dict[str, Any] = {
         "model": modelo,
         "stream": False,
         "format": "json",
@@ -385,18 +482,22 @@ def _classificar_ollama(texto: str) -> list[tuple[str, str | None]]:
             {"role": "system", "content": prompt_sys},
             {"role": "user", "content": _corrigir_typos(texto)},
         ],
-    }).encode("utf-8")
+    }
+    if any(tag in modelo.lower() for tag in ("qwen3", "deepseek-r1")):
+        corpo["think"] = False
 
     req = urllib.request.Request(
         endpoint,
-        data=payload,
+        data=json.dumps(corpo).encode("utf-8"),
         headers={"Content-Type": "application/json"},
         method="POST",
     )
     try:
         with urllib.request.urlopen(req, timeout=6.0) as resp:
             bruto = json.loads(resp.read().decode("utf-8", errors="replace"))
-        conteudo = str(((bruto.get("message") or {}).get("content")) or "").strip()
+        _limpar_cooldown_ollama()
+        conteudo = str(((bruto.get("message") or {}).get("content")) or "")
+        conteudo = _THINK_BLOCK_RE.sub("", conteudo).strip()
         obj = json.loads(conteudo)
         itens = obj.get("acoes") if isinstance(obj, dict) else None
         if not isinstance(itens, list):
@@ -418,7 +519,10 @@ def _classificar_ollama(texto: str) -> list[tuple[str, str | None]]:
                 if arg:
                     saida.append((tool, arg))
         return saida
-    except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError, ValueError):
+    except (urllib.error.URLError, TimeoutError, OSError):
+        _marcar_cooldown_ollama()
+        return []
+    except (json.JSONDecodeError, ValueError):
         return []
     except Exception:  # noqa: BLE001
         logger.debug("classificador ollama falhou", exc_info=True)
@@ -432,6 +536,9 @@ def planejar_acoes(
     so_ollama: bool = False,
 ) -> tuple[list[tuple[str, str | None]], str]:
     """Devolve (lista_de_acoes, trecho_nao_reconhecido)."""
+    if eh_comando_piloto(texto) is not None:
+        return ([], "")
+
     if so_ollama:
         return (_classificar_ollama(texto), "") if permitir_ollama else ([], "")
 
@@ -465,15 +572,15 @@ def planejar_acoes(
 
 
 def filtrar_resposta_render(resposta: str) -> str:
-    """Avisa o usuario se o Render alegar ter executado acoes locais no PC."""
-    if not resposta:
-        return resposta
-    norm = _norm(resposta)
+    """Limpa raciocinio/persona e avisa se o Render alegar ter executado acoes no PC."""
+    limpa = _limpar_resposta_modelo(resposta)
+    if not limpa:
+        return limpa
+    if _AVISO_FAKE_EXEC in limpa:
+        return limpa
+    norm = _norm(limpa)
     if _NEGACAO_RE.search(norm):
-        return resposta
+        return limpa
     if any(pad.search(norm) for pad in _FAKE_EXEC_RE):
-        return (
-            resposta
-            + "\n\n[Aviso local: o servidor Render nao tem acesso ao seu PC — essa acao NAO foi executada.]"
-        )
-    return resposta
+        return f"{limpa}\n\n{_AVISO_FAKE_EXEC}"
+    return limpa

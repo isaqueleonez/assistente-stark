@@ -3,15 +3,16 @@
 Acao nova = metodo na classe de ferramentas + nome na tupla ``TOOL_NAMES`` dela + uma linha
 no mapa ``EXIGENCIAS`` de ``tools/permissoes.py`` (sem isso ela fica sempre bloqueada).
 Cada acao passa por ``safe_tool``: erro vira uma frase simples, nunca trava o Stark.
-Antes de rodar, cada acao confere as permissoes ATUAIS (lidas na hora da chamada).
+Antes de rodar, cada acao confere as permissoes ATUAIS (lidas na hora da chamada), a trava
+de emergencia, o bloqueio de tela com campo de senha (para ferramentas de visao na nuvem),
+a auditoria via ``stark_safety.log_action`` e a redacao de segredos na saida.
 """
 
 from __future__ import annotations
 
 import functools
 import logging
-from stark.tools.office_tools import OfficeTools
-from stark.tools.otimizacao_tools import OtimizacaoTools
+import os
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -34,6 +35,8 @@ from stark.tools.internet_tools import InternetTools
 from stark.tools.memoria_tools import MemoriaTools
 from stark.tools.novidades_tools import NovidadesTools
 from stark.tools.obsidian_tools import ObsidianTools
+from stark.tools.office_tools import OfficeTools
+from stark.tools.otimizacao_tools import OtimizacaoTools
 from stark.tools.security import PathGuard
 from stark.tools.system_tools import SystemTools
 from stark.tools.tempo_tools import TempoTools
@@ -48,6 +51,15 @@ __all__ = ["ToolRegistry", "confirm_timeout_for"]
 
 # Acoes que esperam o senhor clicar numa janela ganham mais tempo.
 SLOW_TOOLS = frozenset({"delete_to_trash"})
+
+# Ferramentas de visao que nao devem rodar com campo de senha/segredo visivel na tela.
+CLOUD_SCREEN_TOOLS = frozenset({"descrever_tela"})
+
+_MAX_LOG_STR = 500
+_MSG_TELA_SEGREDO = (
+    "Por segurança, não enviei a captura da tela porque detectei um campo de "
+    "senha ou segredo visível, senhor."
+)
 
 # A janela de confirmacao fecha sozinha esta folga ANTES de o Stark desistir de esperar.
 # Assim um clique atrasado em "Sim" nunca apaga nada depois que a IA ja ouviu "falhou".
@@ -86,6 +98,58 @@ def _ler_permissoes(fonte: Callable[[], Mapping[str, Any]]) -> dict[str, Any]:
         return permissoes.normalizar(None)
 
 
+def _redact(texto: str) -> str:
+    try:
+        from stark import stark_safety
+
+        return stark_safety.redact(texto)
+    except Exception:  # noqa: BLE001 - filtro nunca derruba o Stark
+        return texto
+
+
+def _sanitizar_para_log(valor: Any) -> Any:
+    """Redige segredos e trunca textos longos antes de gravar no stark.db."""
+    if isinstance(valor, str):
+        limpo = _redact(valor)
+        if len(limpo) > _MAX_LOG_STR:
+            return f"{limpo[:_MAX_LOG_STR]}... (+{len(limpo) - _MAX_LOG_STR} chars)"
+        return limpo
+    if isinstance(valor, dict):
+        return {str(k): _sanitizar_para_log(v) for k, v in valor.items()}
+    if isinstance(valor, (list, tuple)):
+        return [_sanitizar_para_log(v) for v in valor]
+    if isinstance(valor, (int, float, bool)) or valor is None:
+        return valor
+    return _sanitizar_para_log(repr(valor))
+
+
+def _montar_args_log(args: tuple[Any, ...], kwargs: dict[str, Any]) -> dict[str, Any]:
+    payload: dict[str, Any] = {}
+    if args:
+        payload["args"] = _sanitizar_para_log(args)
+    if kwargs:
+        payload["kwargs"] = _sanitizar_para_log(kwargs)
+    return payload
+
+
+def _log_acao(tool: str, args: Any, result: Any, status: str = "ok") -> None:
+    try:
+        from stark import stark_safety
+
+        stark_safety.log_action(tool, args, result, status=status)
+    except Exception:  # noqa: BLE001 - auditoria nunca derruba o Stark
+        logger.debug("falha ao registrar acao em stark.db", exc_info=True)
+
+
+def _tela_tem_segredo() -> bool:
+    try:
+        from stark import stark_desktop
+
+        return bool(stark_desktop.IS_WINDOWS and stark_desktop.screen_has_secret_field())
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _com_permissao(
     nome: str, func: Callable[..., str], fonte: Callable[[], Mapping[str, Any]]
 ) -> Callable[..., str]:
@@ -96,15 +160,30 @@ def _com_permissao(
 
     @functools.wraps(func)
     def checar(*args: Any, **kwargs: Any) -> str:
+        args_log = _montar_args_log(args, kwargs)
         if not permissoes.permitido(nome, _ler_permissoes(fonte)):
             logger.info("ferramenta bloqueada pelas permissoes: %s", nome)
-            return permissoes.mensagem_bloqueio(nome)
+            msg = permissoes.mensagem_bloqueio(nome)
+            _log_acao(nome, args_log, msg, status="denied")
+            return msg
         from stark import emergencia
 
         if emergencia.ferramenta_bloqueada(nome):
             logger.warning("ferramenta barrada por emergencia (Esc 2x): %s", nome)
+            _log_acao(nome, args_log, emergencia.MSG_ABORTADO, status="blocked")
             return emergencia.MSG_ABORTADO
-        return func(*args, **kwargs)
+        if nome in CLOUD_SCREEN_TOOLS and _tela_tem_segredo():
+            logger.warning("ferramenta de tela bloqueada por campo sensivel: %s", nome)
+            _log_acao(nome, args_log, _MSG_TELA_SEGREDO, status="blocked")
+            return _MSG_TELA_SEGREDO
+        try:
+            resultado = func(*args, **kwargs)
+        except Exception as erro:
+            _log_acao(nome, args_log, _redact(f"{type(erro).__name__}: {erro}"), status="error")
+            raise
+        seguro = _redact(resultado) if isinstance(resultado, str) else resultado
+        _log_acao(nome, args_log, _sanitizar_para_log(seguro), status="ok")
+        return seguro
 
     return checar
 
@@ -129,15 +208,24 @@ class ToolRegistry:
         self._settings = settings
         self._permissoes_atuais = permissoes_atuais or _permissoes_salvas
         # O log apaga o valor exato das chaves em uso, qualquer que seja o formato delas.
-        registrar_segredos(
-            settings.api_key,
-            settings.elevenlabs_api_key,
-            settings.groq_api_key,
-            settings.openrouter_api_key,
-            settings.openai_api_key,
-            settings.anthropic_api_key,
-            settings.email_senha_app,
-        )
+        segredos = [
+            s
+            for s in (
+                settings.api_key,
+                settings.elevenlabs_api_key,
+                settings.groq_api_key,
+                settings.openrouter_api_key,
+                settings.openai_api_key,
+                settings.anthropic_api_key,
+                settings.email_senha_app,
+                getattr(settings, "render_token", ""),
+                os.getenv("OMNIROUTE_API_KEY", ""),
+                os.getenv("STARK_API_KEY", ""),
+            )
+            if isinstance(s, str) and s.strip()
+        ]
+        if segredos:
+            registrar_segredos(*segredos)
         # A pasta de dados do usuario guarda as chaves (.env): nenhuma acao mexe nela.
         # "Outros discos" e conferido no PathGuard a cada caminho: as ferramentas de arquivo
         # (de hoje e as novas) herdam a regra sem mudar nada nelas.
@@ -174,7 +262,7 @@ class ToolRegistry:
                 iniciar_pomodoro=tempo.iniciar_pomodoro,
             ),
             ExtrasTools(self._settings, self._guard),
-            ObsidianTools(),
+            ObsidianTools(self._guard, self._permissoes_atuais),
             files,
             OfficeTools(self._guard),
             OtimizacaoTools(),

@@ -45,11 +45,36 @@ class Assistente(Protocol):
 FabricaAssistente = Callable[["Settings", Any], Assistente]
 
 
+def _redact(texto: str) -> str:
+    """Mascara possiveis segredos antes de registrar em log ou mostrar na janela."""
+    try:
+        from stark.stark_safety import redact
+
+        return redact(texto)
+    except Exception:  # noqa: BLE001 - falha no filtro nunca derruba o controlador
+        return texto
+
+
+def _parar_piloto() -> None:
+    """Interrompe imediatamente o modo piloto caso esteja em execucao."""
+    try:
+        from stark import stark_pilot
+
+        parar = getattr(stark_pilot, "parar", None)
+        if callable(parar):
+            parar()
+            return
+        stop_evt = getattr(stark_pilot, "_STOP", None)
+        if stop_evt is not None and hasattr(stop_evt, "set"):
+            stop_evt.set()
+    except Exception:  # noqa: BLE001 - parar o piloto nunca impede parar o assistente
+        logger.debug("falha ao sinalizar parada do piloto", exc_info=True)
+
+
 def _fabrica_padrao(settings: Settings, observer: Any) -> Assistente:
     from stark.assistants.live_assistant import LiveAssistant
-    from stark.tools import ToolRegistry
-
     from stark.holo_bridge import criar_observador_holo
+    from stark.tools import ToolRegistry
 
     return LiveAssistant(settings, ToolRegistry(settings), observer=criar_observador_holo(observer))
 
@@ -185,7 +210,7 @@ class Controlador:
             try:
                 settings = self._carregar()
             except ConfigError as erro:
-                logger.warning("nao iniciei o assistente: %s", erro)
+                logger.warning("nao iniciei o assistente: %s", _redact(str(erro)))
                 return False
             if not settings.api_key:
                 logger.info("assistente nao iniciado: falta a chave do Google")
@@ -203,6 +228,7 @@ class Controlador:
             return True
 
     def _parar(self, espera_s: float) -> bool:
+        _parar_piloto()  # fora da trava: Thread.Event.set() e seguro e interrompe mesmo sem voz ativa
         with self._estado:
             execucao, self._atual = self._atual, None
             if execucao is None:
@@ -253,8 +279,9 @@ class Controlador:
             logger.error("o Google recusou a chave: assistente parado ate trocar a chave")
             self._avisar_chave()
         except ConfigError as erro:
-            logger.error("assistente parou por configuracao: %s", erro)
-            self._avisar("offline", str(erro))
+            msg = _redact(str(erro))
+            logger.error("assistente parou por configuracao: %s", msg)
+            self._avisar("offline", msg)
         except Exception:  # noqa: BLE001 - mostra na janela em vez de sumir calado
             logger.exception("o assistente parou")
             self._avisar("offline", MSG_FALHA)
@@ -265,7 +292,7 @@ class Controlador:
     def _avisar(self, estado: str, mensagem: str) -> None:
         for metodo, argumentos in (
             ("on_state", (estado,)),
-            ("on_transcript", ("sistema", mensagem)),
+            ("on_transcript", ("sistema", _redact(mensagem))),
         ):
             _chamar(self._observer, metodo, *argumentos)
 

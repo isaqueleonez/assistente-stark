@@ -10,10 +10,12 @@ import contextlib
 import logging
 import os
 import queue
+import re
 import subprocess
 import threading
 import time
 import tkinter as tk
+import unicodedata
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -35,6 +37,7 @@ from stark.errors import (
     marcar_dispositivo,
     tipo_de_queda,
 )
+from stark.logging_setup import registrar_segredos
 from stark.persona import build_system_prompt
 
 if TYPE_CHECKING:
@@ -42,6 +45,8 @@ if TYPE_CHECKING:
     from stark.tools import ToolRegistry
 
 logger = logging.getLogger(__name__)
+
+_YES_ENV: frozenset[str] = frozenset({"1", "true", "sim", "on", "yes"})
 
 MAX_BACKOFF_S = 15
 # Sessao que durou menos que isso nao conta como "voltou": a espera entre tentativas continua
@@ -83,6 +88,17 @@ CAMERA_DESLIGADA_NOTICE = (
     "(Aviso do sistema: a câmera foi desligada. Você não recebe mais imagens e não "
     "consegue ver nada agora.)"
 )
+TELA_SEGREDO_PAUSADA_NOTICE = (
+    "(Aviso do sistema: o envio de quadros da tela foi pausado temporariamente porque um "
+    "campo de senha ou segredo está visível. Não descreva a tela antiga como atual.)"
+)
+TELA_SEGREDO_RETOMADA_NOTICE = (
+    "(Aviso do sistema: o campo de senha não está mais visível. O envio de quadros da "
+    "tela foi retomado normalmente.)"
+)
+MSG_TELA_SEGREDO_UI = (
+    "Visão da tela pausada temporariamente: detectei um campo de senha visível."
+)
 MUTE_LIGADO_NOTICE = (
     "(Aviso do sistema: o senhor mutou o microfone no botão da janela. Você não "
     "consegue ouvir nada agora; não finja que ouviu. Ele desmuta no mesmo botão "
@@ -104,25 +120,112 @@ TRADUTOR_DESLIGADO_NOTICE = (
     "como o Stark.)"
 )
 
-LOGIN_PIN_WINDOWS = "199921"
+CRITICO_CONFIRMA_S = 30.0
+ACOES_CRITICAS_VOZ: dict[str, str] = {
+    "desligar_pc": "desligar o computador",
+    "reiniciar_pc": "reiniciar o computador",
+    "suspender_pc": "suspender o computador",
+}
+DESLIGAR_CONFIRMA_NOTICE = (
+    "(Aviso do sistema: o senhor pediu para desligar o PC. NÃO desligue ainda. "
+    "Pergunte em uma frase curta se ele confirma desligar o computador agora; "
+    "se ele confirmar, chame a ferramenta desligar_pc.)"
+)
+_STARK_DESLIGAR_RE = re.compile(
+    r"^(?:ei |oi |ola )?stark desligar(?:\s+(?:o\s+)?(?:pc|computador))?$"
+)
+_NEGACAO_CRITICA_RE = re.compile(
+    r"\b(?:nao|nunca|jamais|cancela|cancelar|para|parar|abortar|espera|deixa|quieto|esquece)\b"
+)
+_CONFIRMA_CRITICA_RE = re.compile(
+    r"\b(?:sim|confirma|confirmar|confirmo|pode desligar|pode reiniciar|"
+    r"pode suspender|pode fazer|executa|executar|autorizo|ok)\b"
+)
+_PREFIXOS_NAO_OK: tuple[str, ...] = (
+    "ERRO:",
+    "Ação não permitida",
+    "Ação não executada",
+    "Essa ação está desligada",
+    "Por segurança, não enviei",
+    "Confirmação necessária",
+    "ACESSO BLOQUEADO",
+)
+
+
+def _redact(texto: str) -> str:
+    try:
+        from stark import stark_safety
+
+        return stark_safety.redact(texto)
+    except Exception:  # noqa: BLE001 - filtro nunca derruba o assistente
+        return texto
+
+
+def _parar_piloto() -> None:
+    try:
+        from stark import stark_pilot
+
+        stop_evt = getattr(stark_pilot, "_STOP", None)
+        if stop_evt is not None and hasattr(stop_evt, "set"):
+            stop_evt.set()
+    except Exception:  # noqa: BLE001
+        logger.debug("falha ao sinalizar parada do piloto", exc_info=True)
+
+
+def _tela_tem_segredo() -> bool:
+    try:
+        from stark import stark_desktop
+
+        return bool(stark_desktop.IS_WINDOWS and stark_desktop.screen_has_secret_field())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _normalizar_voz(texto: str) -> str:
+    sem_acento = "".join(
+        c for c in unicodedata.normalize("NFKD", texto) if not unicodedata.combining(c)
+    )
+    limpo = re.sub(r"[.,!?;:]+", " ", sem_acento.lower())
+    return re.sub(r"\s+", " ", limpo).strip()
+
+
+def _resultado_ok(result: Any) -> bool:
+    texto = str(result)
+    if texto.startswith(_PREFIXOS_NAO_OK):
+        return False
+    try:
+        from stark import emergencia
+
+        msg_abort = getattr(emergencia, "MSG_ABORTADO", "")
+        if msg_abort and texto == msg_abort:
+            return False
+    except Exception:  # noqa: BLE001
+        pass
+    return True
 
 
 def _digitar_senha_e_enter(senha: str) -> None:
-    """Digita a senha de login e pressiona Enter na janela ativa do Windows."""
+    """Digita a senha de login configurada em STARK_WINDOWS_PIN e pressiona Enter."""
+    if not senha:
+        return
     time.sleep(1.0)  # aguarda a tela de bloqueio fechar e o foco voltar para a janela ativa
     try:
         import pyautogui  # type: ignore[import-untyped]
 
         pyautogui.write(senha, interval=0.05)
         pyautogui.press("enter")
-    except Exception:  # noqa: BLE001 - fallback nativo do Windows via PowerShell
+    except Exception:  # noqa: BLE001 - fallback nativo do Windows via PowerShell sem interpolar a senha
         ps_cmd = (
             "Add-Type -AssemblyName System.Windows.Forms; "
-            f"[System.Windows.Forms.SendKeys]::SendWait('{senha}{{ENTER}}')"
+            "$s = [regex]::Replace($env:STARK_TMP_PIN, '([+^%~(){}\\[\\]])', '{$1}'); "
+            "[System.Windows.Forms.SendKeys]::SendWait($s + '{ENTER}')"
         )
+        env = os.environ.copy()
+        env["STARK_TMP_PIN"] = senha
         subprocess.run(
             ["powershell", "-NoProfile", "-Command", ps_cmd],
             check=False,
+            env=env,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
 
@@ -143,44 +246,48 @@ class TelaBloqueio:
         self._thread.start()
 
     def _run(self) -> None:
-        root = tk.Tk()
-        self._root = root
-        root.title("Stark - Bloqueado")
-        root.configure(bg="#05080f")
-        root.attributes("-fullscreen", True)
-        root.attributes("-topmost", True)
-        root.protocol("WM_DELETE_WINDOW", lambda: None)
+        try:
+            root = tk.Tk()
+            self._root = root
+            root.title("Stark - Bloqueado")
+            root.configure(bg="#05080f")
+            root.attributes("-fullscreen", True)
+            root.attributes("-topmost", True)
+            root.protocol("WM_DELETE_WINDOW", lambda: None)
 
-        frame = tk.Frame(root, bg="#05080f")
-        frame.place(relx=0.5, rely=0.5, anchor="center")
+            frame = tk.Frame(root, bg="#05080f")
+            frame.place(relx=0.5, rely=0.5, anchor="center")
 
-        tk.Label(
-            frame,
-            text="S T A R K",
-            font=("Segoe UI", 42, "bold"),
-            fg="#38bdf8",
-            bg="#05080f",
-        ).pack(pady=(0, 12))
+            tk.Label(
+                frame,
+                text="S T A R K",
+                font=("Segoe UI", 42, "bold"),
+                fg="#38bdf8",
+                bg="#05080f",
+            ).pack(pady=(0, 12))
 
-        tk.Label(
-            frame,
-            text="ACESSO BLOQUEADO",
-            font=("Segoe UI", 18, "bold"),
-            fg="#f87171",
-            bg="#05080f",
-        ).pack(pady=(0, 8))
+            tk.Label(
+                frame,
+                text="ACESSO BLOQUEADO",
+                font=("Segoe UI", 18, "bold"),
+                fg="#f87171",
+                bg="#05080f",
+            ).pack(pady=(0, 8))
 
-        tk.Label(
-            frame,
-            text='Diga "Stark" ou "Desbloqueia" e informe a senha de autorização.',
-            font=("Segoe UI", 13),
-            fg="#94a3b8",
-            bg="#05080f",
-        ).pack()
+            tk.Label(
+                frame,
+                text='Diga "Stark" ou "Desbloqueia" e informe a senha de autorização.',
+                font=("Segoe UI", 13),
+                fg="#94a3b8",
+                bg="#05080f",
+            ).pack()
 
-        root.mainloop()
-        self._root = None
-        self._ativa = False
+            root.mainloop()
+        except Exception:  # noqa: BLE001
+            logger.exception("falha na tela de bloqueio")
+        finally:
+            self._root = None
+            self._ativa = False
 
     def fechar(self) -> None:
         root = self._root
@@ -223,6 +330,7 @@ class LiveAssistant:
         self.failures = 0  # quedas seguidas da conexao
         self._conectou_em: float | None = None  # relogio da ultima conexao (sessao estavel?)
         self._tool_tasks: set[asyncio.Task[None]] = set()  # acoes rodando em segundo plano
+        self._tarefas_aviso: set[asyncio.Task[None]] = set()  # avisos enviados a sessao
         self._heard_at: float | None = None  # ultima vez que ouviu o senhor (para medir atraso)
         self._answer_logged = False
         self.audio: AudioIO | None = None
@@ -247,9 +355,34 @@ class LiveAssistant:
         # loop da sessao). Sobrevive a reconexoes: texto digitado com a sessao
         # caindo espera a proxima e vai nela.
         self._textos: queue.Queue[str] = queue.Queue(maxsize=TEXTO_FILA_MAX)
-        self._voice_pin = os.getenv("JARVIS_VOICE_PIN", "play boyzinho").strip().lower()
+        self._voice_pin = (
+            os.getenv("STARK_VOICE_PIN") or os.getenv("JARVIS_VOICE_PIN") or ""
+        ).strip().lower()
+        self._windows_pin = os.getenv("STARK_WINDOWS_PIN", "")
+        self._bloqueio_voz_ativo = (
+            os.getenv("STARK_BLOQUEIO_VOZ", "").strip().lower() in _YES_ENV
+        )
+        pin_segredos = [s for s in (self._voice_pin, self._windows_pin) if s]
+        if pin_segredos:
+            registrar_segredos(*pin_segredos)
         self._desbloqueado = True
         self._tela_bloqueio = TelaBloqueio()
+        # Confirmacao deterministica para desligar/reiniciar/suspender via voz.
+        self._turno_id = 0
+        self._critico_pendente: tuple[str, float, int] | None = None
+        self._critico_autorizado: tuple[str, float] | None = None
+        try:
+            from stark import emergencia
+
+            emergencia.registrar_callback(self._ao_emergencia)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _ao_emergencia(self, motivo: str) -> None:
+        self._critico_pendente = None
+        self._critico_autorizado = None
+        _parar_piloto()
+        logger.info("acoes criticas limpas e piloto parado por emergencia: %s", _redact(motivo))
 
     # -------------------------------------------------------------- configuracao
     def _build_elevenlabs(self) -> ElevenLabsVoice | None:
@@ -366,6 +499,9 @@ class LiveAssistant:
                         logger.exception("falha ao tratar a queda; tento de novo")
                         await asyncio.sleep(1)
         finally:
+            _parar_piloto()
+            self._critico_pendente = None
+            self._critico_autorizado = None
             self._tela_bloqueio.fechar()
             try:
                 self.audio.close()
@@ -492,6 +628,8 @@ class LiveAssistant:
             finally:
                 for task in list(self._tool_tasks):  # acoes da sessao que caiu
                     task.cancel()
+                for task in list(self._tarefas_aviso):
+                    task.cancel()
 
     def _marcar_conectado(self) -> None:
         """Conectou. O contador de quedas so zera quando a sessao se firma (veja a queda)."""
@@ -545,17 +683,58 @@ class LiveAssistant:
                 )
                 raise SemRespostaError("o modelo nao respondeu a tempo")
 
-    async def _enviar_camera(self, session: Any) -> None:
-        """Envia os quadros da camera (~1/s) enquanto ela estiver ligada.
+    def _agendar_aviso_sessao(
+        self, session: Any, texto: str, *, turn_complete: bool = True
+    ) -> None:
+        async def _enviar() -> None:
+            try:
+                await session.send_client_content(
+                    turns=types.Content(role="user", parts=[types.Part(text=texto)]),
+                    turn_complete=turn_complete,
+                )
+            except Exception:  # noqa: BLE001 - sessao caindo: nao deixa erro solto na task
+                logger.debug("nao consegui enviar aviso de sistema na sessao", exc_info=True)
 
-        Sem camera ligada, so espera: a voz segue igual. Ligar/desligar no meio
-        da sessao avisa o modelo em silencio (sem disparar resposta), para ele
-        saber se consegue ver ou nao. Erro ao enviar um quadro nao derruba a
+        task = asyncio.create_task(_enviar())
+        self._tarefas_aviso.add(task)
+        task.add_done_callback(self._tarefas_aviso.discard)
+
+    def _atualizar_confirmacao_critica(self, texto_norm: str) -> None:
+        """Promove ou cancela confirmacao critica quando a fala e de um turno posterior."""
+        pend = self._critico_pendente
+        agora = self._clock()
+        if self._critico_autorizado is not None and agora > self._critico_autorizado[1]:
+            self._critico_autorizado = None
+        if pend is None:
+            return
+        nome, expira_em, turno_criado = pend
+        if agora > expira_em:
+            self._critico_pendente = None
+            return
+        if self._turno_id <= turno_criado:
+            return
+        if _NEGACAO_CRITICA_RE.search(texto_norm):
+            self._critico_pendente = None
+            self._critico_autorizado = None
+            logger.info("acao critica cancelada por voz: %s", nome)
+            return
+        if _CONFIRMA_CRITICA_RE.search(texto_norm):
+            self._critico_pendente = None
+            self._critico_autorizado = (nome, agora + CRITICO_CONFIRMA_S)
+            logger.info("acao critica confirmada por voz: %s", nome)
+
+    async def _enviar_camera(self, session: Any) -> None:
+        """Envia os quadros da camera (~1/s) ou da tela (pausando em campos de senha).
+
+        Sem camera nem tela ligadas, so espera: a voz segue igual. Ligar/desligar
+        no meio da sessao avisa o modelo em silencio (sem disparar resposta), para
+        ele saber se consegue ver ou nao. Erro ao enviar um quadro nao derruba a
         sessao: quem detecta a queda e o receber/ouvir.
         """
         from stark import visao_tela as modulo_tela
 
         modo_video = "nenhum"
+        tela_pausada_segredo = False
         while True:
             fonte_cam = self._fonte_camera
             cam_ativa = bool(fonte_cam is not None and getattr(fonte_cam, "ativa", False))
@@ -574,6 +753,7 @@ class LiveAssistant:
             if novo_modo != modo_video:
                 anterior = modo_video
                 modo_video = novo_modo
+                tela_pausada_segredo = False
                 if novo_modo == "camera":
                     aviso = CAMERA_LIGADA_NOTICE
                 elif novo_modo == "tela":
@@ -592,20 +772,61 @@ class LiveAssistant:
                     logger.debug("nao consegui avisar troca de video ao modelo", exc_info=True)
 
             if fonte_atual is not None:
-                try:
-                    if novo_modo == "tela":
-                        jpeg = await asyncio.to_thread(fonte_atual.quadro_jpeg)
-                    else:
-                        jpeg = fonte_atual.quadro_jpeg()
-                except Exception:  # noqa: BLE001 - fonte com problema = sem quadro
-                    jpeg = None
-                if jpeg:
+                enviar = True
+                if novo_modo == "tela":
+                    tem_segredo = await asyncio.to_thread(_tela_tem_segredo)
+                    if tem_segredo:
+                        enviar = False
+                        if not tela_pausada_segredo:
+                            tela_pausada_segredo = True
+                            logger.warning(
+                                "visao da tela pausada: campo de senha ou segredo visivel"
+                            )
+                            self._notify_optional("on_transcript", "sistema", MSG_TELA_SEGREDO_UI)
+                            try:
+                                await session.send_client_content(
+                                    turns=types.Content(
+                                        role="user",
+                                        parts=[types.Part(text=TELA_SEGREDO_PAUSADA_NOTICE)],
+                                    ),
+                                    turn_complete=False,
+                                )
+                            except Exception:  # noqa: BLE001
+                                logger.debug(
+                                    "nao consegui avisar pausa por segredo ao modelo",
+                                    exc_info=True,
+                                )
+                    elif tela_pausada_segredo:
+                        tela_pausada_segredo = False
+                        logger.info("visao da tela retomada: campo sensivel nao esta mais visivel")
+                        try:
+                            await session.send_client_content(
+                                turns=types.Content(
+                                    role="user",
+                                    parts=[types.Part(text=TELA_SEGREDO_RETOMADA_NOTICE)],
+                                ),
+                                turn_complete=False,
+                            )
+                        except Exception:  # noqa: BLE001
+                            logger.debug(
+                                "nao consegui avisar retomada da tela ao modelo", exc_info=True
+                            )
+
+                if enviar:
                     try:
-                        await session.send_realtime_input(
-                            video=types.Blob(data=jpeg, mime_type="image/jpeg")
-                        )
-                    except Exception:  # noqa: BLE001 - quadro perdido nao derruba a voz
-                        logger.debug("nao consegui enviar quadro de %s", novo_modo, exc_info=True)
+                        if novo_modo == "tela":
+                            jpeg = await asyncio.to_thread(fonte_atual.quadro_jpeg)
+                        else:
+                            jpeg = fonte_atual.quadro_jpeg()
+                    except Exception:  # noqa: BLE001 - fonte com problema = sem quadro
+                        jpeg = None
+                    if jpeg:
+                        try:
+                            await session.send_realtime_input(
+                                video=types.Blob(data=jpeg, mime_type="image/jpeg")
+                            )
+                        except Exception:  # noqa: BLE001 - quadro perdido nao derruba a voz
+                            logger.debug("nao consegui enviar quadro de %s", novo_modo, exc_info=True)
 
             await asyncio.sleep(modulo_camera.INTERVALO_QUADRO_S)
 
@@ -693,10 +914,9 @@ class LiveAssistant:
     async def _enviar_textos(self, session: Any) -> None:
         """Envia as mensagens digitadas na sessao ativa, uma de cada vez.
 
-        Arma o prazo de resposta igual a fala ouvida: se o modelo ficar mudo,
-        a sessao reconecta como sempre. Se o envio falhar (sessao caindo), a
-        mensagem volta para a fila e vai na proxima sessao — nunca se perde
-        em silencio nem derruba a conversa.
+        Redige segredos antes de mandar para a nuvem e arma o prazo de resposta
+        igual a fala ouvida. Se o envio falhar (sessao caindo), a mensagem
+        volta para a fila e vai na proxima sessao.
         """
         while True:
             try:
@@ -704,9 +924,10 @@ class LiveAssistant:
             except queue.Empty:
                 await asyncio.sleep(TEXTO_POLL_S)
                 continue
+            texto_seguro = _redact(texto)
             try:
                 await session.send_client_content(
-                    turns=types.Content(role="user", parts=[types.Part(text=texto)]),
+                    turns=types.Content(role="user", parts=[types.Part(text=texto_seguro)]),
                     turn_complete=True,
                 )
             except Exception:  # noqa: BLE001 - sessao caindo: devolve e espera a proxima
@@ -721,7 +942,7 @@ class LiveAssistant:
             self._heard_at, self._answer_logged = time.monotonic(), False
             self._turn_answered = False
             self._arm_reply_deadline()  # texto enviado: espera a resposta dele
-            logger.info("texto da janela enviado na sessao (%d caracteres)", len(texto))
+            logger.info("texto da janela enviado na sessao (%d caracteres)", len(texto_seguro))
 
     # --------------------------------------------------------------------- tarefas
     async def _listen(self, session: Any) -> None:
@@ -765,6 +986,7 @@ class LiveAssistant:
     async def _receive(self, session: Any) -> None:
         """Recebe audio, transcricoes e pedidos de ferramenta do modelo."""
         user_text, jarvis_text = "", ""
+        pin_compacto = self._voice_pin.replace(" ", "")
         while True:
             async for message in session.receive():
                 # Cede a vez ao loop: sem isso, mensagens que chegam em rajada seguram a voz
@@ -773,64 +995,58 @@ class LiveAssistant:
                 content = message.server_content
                 if content and content.input_transcription and content.input_transcription.text:
                     user_text += content.input_transcription.text
-                    texto_baixo = user_text.lower().replace(".", "").replace(",", "").strip()
-                    texto_sem_espaco = texto_baixo.replace(" ", "")
-                    logger.info("OUVIDO: %r", texto_baixo)
+                    texto_norm = _normalizar_voz(user_text)
+                    texto_sem_espaco = texto_norm.replace(" ", "")
+                    if self._detalhado:
+                        logger.info("OUVIDO: %r", _curto(_redact(texto_norm)))
 
-                    if self._desbloqueado and "stark desligar" in texto_baixo:
-                        logger.info("Desligando o PC por comando de voz.")
-                        os.system("shutdown /s /t 5")
-                        user_text = ""
-                    elif False and self._desbloqueado and (
-                        "stark bloqueia" in texto_baixo
-                        or "stark bloquea" in texto_baixo
-                        or "stark bloquear" in texto_baixo
+                    self._atualizar_confirmacao_critica(texto_norm)
+
+                    if (
+                        self._bloqueio_voz_ativo
+                        and self._voice_pin
+                        and self._desbloqueado
+                        and (
+                            "stark bloqueia" in texto_norm
+                            or "stark bloquea" in texto_norm
+                            or "stark bloquear" in texto_norm
+                        )
                     ):
                         self._desbloqueado = False
                         self._tela_bloqueio.mostrar()
                         logger.info("Acesso bloqueado por voz.")
                         user_text = ""
-                    elif not self._desbloqueado and (
-                        (self._voice_pin and self._voice_pin in texto_baixo)
-                        or "playboyzinho" in texto_sem_espaco
-                        or "playboizinho" in texto_sem_espaco
+                    elif (
+                        not self._desbloqueado
+                        and self._voice_pin
+                        and (
+                            self._voice_pin in texto_norm
+                            or (pin_compacto and pin_compacto in texto_sem_espaco)
+                        )
                     ):
                         self._desbloqueado = True
                         self._tela_bloqueio.fechar()
                         logger.info("Acesso desbloqueado por voz.")
-                        asyncio.create_task(asyncio.to_thread(_digitar_senha_e_enter, LOGIN_PIN_WINDOWS))
-                        asyncio.create_task(
-                            session.send_client_content(
-                                turns=types.Content(
-                                    role="user",
-                                    parts=[
-                                        types.Part(
-                                            text="Senha correta. Diga em voz alta: Acesso desbloqueado. Em que posso ajudar, senhor?"
-                                        )
-                                    ],
-                                ),
-                                turn_complete=True,
+                        if self._windows_pin:
+                            asyncio.create_task(
+                                asyncio.to_thread(_digitar_senha_e_enter, self._windows_pin)
                             )
+                        self._agendar_aviso_sessao(
+                            session,
+                            "Senha correta. Diga em voz alta: Acesso desbloqueado. Em que posso ajudar, senhor?",
+                            turn_complete=True,
                         )
                         user_text = ""
                     elif not self._desbloqueado and (
-                        "stark" in texto_baixo
-                        or "desbloqueia" in texto_baixo
-                        or "desbloquea" in texto_baixo
-                        or "desbloquear" in texto_baixo
+                        "stark" in texto_norm
+                        or "desbloqueia" in texto_norm
+                        or "desbloquea" in texto_norm
+                        or "desbloquear" in texto_norm
                     ):
-                        asyncio.create_task(
-                            session.send_client_content(
-                                turns=types.Content(
-                                    role="user",
-                                    parts=[
-                                        types.Part(
-                                            text="Acesso bloqueado. Diga em voz alta: Por favor, informe a senha de autorização."
-                                        )
-                                    ],
-                                ),
-                                turn_complete=True,
-                            )
+                        self._agendar_aviso_sessao(
+                            session,
+                            "Acesso bloqueado. Diga em voz alta: Por favor, informe a senha de autorização.",
+                            turn_complete=True,
                         )
                         user_text = ""
 
@@ -855,16 +1071,34 @@ class LiveAssistant:
                     self.voice.on_model_text(content.output_transcription.text)
                 if content.interrupted:  # o senhor falou por cima: para de tocar
                     logger.info(
-                        "interrompido pelo senhor (ouvido ate agora: %r)", _curto(user_text)
+                        "interrompido pelo senhor (ouvido ate agora: %r)",
+                        _curto(_redact(user_text)),
                     )
                     self._turn_answered = False  # a fala nova dele espera uma resposta nova
                     self._clear_queue()
                     self.voice.on_interrupted()
                 if content.turn_complete:
+                    texto_norm_final = _normalizar_voz(user_text)
                     logger.info("turno completo (fila de audio: %d)", self.audio_queue.qsize())
                     if self._detalhado:
-                        logger.info("voce disse: %r", _curto(user_text))
-                        logger.info("stark disse: %r", _curto(jarvis_text))
+                        logger.info("voce disse: %r", _curto(_redact(user_text)))
+                        logger.info("stark disse: %r", _curto(_redact(jarvis_text)))
+                    if (
+                        self._desbloqueado
+                        and self._critico_pendente is None
+                        and self._critico_autorizado is None
+                        and _STARK_DESLIGAR_RE.match(texto_norm_final)
+                    ):
+                        self._critico_pendente = (
+                            "desligar_pc",
+                            self._clock() + CRITICO_CONFIRMA_S,
+                            self._turno_id,
+                        )
+                        logger.info("pedido de desligamento por voz aguardando confirmacao")
+                        self._agendar_aviso_sessao(
+                            session, DESLIGAR_CONFIRMA_NOTICE, turn_complete=True
+                        )
+                    self._turno_id += 1
                     self._turn_answered = False
                     self.voice.on_turn_complete()
                     self._print_turn(user_text, jarvis_text)
@@ -970,13 +1204,27 @@ class LiveAssistant:
         """Executa uma acao da lista fechada numa thread, com tempo maximo. Nunca trava.
 
         Depois de cada execucao avisa o observador (``on_tool``): ``ok`` e False quando a
-        acao nao e permitida, estoura o tempo, levanta erro ou devolve um "ERRO:".
+        acao nao e permitida, bloqueada, estoura o tempo, levanta erro ou pede confirmacao.
         """
         if not self._desbloqueado:
+            self._notify_tool(name, ok=False)
             return (
                 "ACESSO BLOQUEADO. Não execute esta ação. "
                 "Peça educadamente ao senhor a senha de autorização por voz."
             )
+        if name in ACOES_CRITICAS_VOZ:
+            agora = self._clock()
+            autorizado = self._critico_autorizado
+            if autorizado is not None and autorizado[0] == name and agora <= autorizado[1]:
+                self._critico_autorizado = None
+            else:
+                self._critico_pendente = (name, agora + CRITICO_CONFIRMA_S, self._turno_id)
+                self._notify_tool(name, ok=False)
+                desc = ACOES_CRITICAS_VOZ[name]
+                return (
+                    f"Confirmação necessária: não executei '{name}' ainda. Pergunte ao senhor "
+                    f"se confirma {desc} e só chame novamente depois que ele disser 'sim'."
+                )
         try:
             func = self.registry.get(name)
         except Exception:  # noqa: BLE001 - registro com problema = acao recusada
@@ -990,7 +1238,7 @@ class LiveAssistant:
         try:
             args = dict(args)
             if self._detalhado:
-                logger.info("acao pedida: %s %s", name, _curto(repr(args), 200))
+                logger.info("acao pedida: %s %s", name, _curto(_redact(repr(args)), 200))
             result = await asyncio.wait_for(
                 asyncio.to_thread(func, **args),
                 timeout=self.registry.timeout_for(name, self.settings),
@@ -1003,16 +1251,16 @@ class LiveAssistant:
             logger.exception("acao %s falhou", name)
             self._notify_tool(name, ok=False)
             return friendly_message(error)
-        # O safe_tool transforma excecao das ferramentas em texto "ERRO: ...".
+        seguro = _redact(result) if isinstance(result, str) else result
         if self._detalhado:
             logger.info(
                 "acao %s terminou em %.2f s: %r",
                 name,
                 time.monotonic() - inicio,
-                _curto(str(result)),
+                _curto(str(seguro)),
             )
-        self._notify_tool(name, ok=not str(result).startswith("ERRO:"))
-        return result
+        self._notify_tool(name, ok=_resultado_ok(seguro))
+        return seguro
 
     @property
     def _detalhado(self) -> bool:
@@ -1022,9 +1270,9 @@ class LiveAssistant:
     @staticmethod
     def _print_turn(user_text: str, jarvis_text: str) -> None:
         if user_text.strip():
-            _print_safe(f"Você: {user_text.strip()}")
+            _print_safe(f"Você: {_redact(user_text.strip())}")
         if jarvis_text.strip():
-            _print_safe(f"Stark: {jarvis_text.strip()}")
+            _print_safe(f"Stark: {_redact(jarvis_text.strip())}")
 
     def _log_latency(self) -> None:
         """Registra no log quanto tempo levou da sua fala ate a primeira palavra dele."""
@@ -1057,14 +1305,14 @@ class LiveAssistant:
     def _notify_turn(self, user_text: str, jarvis_text: str) -> None:
         """Envia as falas do turno ao observador (ex.: legenda no orb)."""
         if user_text.strip():
-            self._notify_optional("on_transcript", "voce", user_text.strip())
+            self._notify_optional("on_transcript", "voce", _redact(user_text.strip()))
         if jarvis_text.strip():
-            self._notify_optional("on_transcript", "stark", jarvis_text.strip())
+            self._notify_optional("on_transcript", "stark", _redact(jarvis_text.strip()))
 
 
 def _linha_de_acao(name: str, args: Any, result: Any) -> str:
-    """Linha curta da acao para o terminal (o texto inteiro de um arquivo lido nao vai)."""
-    linha = f"  [ação] {name}({args or ''}) -> {result}"
+    """Linha curta da acao para o terminal (sem vazar segredos nem textos enormes)."""
+    linha = _redact(f"  [ação] {name}({args or ''}) -> {result}")
     if len(linha) > TERMINAL_MAX_CHARS:
         linha = linha[:TERMINAL_MAX_CHARS] + " …(cortado)"
     return linha
