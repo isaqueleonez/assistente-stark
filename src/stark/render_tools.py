@@ -537,6 +537,7 @@ class RoteadorLocal:
             "desligar pc | reiniciar pc | suspender pc (pede confirmacao)\n"
             "- Seguranca / Diagnostico: parar (ou Esc 2x) | retomar | doctor | doctor ping | "
             "dry run on/off | dry run <alvo>\n"
+            "- Demo (sem cota): demo on | demo off | demo status | demo rodar\n"
             "- Dica: use '/ia <mensagem>' para enviar direto ao Render."
         )
 
@@ -588,7 +589,15 @@ class RoteadorLocal:
         if not bruto:
             return None
 
+        from stark import fake_demo as _fd
         from stark import roteador_inteligente as _ri
+
+        _ctrl_demo = _fd.processar_controle(bruto)
+        if _ctrl_demo is not None:
+            return _ctrl_demo
+
+        if _fd.esta_ativo():
+            return _fd.simular_comando(bruto, mostrar_overlay=True)
 
         if _ri.parece_saida_terminal(bruto):
             return "Parece que voce colou uma saida do terminal — nao enviei ao Render."

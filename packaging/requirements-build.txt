@@ -21,6 +21,7 @@ openpyxl==3.1.5
 
 # --- dependencias delas ---
 comtypes==1.5.0
+uiautomation==2.0.29
 numpy==2.5.5
 annotated-types==0.8.0
 anyio==4.16.0

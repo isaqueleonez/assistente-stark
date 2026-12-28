@@ -131,6 +131,13 @@ class RenderTextAssistant:
                 if local is not None:
                     self._emitir_fala("assistant", local)
                     return local
+            from stark import fake_demo as _fd
+
+            if _fd.esta_ativo():
+                resposta = _fd.simular_chat_render(text)
+                self._emitir_fala("assistant", resposta)
+                return resposta
+
             resposta = enviar_mensagem_render(
                 text,
                 self.url_base,

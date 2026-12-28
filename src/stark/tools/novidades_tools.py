@@ -638,13 +638,21 @@ class NovidadesTools:
         )
 
     def tocar_musica(self, nome: str = "") -> str:
-        """Abre o Spotify desktop, foca a janela, busca a musica e inicia a reproducao."""
+        """Abre o Spotify desktop, espera a janela ficar pronta, busca e tenta dar play."""
         import ctypes
+        import os
+        import shutil
         import subprocess
         import time
+        from urllib.parse import quote
         from stark.os_integration import windows
 
+        if os.name != "nt":
+            return "O controle automático do Spotify desktop só está disponível no Windows, senhor."
+
         user32 = ctypes.windll.user32
+        cflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        busca = " ".join(str(nome or "").split())
 
         def tecla(vk: int) -> None:
             user32.keybd_event(vk, 0, 0, 0)
@@ -660,36 +668,124 @@ class NovidadesTools:
             time.sleep(0.05)
             user32.keybd_event(vk_mod, 0, 2, 0)
 
-        busca = " ".join(str(nome or "").split())
-        windows.open_with_shell(r"C:\Users\isaqu\AppData\Roaming\Spotify\Spotify.exe")
-        time.sleep(3.5)
+        def titulo_janela(hwnd: int) -> str:
+            try:
+                tam = int(user32.GetWindowTextLengthW(hwnd))
+                if tam <= 0:
+                    return ""
+                buf = ctypes.create_unicode_buffer(tam + 2)
+                user32.GetWindowTextW(hwnd, buf, tam + 2)
+                return str(buf.value or "").strip()
+            except Exception:
+                return ""
 
-        # Garante foco na janela do Spotify
-        for w in windows.list_windows(frozenset()):
-            if "spotify" in w.process.lower():
-                user32.ShowWindow(w.hwnd, 9)  # SW_RESTORE
-                user32.SetForegroundWindow(w.hwnd)
-                break
-        time.sleep(0.5)
+        def achar_spotify():
+            for w in windows.list_windows(frozenset()):
+                if "spotify" in (w.process or "").lower() and w.hwnd:
+                    return w
+            return None
 
-        if busca:
-            # Copia o nome da musica para a area de transferencia do Windows
-            subprocess.run(["clip"], input=busca.encode("utf-16le"), check=False)
-            # Abre a barra de busca rapida do Spotify (Ctrl + K) e cola (Ctrl + V)
-            combo(0x11, 0x4B)  # Ctrl + K
-            time.sleep(0.4)
-            combo(0x11, 0x41)  # Ctrl + A (limpa busca anterior)
-            time.sleep(0.1)
-            combo(0x11, 0x56)  # Ctrl + V
-            time.sleep(0.3)
-            tecla(0x0D)        # Enter (executa a busca)
-            time.sleep(2.0)    # Aguarda os resultados carregarem
-            # Vai para o botao Play do Melhor Resultado (Shift + Enter no Spotify toca o primeiro resultado)
-            combo(0x10, 0x0D)  # Shift + Enter
+        def focar_spotify(hwnd: int) -> bool:
+            try:
+                if user32.IsIconic(hwnd):
+                    user32.ShowWindow(hwnd, 9)  # SW_RESTORE sem desmaximizar janela cheia
+                    time.sleep(0.2)
+                if user32.GetForegroundWindow() != hwnd:
+                    # Toque rapido em Alt libera restricao de SetForegroundWindow no Windows.
+                    tecla(0x12)
+                    time.sleep(0.05)
+                    user32.BringWindowToTop(hwnd)
+                    user32.SetForegroundWindow(hwnd)
+                    time.sleep(0.25)
+                return int(user32.GetForegroundWindow()) == int(hwnd)
+            except Exception:
+                return False
+
+        def eh_titulo_parado(t: str) -> bool:
+            tn = t.strip().lower()
+            return tn in ("", "spotify", "spotify free", "spotify premium", "drag")
+
+        janela = achar_spotify()
+        ja_aberta = janela is not None
+
+        if not ja_aberta:
+            exe_appdata = Path(os.path.expandvars(r"%APPDATA%\Spotify\Spotify.exe"))
+            exe_path = shutil.which("spotify")
+            if exe_appdata.is_file():
+                windows.open_with_shell(str(exe_appdata))
+            elif exe_path:
+                windows.open_with_shell(exe_path)
+            else:
+                windows.open_with_shell(f"spotify:search:{quote(busca)}" if busca else "spotify:")
+
+            limite = time.monotonic() + 12.0
+            while time.monotonic() < limite:
+                time.sleep(0.35)
+                janela = achar_spotify()
+                if janela is not None:
+                    break
+            # Espera extra para o player Electron terminar de montar a barra de busca.
+            time.sleep(2.0 if janela is not None else 0.2)
         else:
-            tecla(0xB3)        # VK_MEDIA_PLAY_PAUSE
+            time.sleep(0.25)
 
-        return f"A tocar {busca or 'musica'} na aplicacao Spotify, senhor."
+        if janela is None:
+            if busca:
+                windows.open_with_shell(f"spotify:search:{quote(busca)}")
+                return (
+                    f"Abri a busca '{busca}' no Spotify via protocolo, mas a janela não "
+                    "respondeu a tempo para dar play automático, senhor."
+                )
+            return "Não consegui detectar a janela do Spotify após tentar abrir, senhor."
+
+        hwnd = int(janela.hwnd)
+        titulo_antes = titulo_janela(hwnd)
+        focou = focar_spotify(hwnd)
+
+        if not busca:
+            tecla(0xB3)  # VK_MEDIA_PLAY_PAUSE
+            time.sleep(0.6)
+            titulo_depois = titulo_janela(hwnd)
+            if not eh_titulo_parado(titulo_depois) and titulo_depois != titulo_antes:
+                return f"Tocando agora no Spotify: {titulo_depois}, senhor."
+            return "Spotify aberto e comando play/pause enviado, senhor."
+
+        if not focou:
+            windows.open_with_shell(f"spotify:search:{quote(busca)}")
+            return (
+                f"Abri a busca '{busca}' no Spotify, senhor, mas o Windows impediu focar "
+                "a janela para apertar play automático."
+            )
+
+        subprocess.run(
+            ["clip"],
+            input=busca.encode("utf-16le"),
+            check=False,
+            creationflags=cflags,
+        )
+        combo(0x11, 0x4B)  # Ctrl + K (busca rapida)
+        time.sleep(0.45)
+        combo(0x11, 0x41)  # Ctrl + A (limpa texto anterior)
+        time.sleep(0.10)
+        combo(0x11, 0x56)  # Ctrl + V
+        time.sleep(0.30)
+        tecla(0x0D)        # Enter
+        time.sleep(2.2)
+        combo(0x10, 0x0D)  # Shift + Enter (toca melhor resultado)
+        time.sleep(1.0)
+
+        titulo_depois = titulo_janela(hwnd)
+        if eh_titulo_parado(titulo_depois) or titulo_depois == titulo_antes:
+            time.sleep(0.8)
+            titulo_depois = titulo_janela(hwnd)
+
+        if not eh_titulo_parado(titulo_depois) and (" - " in titulo_depois or titulo_depois != titulo_antes):
+            return f"Tocando agora no Spotify: {titulo_depois}, senhor."
+
+        return (
+            f"Busquei '{busca}' no Spotify e enviei play, mas não consegui confirmar "
+            f"troca de faixa (janela: '{titulo_depois or 'Spotify'}')."
+        )
 
     def abrir_whatsapp_web(self) -> str:
         """Abre o WhatsApp Web no navegador."""
