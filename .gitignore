@@ -15,3 +15,6 @@ src/stark/ui/stark.ico
 _backups_ilha/
 aplicar_etapa*.py
 estado_holo.json
+
+_backups_*/
+logs/*.log

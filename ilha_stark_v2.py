@@ -125,7 +125,7 @@ def _ler_versao():
     return "0.0.0"
 
 
-VERSAO_ATUAL = "2.0.21"
+VERSAO_ATUAL = "2.0.22"
 REPO_GITHUB = "isaqueleonez/assistente-stark"
 URL_RELEASES_API = f"https://api.github.com/repos/{REPO_GITHUB}/releases/latest"
 CIDADE_PADRAO = "Natal"
@@ -139,6 +139,8 @@ PROVEDORES_IA = {
     "Groq": ("GROQ_API_KEY", "https://console.groq.com/keys"),
     "OpenRouter": ("OPENROUTER_API_KEY", "https://openrouter.ai/keys"),
 }
+
+RENDER_URL_PADRAO = "https://stark-ai-4o27.onrender.com"
 
 LARGURA_COMPACTA = 165
 ALTURA_COMPACTA = 44
@@ -1871,10 +1873,32 @@ class CardPainel(QWidget):
         l3.addWidget(self._titulo("AGENTES"))
         lbl_a = QLabel(f"● Stark v{VERSAO_ATUAL}")
         lbl_a.setStyleSheet("font-size: 12px; color: #2ED573; border: none; background: transparent;")
-        lbl_a2 = QLabel("● Gemini Pronto")
-        lbl_a2.setStyleSheet("font-size: 11px; color: #A1A1AA; border: none; background: transparent;")
+        row_modo = QHBoxLayout()
+        row_modo.setContentsMargins(0, 0, 0, 0)
+        row_modo.setSpacing(4)
+        self.lbl_modo_ia = QLabel("● API")
+        self.lbl_modo_ia.setStyleSheet("font-size: 10px; color: #A1A1AA; border: none; background: transparent;")
+        self.btn_alternar_modo = QPushButton("⇄ Render")
+        self.btn_alternar_modo.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_alternar_modo.setFixedHeight(19)
+        self.btn_alternar_modo.setStyleSheet("""
+            QPushButton {
+                background-color: rgba(0, 212, 255, 0.14);
+                color: #00D4FF;
+                border-radius: 8px;
+                font-size: 9px;
+                font-weight: bold;
+                padding: 1px 7px;
+                border: 1px solid rgba(0, 212, 255, 0.30);
+            }
+            QPushButton:hover { background-color: rgba(0, 212, 255, 0.28); color: #FFFFFF; }
+        """)
+        self.btn_alternar_modo.clicked.connect(self.alternar_modo_ia)
+        row_modo.addWidget(self.lbl_modo_ia)
+        row_modo.addStretch()
+        row_modo.addWidget(self.btn_alternar_modo)
         l3.addWidget(lbl_a)
-        l3.addWidget(lbl_a2)
+        l3.addLayout(row_modo)
 
         self.processo_voz = None
         self.btn_voz = QPushButton("🎤 Ativar Voz")
@@ -1974,6 +1998,7 @@ class CardPainel(QWidget):
         self.timer.timeout.connect(self._atualizar)
         self.timer.start(2500)
         self._atualizar()
+        self._atualizar_ui_modo_ia()
 
     def _titulo(self, txt):
         l = QLabel(txt)
@@ -2064,6 +2089,156 @@ class CardPainel(QWidget):
     def _ler_chave_api(self):
         return self._ler_chave_env("GEMINI_API_KEY")
 
+    def _ler_modo_ia(self):
+        modo = self._ler_chave_env("STARK_MODO_IA").strip().lower()
+        return modo if modo in ("api", "render") else "api"
+
+    def _ler_render_url(self):
+        bruto = self._ler_chave_env("STARK_RENDER_URL").strip().strip("\"'").rstrip("/")
+        if bruto.lower().endswith("/index.html"):
+            bruto = bruto[: -len("/index.html")].rstrip("/")
+        return bruto or RENDER_URL_PADRAO
+
+    def _tem_config_ia(self):
+        return (self._ler_modo_ia() == "render" and bool(self._ler_render_url())) or bool(self._ler_chave_api())
+
+    def _env_projeto_sobrescreve(self, vars_nomes):
+        if getattr(sys, "frozen", False):
+            return []
+        env_proj = os.path.join(obter_pasta_base(), ".env")
+        if not os.path.exists(env_proj):
+            return []
+        if os.path.abspath(env_proj).lower() == os.path.abspath(self._caminho_env()).lower():
+            return []
+        alvo = set(vars_nomes)
+        conflitos = set()
+        try:
+            with open(env_proj, "r", encoding="utf-8") as f:
+                for linha in f:
+                    s = linha.strip()
+                    if s and not s.startswith("#") and "=" in s:
+                        k = s.split("=", 1)[0].strip()
+                        if k in alvo:
+                            conflitos.add(k)
+        except Exception:
+            pass
+        return sorted(conflitos)
+
+    def _atualizar_ui_modo_ia(self):
+        if not hasattr(self, "lbl_modo_ia") or not hasattr(self, "btn_alternar_modo"):
+            return
+        modo = self._ler_modo_ia()
+        conflito = bool(self._env_projeto_sobrescreve(("STARK_MODO_IA",)))
+        sufixo = "*" if conflito else ""
+        if modo == "render":
+            cor_txt = "#FFC048" if conflito else "#00D4FF"
+            self.lbl_modo_ia.setText(f"● Render{sufixo}")
+            self.lbl_modo_ia.setStyleSheet(
+                f"font-size: 10px; color: {cor_txt}; border: none; background: transparent;"
+            )
+            self.btn_alternar_modo.setText("⇄ API")
+            self.btn_alternar_modo.setStyleSheet("""
+                QPushButton {
+                    background-color: rgba(46, 213, 115, 0.14);
+                    color: #2ED573;
+                    border-radius: 8px;
+                    font-size: 9px;
+                    font-weight: bold;
+                    padding: 1px 7px;
+                    border: 1px solid rgba(46, 213, 115, 0.30);
+                }
+                QPushButton:hover { background-color: rgba(46, 213, 115, 0.28); color: #FFFFFF; }
+            """)
+            dica = f"Modo ativo: Servidor Render ({self._ler_render_url()})"
+        else:
+            tem_chave = bool(self._ler_chave_api())
+            cor_txt = "#FFC048" if (conflito or not tem_chave) else "#2ED573"
+            texto = "● API" if tem_chave else "● API (!)"
+            self.lbl_modo_ia.setText(f"{texto}{sufixo}")
+            self.lbl_modo_ia.setStyleSheet(
+                f"font-size: 10px; color: {cor_txt}; border: none; background: transparent;"
+            )
+            self.btn_alternar_modo.setText("⇄ Render")
+            self.btn_alternar_modo.setStyleSheet("""
+                QPushButton {
+                    background-color: rgba(0, 212, 255, 0.14);
+                    color: #00D4FF;
+                    border-radius: 8px;
+                    font-size: 9px;
+                    font-weight: bold;
+                    padding: 1px 7px;
+                    border: 1px solid rgba(0, 212, 255, 0.30);
+                }
+                QPushButton:hover { background-color: rgba(0, 212, 255, 0.28); color: #FFFFFF; }
+            """)
+            dica = (
+                "Modo ativo: API direta (GEMINI_API_KEY configurada)"
+                if tem_chave
+                else "Modo ativo: API direta (GEMINI_API_KEY ausente)"
+            )
+        if conflito:
+            dica += " — Atenção: .env da raiz sobrescreve STARK_MODO_IA!"
+        self.lbl_modo_ia.setToolTip(dica)
+        self.btn_alternar_modo.setToolTip(
+            "Trocar para API direta" if modo == "render" else "Trocar para Servidor Render"
+        )
+
+    def alternar_modo_ia(self):
+        atual = self._ler_modo_ia()
+        novo = "api" if atual == "render" else "render"
+        try:
+            self._salvar_chave_env("STARK_MODO_IA", novo)
+            if novo == "render" and not self._ler_chave_env("STARK_RENDER_URL"):
+                self._salvar_chave_env("STARK_RENDER_URL", RENDER_URL_PADRAO)
+        except Exception as e:
+            QMessageBox.warning(
+                self,
+                "Erro ao alternar modo",
+                f"Não foi possível salvar STARK_MODO_IA:\n{e}",
+            )
+            return
+
+        conflitos = self._env_projeto_sobrescreve(("STARK_MODO_IA",))
+        self._atualizar_ui_modo_ia()
+
+        if conflitos:
+            env_proj = os.path.join(obter_pasta_base(), ".env")
+            msg = QMessageBox(self)
+            msg.setIcon(QMessageBox.Icon.Warning)
+            msg.setWindowTitle("Aviso de prioridade do .env")
+            msg.setText(
+                f"Salvei STARK_MODO_IA={novo} em %APPDATA%\\Stark\\.env,\n"
+                "mas o .env da pasta do projeto também define STARK_MODO_IA\n"
+                "e tem prioridade sobre o painel.\n\n"
+                f"Edite ou remova a linha em:\n{env_proj}"
+            )
+            msg.setWindowFlags(msg.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
+            msg.setStyleSheet(
+                "QMessageBox { background-color: #18181B; } "
+                "QLabel { color: #FFFFFF; } "
+                "QPushButton { background-color: #27272A; color: #FFFFFF; padding: 5px 14px; border-radius: 6px; }"
+            )
+            msg.exec()
+            return
+
+        if self.processo_voz and self.processo_voz.poll() is None:
+            msg = QMessageBox(self)
+            msg.setIcon(QMessageBox.Icon.Information)
+            msg.setWindowTitle("Modo alterado")
+            nome_novo = "Servidor Render" if novo == "render" else "API direta"
+            msg.setText(
+                f"Modo alterado para {nome_novo}.\n\n"
+                "A sessão que já está aberta continua no modo anterior "
+                "até você fechá-la e iniciar novamente."
+            )
+            msg.setWindowFlags(msg.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
+            msg.setStyleSheet(
+                "QMessageBox { background-color: #18181B; } "
+                "QLabel { color: #FFFFFF; } "
+                "QPushButton { background-color: #27272A; color: #FFFFFF; padding: 5px 14px; border-radius: 6px; }"
+            )
+            msg.exec()
+
     def _salvar_chave_env(self, var_nome, valor):
         env_path = self._caminho_env()
         os.makedirs(os.path.dirname(env_path), exist_ok=True)
@@ -2086,9 +2261,9 @@ class CardPainel(QWidget):
 
     def configurar_chave_api(self):
         dlg = QDialog(self)
-        dlg.setWindowTitle("Configurar Agentes / Chaves API")
+        dlg.setWindowTitle("Configurar IA (API Direta / Render)")
         dlg.setWindowFlags(dlg.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
-        dlg.setFixedSize(460, 210)
+        dlg.setFixedSize(470, 320)
         dlg.setStyleSheet("""
             QDialog { background-color: #18181B; border: 1px solid #3F3F46; }
             QLabel { color: #FFFFFF; font-size: 12px; }
@@ -2121,18 +2296,57 @@ class CardPainel(QWidget):
         lay.setSpacing(10)
         lay.setContentsMargins(16, 14, 16, 14)
 
-        lay.addWidget(QLabel("Escolha o agente / provedor de IA:"))
+        lay.addWidget(QLabel("Modo de IA do Stark:"))
+        combo_modo = QComboBox()
+        combo_modo.addItem("API direta (Gemini / provedores)", "api")
+        combo_modo.addItem("Servidor Render (central)", "render")
+        combo_modo.setCurrentIndex(1 if self._ler_modo_ia() == "render" else 0)
+        lay.addWidget(combo_modo)
+
+        box_api = QWidget()
+        lay_api = QVBoxLayout(box_api)
+        lay_api.setContentsMargins(0, 0, 0, 0)
+        lay_api.setSpacing(6)
+        lay_api.addWidget(QLabel("Escolha o agente / provedor de IA:"))
         combo = QComboBox()
         combo.addItems(list(PROVEDORES_IA.keys()))
-        lay.addWidget(combo)
+        lay_api.addWidget(combo)
 
         lbl_var = QLabel("")
         lbl_var.setStyleSheet("color: #A1A1AA; font-size: 11px;")
-        lay.addWidget(lbl_var)
+        lay_api.addWidget(lbl_var)
 
         campo = QLineEdit()
         campo.setPlaceholderText("Cole sua chave de API aqui...")
-        lay.addWidget(campo)
+        lay_api.addWidget(campo)
+        lay.addWidget(box_api)
+
+        box_render = QWidget()
+        lay_render = QVBoxLayout(box_render)
+        lay_render.setContentsMargins(0, 0, 0, 0)
+        lay_render.setSpacing(6)
+        lay_render.addWidget(QLabel("URL do servidor Render (STARK_RENDER_URL):"))
+        campo_url = QLineEdit()
+        campo_url.setPlaceholderText(RENDER_URL_PADRAO)
+        campo_url.setText(self._ler_render_url())
+        lay_render.addWidget(campo_url)
+
+        lay_render.addWidget(QLabel("Token opcional (STARK_RENDER_TOKEN):"))
+        campo_token = QLineEdit()
+        campo_token.setEchoMode(QLineEdit.EchoMode.Password)
+        campo_token.setPlaceholderText("Deixe vazio se o servidor não exigir token")
+        campo_token.setText(self._ler_chave_env("STARK_RENDER_TOKEN"))
+        lay_render.addWidget(campo_token)
+
+        lbl_nota_render = QLabel(
+            "Obs.: o Render usa texto (POST /conversar). O modo voz segue na API direta."
+        )
+        lbl_nota_render.setWordWrap(True)
+        lbl_nota_render.setStyleSheet("color: #A1A1AA; font-size: 10px;")
+        lay_render.addWidget(lbl_nota_render)
+        lay.addWidget(box_render)
+
+        lay.addStretch()
 
         def atualizar_provedor():
             nome = combo.currentText()
@@ -2144,27 +2358,114 @@ class CardPainel(QWidget):
         atualizar_provedor()
 
         botoes = QHBoxLayout()
-        btn_site = QPushButton("🌐 Pegar Chave")
-        btn_site.clicked.connect(lambda: webbrowser.open(PROVEDORES_IA[combo.currentText()][1]))
+        btn_acao = QPushButton("🌐 Pegar Chave")
+
+        def acao_extra():
+            if combo_modo.currentData() == "render":
+                url = campo_url.text().strip().strip("\"'") or RENDER_URL_PADRAO
+                if not url.lower().startswith(("http://", "https://")):
+                    url = "https://" + url
+                webbrowser.open(url)
+            else:
+                webbrowser.open(PROVEDORES_IA[combo.currentText()][1])
+
+        btn_acao.clicked.connect(acao_extra)
+
+        def atualizar_modo():
+            eh_render = combo_modo.currentData() == "render"
+            box_api.setVisible(not eh_render)
+            box_render.setVisible(eh_render)
+            btn_acao.setText("🌐 Abrir Render" if eh_render else "🌐 Pegar Chave")
+
+        combo_modo.currentIndexChanged.connect(atualizar_modo)
+        atualizar_modo()
 
         btn_salvar = QPushButton("Salvar")
-        btn_salvar.setStyleSheet("background-color: #2ED573; color: #09090B; padding: 6px 16px; border-radius: 6px; font-weight: bold;")
+        btn_salvar.setStyleSheet(
+            "background-color: #2ED573; color: #09090B; padding: 6px 16px; "
+            "border-radius: 6px; font-weight: bold;"
+        )
+
+        def _conflitos_env_projeto(vars_salvas):
+            if getattr(sys, "frozen", False):
+                return []
+            env_proj = os.path.join(obter_pasta_base(), ".env")
+            if not os.path.exists(env_proj):
+                return []
+            if os.path.abspath(env_proj).lower() == os.path.abspath(self._caminho_env()).lower():
+                return []
+            conflitos = []
+            try:
+                with open(env_proj, "r", encoding="utf-8") as f:
+                    for linha in f:
+                        s = linha.strip()
+                        if s and not s.startswith("#") and "=" in s:
+                            k = s.split("=", 1)[0].strip()
+                            if k in vars_salvas:
+                                conflitos.append(k)
+            except Exception:
+                pass
+            return sorted(set(conflitos))
 
         def ao_salvar():
-            var_nome, _ = PROVEDORES_IA[combo.currentText()]
-            chave = campo.text().strip()
-            if not chave:
-                return
+            modo = combo_modo.currentData()
+            vars_salvas = ["STARK_MODO_IA"]
             try:
-                self._salvar_chave_env(var_nome, chave)
+                if modo == "render":
+                    url = campo_url.text().strip().strip("\"'").rstrip("/")
+                    if url.lower().endswith("/index.html"):
+                        url = url[: -len("/index.html")].rstrip("/")
+                    if not url:
+                        url = RENDER_URL_PADRAO
+                    if not url.lower().startswith(("http://", "https://")):
+                        QMessageBox.warning(
+                            dlg,
+                            "URL inválida",
+                            "Informe uma URL válida começando com http:// ou https://.",
+                        )
+                        return
+                    token = campo_token.text().strip()
+                    self._salvar_chave_env("STARK_MODO_IA", "render")
+                    self._salvar_chave_env("STARK_RENDER_URL", url)
+                    self._salvar_chave_env("STARK_RENDER_TOKEN", token)
+                    vars_salvas.extend(["STARK_RENDER_URL", "STARK_RENDER_TOKEN"])
+                    texto_ok = f"Modo Servidor Render ativado!\nURL: {url}"
+                else:
+                    var_nome, _ = PROVEDORES_IA[combo.currentText()]
+                    chave = campo.text().strip()
+                    self._salvar_chave_env("STARK_MODO_IA", "api")
+                    if chave:
+                        self._salvar_chave_env(var_nome, chave)
+                        vars_salvas.append(var_nome)
+                        texto_ok = (
+                            f"Modo API direta ativado!\n"
+                            f"Chave de {combo.currentText()} salva em {var_nome}."
+                        )
+                    else:
+                        texto_ok = "Modo API direta ativado (nenhuma chave alterada)."
             except Exception as e:
-                QMessageBox.warning(dlg, "Erro ao salvar", f"Não foi possível salvar a chave:\n{e}")
+                QMessageBox.warning(
+                    dlg, "Erro ao salvar", f"Não foi possível salvar a configuração:\n{e}"
+                )
                 return
+
+            conflitos = _conflitos_env_projeto(vars_salvas)
+            if conflitos:
+                texto_ok += (
+                    "\n\nAtenção: o arquivo .env da pasta do projeto também define "
+                    + ", ".join(conflitos)
+                    + " e tem prioridade sobre %APPDATA%\\Stark\\.env."
+                )
+
             msg = QMessageBox(dlg)
             msg.setWindowTitle("Salvo")
-            msg.setText(f"Chave de {combo.currentText()} salva em {var_nome}!")
+            msg.setText(texto_ok)
             msg.setWindowFlags(msg.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
-            msg.setStyleSheet("QMessageBox { background-color: #18181B; } QLabel { color: #FFFFFF; } QPushButton { background-color: #27272A; color: #FFFFFF; padding: 5px 14px; border-radius: 6px; }")
+            msg.setStyleSheet(
+                "QMessageBox { background-color: #18181B; } "
+                "QLabel { color: #FFFFFF; } "
+                "QPushButton { background-color: #27272A; color: #FFFFFF; padding: 5px 14px; border-radius: 6px; }"
+            )
             msg.exec()
 
         btn_salvar.clicked.connect(ao_salvar)
@@ -2172,7 +2473,7 @@ class CardPainel(QWidget):
         btn_fechar = QPushButton("Fechar")
         btn_fechar.clicked.connect(dlg.close)
 
-        botoes.addWidget(btn_site)
+        botoes.addWidget(btn_acao)
         botoes.addStretch()
         botoes.addWidget(btn_fechar)
         botoes.addWidget(btn_salvar)
@@ -2180,8 +2481,9 @@ class CardPainel(QWidget):
 
         # Posiciona logo abaixo da Ilha Stark
         topo = self.window().geometry()
-        dlg.move(topo.center().x() - 230, topo.bottom() + 12)
+        dlg.move(topo.center().x() - dlg.width() // 2, topo.bottom() + 12)
         dlg.exec()
+        self._atualizar_ui_modo_ia()
 
     def alternar_voz(self):
         pasta_dados = obter_pasta_dados()
@@ -2204,36 +2506,89 @@ class CardPainel(QWidget):
             """)
             return
 
-        # Chave de API opcional: apenas pergunta, sem bloquear o uso
-        if not self._ler_chave_api():
-            resp = QMessageBox.question(
-                self,
-                "Chave de API não configurada",
-                "Nenhuma chave de API foi configurada ainda.\n"
-                "Deseja configurar agora? (Você também pode continuar clicando em 'Não'.)",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+        modo_chat_render = False
+        if self._ler_modo_ia() == "render":
+            msg = QMessageBox(self)
+            msg.setWindowTitle("Modo Render ativo")
+            msg.setText(
+                "O servidor Render usa a rota de texto (POST /conversar), "
+                "sem áudio em tempo real (Gemini Live).\n\n"
+                "Como deseja abrir agora?"
             )
-            if resp == QMessageBox.StandardButton.Yes:
-                self.configurar_chave_api()
+            msg.setWindowFlags(msg.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
+            msg.setStyleSheet(
+                "QMessageBox { background-color: #18181B; } "
+                "QLabel { color: #FFFFFF; } "
+                "QPushButton { background-color: #27272A; color: #FFFFFF; padding: 5px 12px; border-radius: 6px; }"
+            )
+            btn_chat = msg.addButton("Chat Render (texto)", QMessageBox.ButtonRole.AcceptRole)
+            btn_api = msg.addButton("Usar API direta (voz)", QMessageBox.ButtonRole.ActionRole)
+            msg.addButton("Cancelar", QMessageBox.ButtonRole.RejectRole)
+            msg.exec()
+            clicado = msg.clickedButton()
+            if clicado == btn_chat:
+                modo_chat_render = True
+            elif clicado == btn_api:
+                modo_chat_render = False
+            else:
+                return
 
-        if getattr(sys, "frozen", False):
-            cmd = [sys.executable, "--modo", "voz"]
+        if modo_chat_render:
+            if getattr(sys, "frozen", False):
+                QMessageBox.information(
+                    self,
+                    "Chat Render",
+                    "O executável instalado não possui console para o chat de texto.\n"
+                    "Abra um terminal na pasta do projeto e rode: python -m stark --modo texto",
+                )
+                return
+            cmd = [sys.executable, "-m", "stark", "--modo", "texto"]
         else:
-            cmd = [sys.executable, "-m", "stark", "--modo", "voz"]
+            # Chave de API opcional: apenas pergunta, sem bloquear o uso
+            if not self._ler_chave_api():
+                resp = QMessageBox.question(
+                    self,
+                    "Chave de API não configurada",
+                    "Nenhuma chave de API foi configurada ainda.\n"
+                    "Deseja configurar agora? (Você também pode continuar clicando em 'Não'.)",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+                )
+                if resp == QMessageBox.StandardButton.Yes:
+                    self.configurar_chave_api()
+                    if self._ler_modo_ia() == "render":
+                        return
+
+            if getattr(sys, "frozen", False):
+                cmd = [sys.executable, "--modo", "voz"]
+            else:
+                cmd = [sys.executable, "-m", "stark", "--modo", "voz"]
 
         try:
             env = os.environ.copy()
             env["STARK_SEM_UI"] = "1"
             env.update(self._ler_todas_chaves_env())
+            if modo_chat_render:
+                env["STARK_MODO_IA"] = "render"
+                env["STARK_RENDER_URL"] = self._ler_render_url()
+            else:
+                env["STARK_MODO_IA"] = "api"
             if not getattr(sys, "frozen", False):
                 env["PYTHONPATH"] = os.path.join(pasta_base, "src")
+            if os.name == "nt":
+                flags = (
+                    subprocess.CREATE_NEW_CONSOLE
+                    if modo_chat_render
+                    else subprocess.CREATE_NO_WINDOW
+                )
+            else:
+                flags = 0
             self.processo_voz = subprocess.Popen(
                 cmd,
                 cwd=pasta_dados,
                 env=env,
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+                creationflags=flags
             )
-            self.btn_voz.setText("🔴 Parar Voz")
+            self.btn_voz.setText("🔴 Fechar Chat" if modo_chat_render else "🔴 Parar Voz")
             self.btn_voz.setStyleSheet("""
                 QPushButton {
                     background-color: #FF4757;
