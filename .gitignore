@@ -18,3 +18,5 @@ estado_holo.json
 
 _backups_*/
 logs/*.log
+
+*.egg-info/
