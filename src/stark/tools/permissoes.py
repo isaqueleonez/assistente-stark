@@ -67,6 +67,10 @@ EXIGENCIAS: Mapping[str, tuple[str, Any] | None] = types.MappingProxyType(
         "play_pause_musica": None,
         "proxima_musica": None,
         "musica_anterior": None,
+        "ouvir_pc": "ouvir o áudio do computador",
+        "configurar_ouvir_pc_ao_vivo": "ligar ou desligar ouvir o áudio do PC ao vivo",
+        "ouvir_pc": None,
+        "configurar_ouvir_pc_ao_vivo": None,
         # comandos e energia do sistema (atras de "apps", como bloquear_tela)
         "executar_comando_windows": (CHAVE_APPS, True),
         "desligar_pc": (CHAVE_APPS, True),

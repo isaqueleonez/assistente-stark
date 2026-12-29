@@ -2,6 +2,14 @@
 
 from __future__ import annotations
 
+
+_CLI_FLAGS = ('--modo', '--bandeja', '--criar-atalho', '-h', '--help', '-V', '--version')
+if __name__ == '__main__' and any(
+    _a in _CLI_FLAGS or _a.startswith('--modo=') for _a in __import__('sys').argv[1:]
+):
+    from stark.cli_legado import main as _cli_main
+
+    raise SystemExit(_cli_main())
 import runpy
 import sys
 from pathlib import Path

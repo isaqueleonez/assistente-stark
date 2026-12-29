@@ -25,6 +25,7 @@ from google.genai import types
 from stark import avisos, memoria, vozes
 from stark import camera as modulo_camera
 from stark.assistants.audio import MIC_MIME_TYPE, AudioIO
+from stark import pc_audio as modulo_pc_audio
 from stark.assistants.elevenlabs_voice import ElevenLabsVoice
 from stark.assistants.observer import AssistantObserver, NullObserver, pcm_level
 from stark.assistants.voice_output import VoiceOutput
@@ -118,6 +119,18 @@ TRADUTOR_LIGADO_NOTICE = (
 TRADUTOR_DESLIGADO_NOTICE = (
     "(Aviso do sistema: o Modo Tradutor foi DESLIGADO. Volte a conversar normalmente "
     "como o Stark.)"
+)
+PC_ECHO_COOLDOWN_S = 0.25
+OUVIR_PC_LIGADO_NOTICE = (
+    "(Aviso do sistema: Ouvir PC ao vivo foi LIGADO. Voce agora recebe misturado "
+    "no mesmo audio em tempo real tanto a voz do senhor quanto o som que sai do "
+    "computador (videos, musicas, aulas). Quando o senhor comentar ou perguntar sobre "
+    "o que esta a tocar, responda diretamente com base no audio. Enquanto voce fala, "
+    "o loopback e silenciado automaticamente para evitar eco.)"
+)
+OUVIR_PC_DESLIGADO_NOTICE = (
+    "(Aviso do sistema: Ouvir PC ao vivo foi DESLIGADO. Voce voltou a receber "
+    "apenas o microfone do senhor.)"
 )
 
 CRITICO_CONFIRMA_S = 30.0
@@ -334,6 +347,9 @@ class LiveAssistant:
         self._heard_at: float | None = None  # ultima vez que ouviu o senhor (para medir atraso)
         self._answer_logged = False
         self.audio: AudioIO | None = None
+        self._pc_audio = modulo_pc_audio.PcLoopbackManager()
+        self._pc_cooldown_ate = 0.0
+        self._pc_estava_falando = False
         # Tempo limite de resposta: hora (relogio monotonic) em que o silencio do modelo vira
         # queda. None = nao esta esperando resposta. ``_turn_answered``: o modelo ja mandou
         # algo neste turno (transcricao atrasada do senhor nao arma o prazo de novo).
@@ -507,6 +523,10 @@ class LiveAssistant:
                 self.audio.close()
             except Exception:  # noqa: BLE001 - fechar nunca quebra o encerramento
                 logger.exception("falha ao fechar o audio")
+            try:
+                self._pc_audio.fechar()
+            except Exception:  # noqa: BLE001
+                logger.exception("falha ao fechar o loopback de audio do PC")
             await self.voice.close()
 
     async def _handle_disconnect(self, error: BaseException) -> None:
@@ -646,6 +666,7 @@ class LiveAssistant:
             tasks.create_task(self._enviar_camera(session))
             tasks.create_task(self._avisar_mute(session))
             tasks.create_task(self._avisar_tradutor(session))
+            tasks.create_task(self._avisar_ouvir_pc(session))
             tasks.create_task(self._enviar_textos(session))
 
     # ------------------------------------------------------- tempo limite de resposta
@@ -886,6 +907,69 @@ class LiveAssistant:
                     logger.debug("nao consegui avisar o tradutor ao modelo", exc_info=True)
             await asyncio.sleep(MUTE_POLL_S)
 
+    async def _avisar_ouvir_pc(self, session: Any) -> None:
+        """Avisa o modelo em silencio quando Ouvir PC ao vivo liga/desliga."""
+        ativo = False
+        while True:
+            atual = bool(self._pc_audio.ler_estado().get("ativo"))
+            if atual != ativo:
+                ativo = atual
+                aviso = OUVIR_PC_LIGADO_NOTICE if atual else OUVIR_PC_DESLIGADO_NOTICE
+                try:
+                    await session.send_client_content(
+                        turns=types.Content(role="user", parts=[types.Part(text=aviso)]),
+                        turn_complete=False,
+                    )
+                    logger.info("ouvir pc ao vivo %s na sessao", "ligado" if atual else "desligado")
+                except Exception:  # noqa: BLE001 - sessao caindo: as outras tarefas avisam
+                    logger.debug("nao consegui avisar estado de ouvir pc ao modelo", exc_info=True)
+            await asyncio.sleep(MUTE_POLL_S)
+
+    async def _misturar_audio_pc(self, mic_data: bytes) -> bytes:
+        """Mistura o loopback WASAPI ao vivo no microfone quando ativado (com anti-eco)."""
+        try:
+            estado = self._pc_audio.ler_estado()
+            if not estado["ativo"]:
+                if self._pc_audio.aberto:
+                    await asyncio.to_thread(self._pc_audio.fechar)
+                self._pc_estava_falando = False
+                return mic_data
+
+            if not self._pc_audio.aberto:
+                if self._pc_audio.pode_tentar_abrir():
+                    await asyncio.to_thread(self._pc_audio.garantir_aberto)
+            elif self._pc_audio.precisa_verificar_dispositivo():
+                await asyncio.to_thread(self._pc_audio.garantir_aberto)
+
+            agora = self._clock()
+            if self.speaking:
+                self._pc_estava_falando = True
+                self._pc_cooldown_ate = agora + PC_ECHO_COOLDOWN_S
+                self._pc_audio.descartar_buffer()
+                return mic_data
+
+            if self._pc_estava_falando:
+                self._pc_estava_falando = False
+                self._pc_audio.descartar_buffer()
+                return mic_data
+
+            if agora < self._pc_cooldown_ate:
+                self._pc_audio.descartar_buffer()
+                return mic_data
+
+            n_amostras = len(mic_data) // 2
+            if n_amostras <= 0:
+                return mic_data
+            pc_data = self._pc_audio.ler_pcm16k(n_amostras)
+            if not pc_data:
+                return mic_data
+            return modulo_pc_audio.mixar_pcm16(
+                mic_data, pc_data, pc_gain=float(estado["volume_pc"])
+            )
+        except Exception:  # noqa: BLE001 - loopback nunca pode derrubar o microfone
+            logger.debug("falha ao misturar audio do PC ao vivo", exc_info=True)
+            return mic_data
+
     # ---------------------------------------------------------------- chat por texto
     def enfileirar_texto(self, texto: object) -> bool:
         """Enfileira uma mensagem digitada na janela para a sessao Live.
@@ -961,14 +1045,19 @@ class LiveAssistant:
                 # Sem fone, enquanto ele fala o microfone manda SILENCIO no lugar da sua voz
                 # (senao ele ouve a si mesmo). O fluxo nunca para: o detector de fala do
                 # Gemini continua acompanhando e reconhece quando o senhor volta a falar.
+                if not self.settings.headphones and self.speaking:
+                    data = bytes(len(data))
+                data = await self._misturar_audio_pc(data)
                 if self.settings.headphones or not self.speaking:
                     self._notify_optional("on_level", pcm_level(data) * MIC_LEVEL_FACTOR)
-                else:
-                    data = bytes(len(data))
                 await session.send_realtime_input(
                     audio=types.Blob(data=data, mime_type=MIC_MIME_TYPE)
                 )
         finally:
+            try:
+                self._pc_audio.fechar()
+            except Exception:  # noqa: BLE001
+                logger.debug("falha ao fechar o loopback do PC", exc_info=True)
             try:
                 self.audio.close_mic()
             except Exception:  # noqa: BLE001 - fechar nunca esconde o erro de verdade

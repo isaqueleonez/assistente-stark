@@ -37,6 +37,7 @@ from stark.tools.novidades_tools import NovidadesTools
 from stark.tools.obsidian_tools import ObsidianTools
 from stark.tools.office_tools import OfficeTools
 from stark.tools.otimizacao_tools import OtimizacaoTools
+from stark.tools.ouvir_pc_tools import OuvirPcTools
 from stark.tools.security import PathGuard
 from stark.tools.system_tools import SystemTools
 from stark.tools.tempo_tools import TempoTools
@@ -50,7 +51,9 @@ logger = logging.getLogger(__name__)
 __all__ = ["ToolRegistry", "confirm_timeout_for"]
 
 # Acoes que esperam o senhor clicar numa janela ganham mais tempo.
-SLOW_TOOLS = frozenset({"delete_to_trash"})
+SLOW_TOOLS = frozenset({"delete_to_trash",
+    "ouvir_pc",
+})
 
 # Ferramentas de visao que nao devem rodar com campo de senha/segredo visivel na tela.
 CLOUD_SCREEN_TOOLS = frozenset({"descrever_tela"})
@@ -266,6 +269,7 @@ class ToolRegistry:
             files,
             OfficeTools(self._guard),
             OtimizacaoTools(),
+            OuvirPcTools(),
         )
 
         self._tools: dict[str, Callable[..., str]] = {}

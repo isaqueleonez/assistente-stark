@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import threading
+import time
 import wave
 from pathlib import Path
 
@@ -11,29 +13,106 @@ import numpy as np
 from stark.skills.contexto_ativo import janela_ativa
 
 _MODELOS_CACHE: dict[str, object] = {}
+_MODELOS_LOCK = threading.Lock()
+_ULTIMO_DISPOSITIVO = ""
 
 
-def _escolher_loopback(pa, pyaudio) -> dict:
+def _pico_int16(data: bytes) -> int:
+    n = len(data) - (len(data) % 2)
+    if n < 2:
+        return 0
+    return int(np.max(np.abs(np.frombuffer(data[:n], dtype=np.int16).astype(np.int32))))
+
+
+def _candidatos_loopback(pa, pyaudio) -> list[dict]:
     wasapi = pa.get_host_api_info_by_type(pyaudio.paWASAPI)
     padrao = pa.get_device_info_by_index(wasapi["defaultOutputDevice"])
     if padrao.get("isLoopbackDevice"):
-        return padrao
+        return [padrao]
 
-    candidatos = list(pa.get_loopback_device_info_generator())
-    exatos = [d for d in candidatos if padrao["name"] in d["name"]]
-    if not exatos:
-        exatos = candidatos
-    if not exatos:
+    todos = list(pa.get_loopback_device_info_generator())
+    if not todos:
         raise RuntimeError("Nenhum dispositivo WASAPI loopback encontrado.")
 
-    return max(
-        exatos,
-        key=lambda d: (
-            "hands-free" not in d["name"].lower(),
-            int(d.get("maxInputChannels", 0)),
-            float(d.get("defaultSampleRate", 0)),
-        ),
+    nome_padrao = str(padrao.get("name", "")).strip().lower()
+
+    def _chave(d: dict) -> tuple[bool, bool, bool, int, float]:
+        nome = str(d.get("name", "")).strip().lower()
+        match_exato = bool(nome_padrao) and nome_padrao in nome
+        eh_stereo = "hands-free" not in nome
+        return (
+            not match_exato,
+            not eh_stereo,
+            int(d.get("maxInputChannels", 0)) < 1,
+            -int(d.get("maxInputChannels", 0)),
+            -float(d.get("defaultSampleRate", 0)),
+        )
+
+    return sorted(todos, key=_chave)
+
+
+def _escolher_loopback(pa, pyaudio) -> dict:
+    return _candidatos_loopback(pa, pyaudio)[0]
+
+
+def _capturar_dispositivo(
+    pa,
+    pyaudio,
+    dispositivo: dict,
+    duracao: float,
+    probe_s: float = 1.0,
+    exigir_audio: bool = False,
+) -> tuple[bytes, int, int, int]:
+    canais = max(1, int(dispositivo["maxInputChannels"]))
+    taxa = int(dispositivo["defaultSampleRate"])
+    chunks: list[bytes] = []
+
+    def _cb(in_data, frame_count, time_info, status):
+        if in_data:
+            chunks.append(in_data)
+        return (None, pyaudio.paContinue)
+
+    stream = pa.open(
+        format=pyaudio.paInt16,
+        channels=canais,
+        rate=taxa,
+        input=True,
+        input_device_index=dispositivo["index"],
+        frames_per_buffer=1024,
+        stream_callback=_cb,
     )
+    try:
+        inicio = time.monotonic()
+        fim_probe = inicio + min(probe_s, duracao)
+        fim_total = inicio + duracao
+        stream.start_stream()
+
+        while time.monotonic() < fim_probe:
+            time.sleep(0.05)
+
+        parcial = b"".join(list(chunks))
+        if not parcial:
+            return b"", canais, taxa, 0
+
+        pico_parcial = _pico_int16(parcial)
+        if exigir_audio and pico_parcial <= 15:
+            return parcial, canais, taxa, pico_parcial
+
+        while time.monotonic() < fim_total:
+            time.sleep(0.05)
+
+        raw = b"".join(list(chunks))
+        return raw, canais, taxa, _pico_int16(raw)
+    finally:
+        try:
+            if stream.is_active():
+                stream.stop_stream()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            stream.close()
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def _wav_para_float32_16k(wav_path: Path) -> np.ndarray:
@@ -75,47 +154,66 @@ def _wav_para_float32_16k(wav_path: Path) -> np.ndarray:
 
 
 def _obter_modelo(modelo: str):
-    if modelo not in _MODELOS_CACHE:
-        from faster_whisper import WhisperModel
+    with _MODELOS_LOCK:
+        if modelo not in _MODELOS_CACHE:
+            from faster_whisper import WhisperModel
 
-        _MODELOS_CACHE[modelo] = WhisperModel(modelo, device="cpu", compute_type="int8")
-    return _MODELOS_CACHE[modelo]
+            _MODELOS_CACHE[modelo] = WhisperModel(modelo, device="cpu", compute_type="int8")
+        return _MODELOS_CACHE[modelo]
 
 
 def gravar_loopback(segundos: int = 8) -> Path:
-    """Grava o áudio de saída padrão do Windows (WASAPI loopback) em um WAV."""
+    """Grava o áudio de sa?da do Windows (WASAPI loopback) sem travar em sil?ncio."""
     import pyaudiowpatch as pyaudio
+
+    global _ULTIMO_DISPOSITIVO
+    duracao = float(max(2, min(30, int(segundos))))
 
     pa = pyaudio.PyAudio()
     try:
-        loopback = _escolher_loopback(pa, pyaudio)
-        canais = int(loopback["maxInputChannels"])
-        taxa = int(loopback["defaultSampleRate"])
-        chunk = 1024
+        candidatos = _candidatos_loopback(pa, pyaudio)
+        melhor: tuple[bytes, int, int, int, str] | None = None
+        ultimo_erro: Exception | None = None
 
-        stream = pa.open(
-            format=pyaudio.paInt16,
-            channels=canais,
-            rate=taxa,
-            input=True,
-            input_device_index=loopback["index"],
-            frames_per_buffer=chunk,
-        )
-        frames = [
-            stream.read(chunk, exception_on_overflow=False)
-            for _ in range(int(taxa / chunk * segundos))
-        ]
-        stream.stop_stream()
-        stream.close()
+        for idx_cand, cand in enumerate(candidatos):
+            nome = str(cand.get("name", ""))
+            try:
+                raw, canais, taxa, pico = _capturar_dispositivo(
+                    pa,
+                    pyaudio,
+                    cand,
+                    duracao=duracao,
+                    probe_s=(2.5 if idx_cand == 0 else 1.0),
+                    exigir_audio=(len(candidatos) > 1),
+                )
+            except Exception as exc:  # noqa: BLE001
+                ultimo_erro = exc
+                continue
+
+            if not raw:
+                continue
+
+            if melhor is None or pico > melhor[3]:
+                melhor = (raw, canais, taxa, pico, nome)
+
+            if pico > 15:
+                break
+
+        if melhor is None:
+            detalhe = f" ({ultimo_erro})" if ultimo_erro else ""
+            raise RuntimeError(f"Nenhum loopback WASAPI entregou áudio{detalhe}.")
+
+        raw_ok, canais_ok, taxa_ok, _pico_ok, nome_ok = melhor
+        _ULTIMO_DISPOSITIVO = nome_ok
 
         pasta = Path(os.getenv("STARK_DATA_DIR", r"E:\StarkData"))
         pasta.mkdir(parents=True, exist_ok=True)
         wav_path = pasta / "ultimo_audio_pc.wav"
         with wave.open(str(wav_path), "wb") as wf:
-            wf.setnchannels(canais)
+            wf.setnchannels(canais_ok)
             wf.setsampwidth(pa.get_sample_size(pyaudio.paInt16))
-            wf.setframerate(taxa)
-            wf.writeframes(b"".join(frames))
+            wf.setframerate(taxa_ok)
+            wf.writeframes(raw_ok)
         return wav_path
     finally:
         pa.terminate()
@@ -145,6 +243,7 @@ def ouvir_pc(segundos: int = 8) -> dict[str, str]:
     texto = transcrever_wav(wav)
     janela = janela_ativa()
     return {
+        "dispositivo": _ULTIMO_DISPOSITIVO,
         "janela": janela,
         "transcricao": texto or "(nenhuma fala clara detectada)",
         "prompt_contexto": (
