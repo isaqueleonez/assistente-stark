@@ -125,9 +125,80 @@ def _ler_versao():
     return "0.0.0"
 
 
-VERSAO_ATUAL = "2.0.24"
+VERSAO_ATUAL = "2.0.26"
 REPO_GITHUB = "isaqueleonez/assistente-stark"
 URL_RELEASES_API = f"https://api.github.com/repos/{REPO_GITHUB}/releases/latest"
+
+def _buscar_release_mais_recente(repo_github: str, versao_atual: str = "0.0.0"):
+    """Retorna (tag, url_download, erro) usando API do GitHub com fallback web sem rate limit."""
+    import os as _os
+    import re as _re
+    import urllib.parse as _up
+    import requests as _req
+
+    ua = f"Stark/{versao_atual}"
+    headers_api = {"Accept": "application/vnd.github+json", "User-Agent": ua}
+    token = (_os.environ.get("GITHUB_TOKEN") or "").strip()
+    if token:
+        headers_api["Authorization"] = f"Bearer {token}"
+
+    erro_api = ""
+    url_api = f"https://api.github.com/repos/{repo_github}/releases/latest"
+    try:
+        r = _req.get(url_api, headers=headers_api, timeout=8)
+        if r.status_code == 200:
+            dados = r.json()
+            tag = str(dados.get("tag_name", "")).strip()
+            url_pagina = str(dados.get("html_url", f"https://github.com/{repo_github}/releases"))
+            url_download = url_pagina
+            for asset in dados.get("assets", []):
+                nome = str(asset.get("name", "")).lower()
+                if nome == "instalar_stark.exe" or nome.endswith(".exe"):
+                    cand = str(asset.get("browser_download_url", url_pagina))
+                    if cand.startswith(f"https://github.com/{repo_github}/"):
+                        url_download = cand
+                    break
+            if tag:
+                return tag, url_download, ""
+            erro_api = "API retornou sem tag_name"
+        elif r.status_code in (403, 429):
+            erro_api = f"API GitHub HTTP {r.status_code} (rate limit)"
+        else:
+            erro_api = f"API GitHub HTTP {r.status_code}"
+    except Exception as exc:
+        erro_api = f"API GitHub: {exc}"
+
+    # Fallback sem limite da API: segue o redirect web de /releases/latest
+    try:
+        url_latest_web = f"https://github.com/{repo_github}/releases/latest"
+        rw = _req.get(
+            url_latest_web,
+            headers={"User-Agent": ua},
+            allow_redirects=False,
+            timeout=8,
+        )
+        loc = rw.headers.get("Location", "")
+        m = _re.search(r"/releases/tag/([^/?#]+)", loc)
+        if m:
+            tag = _up.unquote(m.group(1)).strip()
+            url_pagina = f"https://github.com/{repo_github}/releases/tag/{tag}"
+            url_exe = f"https://github.com/{repo_github}/releases/download/{tag}/Instalar_Stark.exe"
+            url_download = url_pagina
+            try:
+                rh = _req.head(url_exe, headers={"User-Agent": ua}, allow_redirects=True, timeout=8)
+                if rh.status_code == 200:
+                    url_download = url_exe
+                elif rh.status_code == 405:
+                    with _req.get(url_exe, headers={"User-Agent": ua}, stream=True, timeout=8) as rg:
+                        if rg.status_code == 200:
+                            url_download = url_exe
+            except Exception:
+                pass
+            return tag, url_download, ""
+        return "", "", f"{erro_api}; fallback web HTTP {rw.status_code}"
+    except Exception as exc:
+        return "", "", f"{erro_api}; fallback web: {exc}"
+
 CIDADE_PADRAO = "Natal"
 ARQUIVO_TAREFAS = os.path.join(obter_pasta_dados(), "tarefas_stark.json")
 
@@ -1798,32 +1869,18 @@ class VerificadorAtualizacao(QObject):
 
     def _checar(self, avisar_se_atualizado=False):
         try:
-            r = requests.get(
-                URL_RELEASES_API,
-                timeout=6,
-                headers={"Accept": "application/vnd.github+json"}
-            )
-            if r.status_code != 200:
+            self.ultimo_erro = ""
+            tag, url_download, _erro_upd = _buscar_release_mais_recente(REPO_GITHUB, VERSAO_ATUAL)
+            if _erro_upd:
+                self.ultimo_erro = _erro_upd
                 if avisar_se_atualizado:
                     self.sem_atualizacao.emit()
-                return
-            dados = r.json()
-            tag = dados.get("tag_name", "").strip()
-            url_pagina = dados.get("html_url", f"https://github.com/{REPO_GITHUB}/releases")
-
-            # Procura o anexo Instalar_Stark.exe (ou qualquer .exe) para baixar direto
-            url_download = url_pagina
-            for asset in dados.get("assets", []):
-                nome = asset.get("name", "").lower()
-                if nome == "instalar_stark.exe" or nome.endswith(".exe"):
-                    url_download = asset.get("browser_download_url", url_pagina)
-                    break
-
-            if tag and _versao_para_tupla(tag) > _versao_para_tupla(VERSAO_ATUAL):
+            elif tag and _versao_para_tupla(tag) > _versao_para_tupla(VERSAO_ATUAL):
                 self.atualizacao_encontrada.emit(tag, url_download)
             elif avisar_se_atualizado:
                 self.sem_atualizacao.emit()
-        except Exception:
+        except Exception as _exc_upd:
+            self.ultimo_erro = str(_exc_upd)
             if avisar_se_atualizado:
                 self.sem_atualizacao.emit()
 
@@ -4671,9 +4728,19 @@ class IlhaStarkV2(QWidget):
         self.card_painel.btn_checar_update.setText("🔄 Atualizar")
 
         msg = QMessageBox(None)
-        msg.setWindowTitle("Stark Atualizado")
-        msg.setText(f"Voce ja esta usando a versao mais recente (v{VERSAO_ATUAL}).")
-        msg.setIcon(QMessageBox.Icon.Information)
+        _erro_upd = getattr(getattr(self, "verificador", None), "ultimo_erro", "")
+        if _erro_upd:
+            msg.setWindowTitle("Falha ao verificar atualizacao")
+            msg.setText(
+                "Nao foi possivel consultar o GitHub agora.\n\n"
+                f"Motivo: {_erro_upd}\n"
+                f"Versao local atual: v{VERSAO_ATUAL}."
+            )
+            msg.setIcon(QMessageBox.Icon.Warning)
+        else:
+            msg.setWindowTitle("Stark Atualizado")
+            msg.setText(f"Voce ja esta usando a versao mais recente (v{VERSAO_ATUAL}).")
+            msg.setIcon(QMessageBox.Icon.Information)
         msg.setStandardButtons(QMessageBox.StandardButton.Ok)
         msg.setWindowFlags(msg.windowFlags() | Qt.WindowType.WindowStaysOnTopHint)
         msg.setStyleSheet("""
