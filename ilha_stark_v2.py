@@ -1918,6 +1918,10 @@ class CardPainel(QWidget):
         self.btn_voz.clicked.connect(self.alternar_voz)
         l3.addWidget(self.btn_voz)
 
+        self.btn_ouvir_pc = QPushButton("🎧 PC")
+        self.btn_ouvir_pc.clicked.connect(self.alternar_ouvir_pc_ao_vivo)
+        self._atualizar_btn_ouvir_pc(forcar=True)
+        l3.addWidget(self.btn_ouvir_pc)
         self.btn_chave = QPushButton("⚙ Configurar IA")
         self.btn_chave.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_chave.setStyleSheet("""
@@ -2603,6 +2607,127 @@ class CardPainel(QWidget):
             """)
         except Exception as e:
             QMessageBox.warning(self, "Erro na Voz", f"Não foi possível iniciar o módulo de voz:\n{e}")
+
+
+
+    def _atualizar_btn_ouvir_pc(self, forcar: bool = False):
+        if not hasattr(self, "btn_ouvir_pc"):
+            return
+        import time as _time
+        agora = _time.monotonic()
+        if not forcar and (agora - getattr(self, "_ouvir_pc_ui_ts", 0.0)) < 1.0:
+            return
+        self._ouvir_pc_ui_ts = agora
+        est = _ler_estado_ouvir_pc_ao_vivo()
+        ativo = bool(est.get("ativo", False))
+        pct = int(round(float(est.get("volume_pc", 0.5)) * 100))
+        chave = (ativo, pct)
+        if not forcar and getattr(self, "_ouvir_pc_ui_estado", None) == chave:
+            return
+        self._ouvir_pc_ui_estado = chave
+        if ativo:
+            self.btn_ouvir_pc.setText("🎧 PC ON")
+            self.btn_ouvir_pc.setToolTip(f"Ouvir PC ao vivo: LIGADO ({pct}%) - clique para desligar")
+            self.btn_ouvir_pc.setStyleSheet("""
+                QPushButton {
+                    background-color: #00B894;
+                    color: #FFFFFF;
+                    border-radius: 10px;
+                    font-weight: bold;
+                    font-size: 10px;
+                    padding: 4px 8px;
+                    border: none;
+                }
+                QPushButton:hover { background-color: #00D2A8; }
+            """)
+        else:
+            self.btn_ouvir_pc.setText("🎧 PC")
+            self.btn_ouvir_pc.setToolTip("Ouvir PC ao vivo: DESLIGADO - clique para ligar (com anti-eco)")
+            self.btn_ouvir_pc.setStyleSheet("""
+                QPushButton {
+                    background-color: rgba(255, 255, 255, 0.10);
+                    color: #FFFFFF;
+                    border-radius: 10px;
+                    font-weight: bold;
+                    font-size: 10px;
+                    padding: 4px 8px;
+                    border: 1px solid rgba(255, 255, 255, 0.15);
+                }
+                QPushButton:hover { background-color: rgba(255, 255, 255, 0.20); }
+            """)
+
+    def alternar_ouvir_pc_ao_vivo(self):
+        est = _ler_estado_ouvir_pc_ao_vivo()
+        _definir_estado_ouvir_pc_ao_vivo(not est.get("ativo", False), volume_pc=est.get("volume_pc", 0.5))
+        self._atualizar_btn_ouvir_pc(forcar=True)
+
+
+# Helpers compartilhados entre botao do painel e menu de contexto (ouvir PC ao vivo)
+def _caminho_estado_ouvir_pc():
+    import os as _os
+    from pathlib import Path as _Path
+    if _os.name == "nt":
+        base = _Path(_os.environ.get("APPDATA") or (_Path.home() / "AppData" / "Roaming"))
+        return base / "Stark" / "ouvir_pc_ao_vivo.json"
+    return _Path.home() / ".stark" / "ouvir_pc_ao_vivo.json"
+
+
+def _ler_estado_ouvir_pc_ao_vivo():
+    try:
+        from stark import pc_audio
+        return pc_audio._ler_estado_disco()
+    except Exception:
+        try:
+            import json as _json
+            arq = _caminho_estado_ouvir_pc()
+            if arq.is_file():
+                dados = _json.loads(arq.read_text(encoding="utf-8"))
+                if isinstance(dados, dict):
+                    vol = float(dados.get("volume_pc", 0.5))
+                    if vol > 1.0:
+                        vol /= 100.0
+                    return {"ativo": bool(dados.get("ativo", False)), "volume_pc": round(max(0.1, min(1.0, vol)), 2)}
+        except Exception:
+            pass
+        return {"ativo": False, "volume_pc": 0.5}
+
+
+def _definir_estado_ouvir_pc_ao_vivo(ativo: bool, volume_pc=None):
+    try:
+        from stark import pc_audio
+        return pc_audio.definir_estado(bool(ativo), volume_pc=volume_pc)
+    except Exception:
+        import json as _json
+        import os as _os
+        import time as _time
+        atual = _ler_estado_ouvir_pc_ao_vivo()
+        vol = atual.get("volume_pc", 0.5) if volume_pc is None else volume_pc
+        try:
+            vol = float(vol)
+            if vol > 1.0:
+                vol /= 100.0
+            vol = round(max(0.1, min(1.0, vol)), 2)
+        except (TypeError, ValueError):
+            vol = 0.5
+        novo = {"ativo": bool(ativo), "volume_pc": vol, "atualizado_em": _time.time()}
+        arq = _caminho_estado_ouvir_pc()
+        arq.parent.mkdir(parents=True, exist_ok=True)
+        tmp = arq.with_suffix(".tmp")
+        tmp.write_text(_json.dumps(novo, ensure_ascii=False, indent=2), encoding="utf-8")
+        _os.replace(tmp, arq)
+        return {"ativo": novo["ativo"], "volume_pc": novo["volume_pc"]}
+
+
+def _alternar_ouvir_pc_ao_vivo_ui(janela=None):
+    atual = _ler_estado_ouvir_pc_ao_vivo()
+    novo = _definir_estado_ouvir_pc_ao_vivo(
+        not atual.get("ativo", False),
+        volume_pc=atual.get("volume_pc", 0.5),
+    )
+    painel = getattr(janela, "card_painel", None) if janela is not None else None
+    if painel is not None and hasattr(painel, "_atualizar_btn_ouvir_pc"):
+        painel._atualizar_btn_ouvir_pc(forcar=True)
+    return novo
 
 
 # ==========================================================
@@ -4502,6 +4627,9 @@ class IlhaStarkV2(QWidget):
             self._info_expira_em = min(self._info_expira_em, time.monotonic() + 2.5)
 
     def _sincronizar_estado_holograma(self):
+        _painel_pc = getattr(self, "card_painel", None)
+        if _painel_pc is not None and hasattr(_painel_pc, "_atualizar_btn_ouvir_pc"):
+            _painel_pc._atualizar_btn_ouvir_pc()
         import time
         agora = time.monotonic()
         proc = getattr(self.card_painel, "processo_voz", None)
