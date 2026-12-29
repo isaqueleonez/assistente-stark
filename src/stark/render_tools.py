@@ -856,6 +856,7 @@ class RoteadorLocal:
             "dry run on/off | dry run <alvo>\n"
             "- Localizacao: minha localizacao | atualizar localizacao | status localizacao | ativar localizacao | definir localizacao <link/endereco/lat,lon> | abrir no mapa\n"
             "- Demo (sem cota): demo on | demo off | demo status | demo rodar\n"
+            "- Skills (E:\\StarkData): ouvir pc [segundos] [e explica] | janela ativa | diagnostico do sistema | manutencao limpar | listar dispositivos | acionar dispositivo <nome> | salvar memoria neural <texto> | memoria neural <busca> | humor <modo> | sugerir rotina | indexar arquivo <caminho> | buscar fts <termo>\n"
             "- Dica: use '/ia <mensagem>' para enviar direto ao Render."
         )
 
@@ -896,6 +897,185 @@ class RoteadorLocal:
 
         return "\n".join(saidas)
 
+    def _comentar_contexto_ollama(self, prompt_contexto: str) -> str | None:
+        try:
+            import json
+            import urllib.request
+
+            modelo = os.getenv("STARK_OLLAMA_MODEL", "qwen2.5:3b").strip() or "qwen2.5:3b"
+            url = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/") + "/api/generate"
+            payload = json.dumps(
+                {"model": modelo, "prompt": prompt_contexto, "stream": False}
+            ).encode("utf-8")
+            req = urllib.request.Request(
+                url, data=payload, headers={"Content-Type": "application/json"}, method="POST"
+            )
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                dados = json.loads(resp.read().decode("utf-8"))
+            texto = str(dados.get("response") or "").strip()
+            return _redact(texto) if texto else None
+        except Exception:  # noqa: BLE001
+            return None
+
+    def _formatar_resultado_skill(self, res: dict[str, Any]) -> str:
+        import json
+
+        skill = str(res.get("skill") or "skill")
+        if not res.get("ok"):
+            erro = _redact(str(res.get("erro") or "Falha ao executar skill."))
+            self._emitir_tool(skill, False)
+            _log_acao(skill, None, erro, status="error")
+            return erro
+        val = res.get("resultado")
+        texto = json.dumps(val, ensure_ascii=False, indent=2) if isinstance(val, (dict, list)) else str(val)
+        seguro = _redact(texto)
+        self._emitir_tool(skill, True)
+        _log_acao(skill, None, seguro, status="ok")
+        return seguro
+
+    def _executar_skill_hub_confirmada(self, skill: str, kwargs: dict[str, Any]) -> str:
+        try:
+            from stark import skills_hub
+
+            res = skills_hub.executar_skill(skill, **kwargs)
+            return self._formatar_resultado_skill(res)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("falha ao executar skill %s", skill)
+            self._emitir_tool(skill, False)
+            return _redact(f"Falha ao executar '{skill}': {exc}")
+
+    def _processar_skills_hub(self, bruto: str) -> str | None:
+        chave = _chave_comando(bruto)
+        try:
+            from stark import skills_hub
+        except Exception:  # noqa: BLE001
+            return None
+
+        # 1) Ouvir audio do PC (WASAPI loopback + faster-whisper local)
+        m_ouvir = re.match(
+            r"^(?:ouvir|ouve|escutar|escuta)(?:\s+(?:o|a))?\s+(?:pc|computador|audio\s+do\s+pc)"
+            r"(?:\s+(?:por\s+)?(\d{1,2})\s*(?:s|seg|segundos)?)?"
+            r"(?:\s+e\s+(explica|explicar|opina|opinar|ensina|ensinar|comenta|comentar|resume|resumir))?[?!.]*$",
+            chave,
+        )
+        if m_ouvir or chave in (
+            "o que esta tocando no pc",
+            "o que ta tocando no pc",
+            "o que estao falando no pc",
+            "qual audio no pc",
+            "que som esta tocando",
+        ):
+            seg = max(3, min(30, int(m_ouvir.group(1)))) if (m_ouvir and m_ouvir.group(1)) else 8
+            pedir_comentario = bool(m_ouvir and m_ouvir.group(2))
+            try:
+                res = skills_hub.executar_skill("ouvir_pc", segundos=seg)
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("falha em ouvir_pc")
+                self._emitir_tool("ouvir_pc", False)
+                return _redact(f"Nao consegui ouvir o PC ({exc}).")
+            if not res.get("ok"):
+                return self._formatar_resultado_skill(res)
+            dados = res.get("resultado") or {}
+            janela = _redact(str(dados.get("janela") or ""))
+            transcricao = _redact(str(dados.get("transcricao") or ""))
+            self._emitir_tool("ouvir_pc", True)
+            _log_acao("ouvir_pc", {"segundos": seg}, {"janela": janela, "transcricao": transcricao}, status="ok")
+            saida = f"Janela ativa: {janela}\nAudio ouvido do PC ({seg}s): {transcricao}"
+            if pedir_comentario and dados.get("prompt_contexto"):
+                comentario = self._comentar_contexto_ollama(str(dados["prompt_contexto"]))
+                if comentario:
+                    saida += f"\n\nStark (local): {comentario}"
+                else:
+                    saida += "\n\n(Ollama local indisponivel no momento para comentar.)"
+            return saida
+
+        # 2) Contexto ativo (janela em foco)
+        if chave in ("janela ativa", "qual janela aberta", "qual a janela ativa", "qual janela esta aberta"):
+            return self._executar_skill_hub_confirmada("contexto_ativo", {})
+        m_ctx = re.match(r"^contexto\s+ativo\s+(.+)$", bruto, re.IGNORECASE)
+        if m_ctx:
+            return self._executar_skill_hub_confirmada("contexto_ativo", {"pergunta": m_ctx.group(1).strip()})
+
+        # 3) Manutencao do sistema (skill modular)
+        if chave in (
+            "diagnostico do sistema",
+            "diagnostico sistema",
+            "diagnostico modular",
+            "manutencao sistema",
+            "manutencao do sistema",
+        ):
+            return self._executar_skill_hub_confirmada("diagnostico_sistema", {})
+        if chave in ("manutencao limpar", "limpar temporarios skill", "limpeza segura", "limpar temporarios modular"):
+            msg = self._pedir_confirmacao(
+                "limpar_temporarios",
+                {"confirmado": True},
+                "limpar arquivos temporarios (skill de manutencao)",
+            )
+            if self._confirmacao_pendente is not None:
+                self._confirmacao_pendente["skill_hub"] = True
+            return msg
+
+        # 4) Casa inteligente (webhooks configurados em E:\StarkData\dispositivos.json)
+        if chave in (
+            "listar dispositivos",
+            "listar dispositivos inteligentes",
+            "dispositivos inteligentes",
+            "dispositivos da casa",
+        ):
+            return self._executar_skill_hub_confirmada("listar_dispositivos", {})
+        m_disp_v = re.match(r"^(ligar|desligar|acender|apagar)\s+dispositivo\s+(.+)$", bruto, re.IGNORECASE)
+        if m_disp_v:
+            verbo = m_disp_v.group(1).lower()
+            acao = "on" if verbo in ("ligar", "acender") else "off"
+            return self._executar_skill_hub_confirmada(
+                "acionar_dispositivo",
+                {"nome": m_disp_v.group(2).strip().rstrip("?!."), "acao": acao},
+            )
+        m_disp = re.match(r"^acionar\s+dispositivo\s+(.+)$", bruto, re.IGNORECASE)
+        if m_disp:
+            resto = m_disp.group(1).strip().rstrip("?!.")
+            acao = "toggle"
+            m_ac = re.match(r"^(.+?)\s+(ligar|desligar|on|off|toggle|alternar)$", resto, re.IGNORECASE)
+            if m_ac:
+                resto = m_ac.group(1).strip()
+                tk = m_ac.group(2).lower()
+                acao = "on" if tk in ("ligar", "on") else ("off" if tk in ("desligar", "off") else "toggle")
+            return self._executar_skill_hub_confirmada("acionar_dispositivo", {"nome": resto, "acao": acao})
+
+        # 5) Memoria neural e humor
+        m_mem_s = re.match(
+            r"^(?:salvar\s+mem[o?]ria\s+neural|mem[o?]ria\s+neural\s+salvar|guardar\s+mem[o?]ria\s+neural)\s+(.+)$",
+            bruto,
+            re.IGNORECASE,
+        )
+        if m_mem_s:
+            return self._executar_skill_hub_confirmada("salvar_memoria", {"texto": m_mem_s.group(1).strip()})
+        m_mem_q = re.match(
+            r"^(?:mem[o?]ria\s+neural|consultar\s+mem[o?]ria\s+neural|lembrar\s+neural)\s+(.+)$",
+            bruto,
+            re.IGNORECASE,
+        )
+        if m_mem_q:
+            return self._executar_skill_hub_confirmada("lembrar", {"consulta": m_mem_q.group(1).strip().rstrip("?!.")})
+        m_humor = re.match(r"^(?:modo\s+humor|humor\s+stark|humor|personalidade)\s+([a-z0-9_-]+)$", chave)
+        if m_humor:
+            return self._executar_skill_hub_confirmada("humor", {"modo": m_humor.group(1)})
+
+        # 6) Rotinas proativas
+        if chave in ("sugerir rotina", "sugerir rotinas", "rotinas proativas", "minhas rotinas"):
+            return self._executar_skill_hub_confirmada("sugerir_rotina", {})
+
+        # 7) Big Data FTS5
+        m_idx = re.match(r"^indexar\s+arquivo\s+(.+)$", bruto, re.IGNORECASE)
+        if m_idx:
+            caminho = m_idx.group(1).strip().strip('"').strip("'")
+            return self._executar_skill_hub_confirmada("indexar_arquivo", {"caminho": caminho})
+        m_fts = re.match(r"^(?:buscar\s+fts|buscar\s+nos\s+arquivos)\s+(.+)$", bruto, re.IGNORECASE)
+        if m_fts:
+            return self._executar_skill_hub_confirmada("buscar_fts", {"termo": m_fts.group(1).strip().rstrip("?!.")})
+
+        return None
+
     def tentar_executar(self, texto: str) -> str | None:
         """Camada inteligente (typos, compostos, Olho de Deus, Spotify e Ollama opcional)."""
         bruto = texto.strip()
@@ -924,6 +1104,10 @@ class RoteadorLocal:
 
         if self._confirmacao_pendente is not None:
             return self._tentar_executar_legado(bruto)
+
+        _res_skill = self._processar_skills_hub(bruto)
+        if _res_skill is not None:
+            return _res_skill
 
         if _ri.deve_ir_direto_legado(bruto):
             return self._tentar_executar_legado(bruto)
@@ -1029,6 +1213,8 @@ class RoteadorLocal:
                     return f"Ação cancelada: {pend['descricao']}."
             else:
                 if chave in _CONFIRMAR_PALAVRAS:
+                    if pend.get("skill_hub"):
+                        return self._executar_skill_hub_confirmada(str(pend["tool"]), dict(pend["arg"] or {}))
                     if pend.get("desktop"):
                         res_d = self._executar_desktop(
                             pend["tool"], dict(pend["arg"] or {}), confirmed=True
