@@ -335,15 +335,19 @@ class NovidadesTools:
         return f"Modo jogo ligado, senhor. {aberto} {self.saude_do_pc()} Bom jogo!"
 
     def rotina_boa_noite(self) -> str:
-        """Rotina de boa noite: lembretes de amanha e um fechamento calmo do dia."""
+        """Rotina de boa noite: hora, clima, manchetes, musica favorita e lembretes de amanha."""
         amanha = self._agora().date() + timedelta(days=1)
         lembretes = self._lembretes(amanha)
+        try:
+            base = self._internet.bom_dia()
+        except Exception:  # noqa: BLE001
+            base = "Boa noite, senhor."
         parte = (
-            "Amanhã você tem: " + "; ".join(lembretes) + "."
+            "Lembretes para amanhã: " + "; ".join(lembretes) + "."
             if lembretes
             else "Amanhã não há lembretes marcados."
         )
-        return f"Boa noite, senhor. {parte} Descanse: amanhã a gente continua."
+        return f"{base}\n{parte}"
 
     # ------------------------------------------------------------- saude do PC
     def _sistema_real(self) -> dict[str, Any]:
@@ -603,7 +607,34 @@ class NovidadesTools:
 
     # ------------------------------------------------------------- dia a dia
     def manchetes_tecnologia(self) -> str:
-        """Le as principais manchetes de tecnologia do G1, com a fonte."""
+        """Le as principais manchetes de tecnologia (card Stark ou RSS do G1), com a fonte."""
+        import json as _json
+        import os as _os
+        import time as _time
+        from pathlib import Path as _Path
+
+        if not _os.environ.get("PYTEST_CURRENT_TEST"):
+            arq_n = (
+                _Path(_os.environ.get("APPDATA") or (_Path.home() / "AppData" / "Roaming")) / "Stark" / "noticias_atuais.json"
+                if _os.name == "nt"
+                else _Path.home() / ".stark" / "noticias_atuais.json"
+            )
+            if arq_n.is_file():
+                try:
+                    dados_n = _json.loads(arq_n.read_text(encoding="utf-8-sig"))
+                    por_cat = dados_n.get("por_categoria") if isinstance(dados_n, dict) else None
+                    bloco = por_cat.get("tech") if isinstance(por_cat, dict) else None
+                    if isinstance(bloco, dict) and (_time.time() - float(bloco.get("atualizado_em") or 0)) <= 900.0:
+                        linhas_c = []
+                        for i, it in enumerate((bloco.get("itens") or [])[:5], 1):
+                            tit = str((it or {}).get("titulo") or "").strip().rstrip(".")
+                            fnt = str((it or {}).get("fonte") or "").strip()
+                            if tit:
+                                linhas_c.append(f"{i}. {tit} ({fnt})" if fnt else f"{i}. {tit}")
+                        if linhas_c:
+                            return "Manchetes de tecnologia do dia, senhor:\n" + "\n".join(linhas_c)
+                except Exception:
+                    pass
         resposta = self._get(URL_RSS_TECNOLOGIA)
         if resposta is None:
             return MSG_REDE

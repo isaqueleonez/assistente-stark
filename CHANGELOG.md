@@ -606,3 +606,10 @@ Correção das falhas encontradas no teste de ataque de 25/11/2026 (regras compl
 [0.7.0]: https://github.com/theo07119-beep/stark-thx/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/theo07119-beep/stark-thx/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/theo07119-beep/stark-thx/releases/tag/v0.5.0
+
+## [2.0.27] - 2026-12-29
+### Corrigido
+- **Spotify (música favorita):** abertura da playlist via protocolo/CLI (`--protocol-uri` / `--uri=`) com reenvio automático, foco sem `Alt` (`AttachThreadInput`) e detecção visual do botão verde Play/Pause do cabeçalho (sem acionar a barra inferior da faixa anterior).
+- **YouTube (música favorita):** abertura visível no navegador padrão (`SW_SHOWNORMAL` com fallbacks e resolução direta do primeiro vídeo), aviso se o link salvo for do Spotify, correção da variável `deadline` e pulo automático de anúncio com espera ajustada (~13,5s / até 22s com anúncio) e polling de 450ms.
+- **Briefing (Hora → Clima → Notícias):** removida a mensagem indevida de erro de manchetes em `_clima_texto()`, adicionada proteção contra negação de manchetes na troca de cards, log `briefing_sync.log` e timeout dinâmico por plataforma (YouTube 34s/36s, Spotify 22s/23s).
+

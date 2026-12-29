@@ -1,4 +1,5 @@
 {
-  "salt": "1ff56ee235e55129bef74fe0c4a14262",
-  "hash": "bd603052c6ef4e8a33ab41aec8767844b36f9272fb9462780f7573bee9550a78"
+  "salt": "86fba7c03b580ce62bba32b26c4e47be",
+  "hash": "f8b87f8ccf28a4d90b521cd4a4da29842c01fae1df8971facf9497a3f601840c",
+  "bloquear_ao_iniciar": true
 }

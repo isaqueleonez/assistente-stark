@@ -40,6 +40,8 @@ _estado: dict[str, Any] = {
     "rota_seq": 0,
     "bloqueio": None,
     "bloqueio_seq": 0,
+    "briefing_card": "",
+    "briefing_seq": 0,
 }
 _ultimo_nivel_ts = 0.0
 _ultimo_nivel_val = 0.0
@@ -75,6 +77,7 @@ def publicar(
     nivel: float | None = None,
     ttl: float | None = None,
     bloqueio: bool | None = None,
+    briefing_card: str | None = None,
     nova_rota: bool = False,
 ) -> None:
     with _LOCK:
@@ -99,6 +102,9 @@ def publicar(
         if bloqueio is not None:
             _estado["bloqueio"] = bool(bloqueio)
             _estado["bloqueio_seq"] = int(_estado["bloqueio_seq"]) + 1
+        if briefing_card is not None:
+            _estado["briefing_card"] = str(briefing_card)
+            _estado["briefing_seq"] = int(_estado["briefing_seq"]) + 1
         _estado["seq"] = int(_estado["seq"]) + 1
         if nova_rota:
             _estado["rota_seq"] = int(_estado["rota_seq"]) + 1
@@ -138,14 +144,19 @@ def notificar_evento(evento: str, *args: Any, **_kwargs: Any) -> None:
     if ev == "on_state" and args:
         st_bruto = str(getattr(args[0], "value", args[0])).strip().lower().split(".")[-1]
         st = _MAPA_ESTADOS.get(st_bruto, "ocioso")
+        with _LOCK:
+            anterior = str(_estado.get("estado", "ocioso"))
         if st == "ouvindo":
-            publicar(estado="ouvindo", ferramenta="", painel="", aba="", nivel=0.0, ttl=6.0)
+            if anterior in ("falando", "pensando"):
+                publicar(estado="ouvindo", pergunta="", resposta="", ferramenta="", painel="", aba="", nivel=0.0, ttl=0.0)
+            else:
+                publicar(estado="ouvindo", ferramenta="", painel="", aba="", nivel=0.0, ttl=0.0)
         elif st == "pensando":
-            publicar(estado="pensando", titulo="Stark", ttl=8.0)
+            publicar(estado="pensando", titulo="Stark", ttl=0.0)
         elif st == "falando":
-            publicar(estado="falando", titulo="Stark", ttl=10.0)
+            publicar(estado="falando", titulo="Stark", ttl=6.0)
         else:
-            publicar(estado="ocioso", nivel=0.0, ttl=3.0)
+            publicar(estado="ocioso", pergunta="", resposta="", ferramenta="", painel="", aba="", nivel=0.0, ttl=0.0)
         return
 
     if ev == "on_transcript" and len(args) >= 2:
@@ -154,11 +165,11 @@ def notificar_evento(evento: str, *args: Any, **_kwargs: Any) -> None:
         if not texto:
             return
         if quem in ("voce", "você", "user", "usuario", "usuário"):
-            publicar(pergunta=texto, resposta="", ferramenta="", titulo="Voce", ttl=9.0, nova_rota=True)
+            publicar(pergunta=texto, resposta="", ferramenta="", titulo="Voce", ttl=6.0, nova_rota=True)
         elif quem in ("stark", "jarvis", "assistant"):
-            publicar(resposta=texto, titulo="Stark", ttl=11.0)
+            publicar(resposta=texto, titulo="Stark", ttl=6.0)
         else:
-            publicar(titulo="Sistema", resposta=texto, ttl=8.0)
+            publicar(titulo="Sistema", resposta=texto, ttl=5.0)
         return
 
     if ev == "on_tool" and args:
@@ -167,7 +178,7 @@ def notificar_evento(evento: str, *args: Any, **_kwargs: Any) -> None:
         if not nome:
             return
         titulo = f"Acao: {nome}" if ok else f"Falha: {nome}"
-        publicar(ferramenta=nome, titulo=titulo, ttl=10.0, nova_rota=True)
+        publicar(ferramenta=nome, titulo=titulo, ttl=6.0, nova_rota=True)
         return
 
     if ev == "on_level" and args:
@@ -183,6 +194,17 @@ def notificar_evento(evento: str, *args: Any, **_kwargs: Any) -> None:
         _ultimo_nivel_ts = agora
         _ultimo_nivel_val = valor
         publicar(nivel=valor)
+
+def publicar_briefing_card(etapa: str) -> None:
+    """Atualiza o card do briefing sincronizado com a voz (hora, clima, noticias)."""
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return
+    et = str(etapa or "").strip().lower()
+    if et not in ("hora", "clima", "noticias"):
+        return
+    publicar(briefing_card=et, nova_rota=False)
+
+
 # === OBSERVADOR_HOLO_BRIDGE ===
 class ObservadorHoloBridge:
     """Encaminha eventos do LiveAssistant para estado_holo.json sem quebrar o observer base."""

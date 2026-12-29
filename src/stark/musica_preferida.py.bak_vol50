@@ -1,0 +1,167 @@
+"""Persistencia e reproducao em segundo plano da musica preferida (Spotify/YouTube)."""
+
+from __future__ import annotations
+
+import ctypes
+import json
+import os
+import shutil
+import subprocess
+import threading
+import time
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote, quote_plus
+
+def caminho_config() -> Path:
+    if os.name == "nt":
+        base = Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming"))
+        return base / "Stark" / "musica_preferida.json"
+    return Path.home() / ".stark" / "musica_preferida.json"
+
+
+def carregar_preferida() -> dict[str, Any]:
+    arq = caminho_config()
+    padrao = {"musica": "", "plataforma": "spotify", "volume_baixo_passos": 25}
+    if not arq.is_file():
+        return padrao
+    try:
+        dados = json.loads(arq.read_text(encoding="utf-8-sig"))
+        if not isinstance(dados, dict):
+            return padrao
+        plat = str(dados.get("plataforma") or "spotify").strip().lower()
+        if plat not in ("spotify", "youtube"):
+            plat = "spotify"
+        return {
+            "musica": str(dados.get("musica") or "").strip(),
+            "plataforma": plat,
+            "volume_baixo_passos": max(4, min(30, int(dados.get("volume_baixo_passos") or 25))),
+        }
+    except Exception:
+        return padrao
+
+
+def salvar_preferida(musica: str, plataforma: str = "spotify", volume_baixo_passos: int = 25) -> dict[str, Any]:
+    plat = str(plataforma or "spotify").strip().lower()
+    if plat not in ("spotify", "youtube"):
+        plat = "spotify"
+    dados = {
+        "musica": " ".join(str(musica or "").split()),
+        "plataforma": plat,
+        "volume_baixo_passos": max(4, min(30, int(volume_baixo_passos or 25))),
+        "atualizado_em": time.time(),
+    }
+    arq = caminho_config()
+    arq.parent.mkdir(parents=True, exist_ok=True)
+    tmp = arq.with_suffix(".tmp")
+    tmp.write_text(json.dumps(dados, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, arq)
+    return dados
+
+
+def _pressionar_vk(vk: int, vezes: int = 1) -> None:
+    if os.name != "nt":
+        return
+    try:
+        user32 = ctypes.windll.user32
+        for _ in range(max(1, int(vezes))):
+            user32.keybd_event(vk, 0, 0, 0)
+            time.sleep(0.025)
+            user32.keybd_event(vk, 0, 2, 0)
+            time.sleep(0.025)
+    except Exception:
+        pass
+
+
+def ajustar_volume_relativo(passos: int) -> None:
+    """passos > 0 aumenta, passos < 0 abaixa (cada passo ~2% no Windows)."""
+    if passos == 0:
+        return
+    vk = 0xAF if passos > 0 else 0xAE  # VK_VOLUME_UP / VK_VOLUME_DOWN
+    _pressionar_vk(vk, abs(int(passos)))
+
+
+def _url_youtube(musica: str) -> str:
+    m = musica.strip()
+    if m.startswith(("http://", "https://")):
+        return m
+    return f"https://www.youtube.com/results?search_query={quote_plus(m)}"
+
+
+def _url_spotify(musica: str) -> str:
+    m = musica.strip()
+    if m.startswith(("http://", "https://", "spotify:")):
+        return m
+    return f"spotify:search:{quote(m)}"
+
+
+def _abrir_url_em_segundo_plano(url: str) -> bool:
+    if os.name != "nt":
+        import webbrowser
+        return bool(webbrowser.open(url))
+    try:
+        si = subprocess.STARTUPINFO()
+        si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        si.wShowWindow = 7  # SW_SHOWMINNOACTIVE (minimizado sem roubar foco)
+
+        # Se for spotify:, usa ShellExecute com SW_SHOWMINNOACTIVE (7)
+        if url.startswith("spotify:"):
+            ctypes.windll.shell32.ShellExecuteW(None, "open", url, None, None, 7)
+            return True
+
+        # Para YouTube: tenta abrir em janela --app minimizada (nao rouba o foco)
+        navegadores = (
+            shutil.which("msedge"),
+            shutil.which("chrome"),
+            shutil.which("brave"),
+            shutil.which("vivaldi"),
+        )
+        for nav in navegadores:
+            if nav:
+                subprocess.Popen(
+                    [nav, f"--app={url}"],
+                    startupinfo=si,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                return True
+
+        ctypes.windll.shell32.ShellExecuteW(None, "open", url, None, None, 7)
+        return True
+    except Exception:
+        return False
+
+
+def tocar_preferida_em_segundo_plano(*, abaixar_volume: bool = False) -> tuple[bool, str]:
+    """Abre a musica favorita no Spotify ou YouTube em segundo plano (sem roubar foco)."""
+    cfg = carregar_preferida()
+    musica = cfg["musica"]
+    plat = cfg["plataforma"]
+    passos = int(cfg["volume_baixo_passos"])
+
+    if not musica:
+        return False, "Nenhuma música preferida configurada no card de Mídia."
+
+    def _run():
+        if abaixar_volume:
+            ajustar_volume_relativo(-passos)
+        if plat == "youtube":
+            _abrir_url_em_segundo_plano(_url_youtube(musica))
+        else:
+            exe_sp = Path(os.path.expandvars(r"%APPDATA%\Spotify\Spotify.exe"))
+            if exe_sp.is_file() and not musica.startswith(("http://", "https://", "spotify:")):
+                try:
+                    si = subprocess.STARTUPINFO()
+                    si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+                    si.wShowWindow = 7
+                    subprocess.Popen([str(exe_sp)], startupinfo=si, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    time.sleep(1.2)
+                except Exception:
+                    pass
+            _abrir_url_em_segundo_plano(_url_spotify(musica))
+            time.sleep(2.2)
+            _pressionar_vk(0xB3, 1)  # VK_MEDIA_PLAY_PAUSE
+
+    threading.Thread(target=_run, daemon=True, name="StarkMusicaPreferida").start()
+    rotulo_plat = "YouTube" if plat == "youtube" else "Spotify"
+    return True, f"Tocando '{musica}' no {rotulo_plat} em segundo plano."

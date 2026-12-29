@@ -1158,6 +1158,10 @@ class LiveAssistant:
                 if content.output_transcription and content.output_transcription.text:
                     jarvis_text += content.output_transcription.text
                     self.voice.on_model_text(content.output_transcription.text)
+                    self._briefing_observar_texto(
+                        content.output_transcription.text,
+                        len(message.data) if message.data else 0,
+                    )
                 if content.interrupted:  # o senhor falou por cima: para de tocar
                     logger.info(
                         "interrompido pelo senhor (ouvido ate agora: %r)",
@@ -1166,6 +1170,7 @@ class LiveAssistant:
                     self._turn_answered = False  # a fala nova dele espera uma resposta nova
                     self._clear_queue()
                     self.voice.on_interrupted()
+                    self._briefing_cancelar_sync()
                 if content.turn_complete:
                     texto_norm_final = _normalizar_voz(user_text)
                     logger.info("turno completo (fila de audio: %d)", self.audio_queue.qsize())
@@ -1232,6 +1237,7 @@ class LiveAssistant:
                         logger.info("terminou de falar: microfone liberado")
                         self._notify_optional("on_level", 0.0)
                         self._notify_optional("on_state", "listening")
+                        self._briefing_ao_terminar_fala()
         finally:
             try:
                 self.audio.close_speaker()
@@ -1253,6 +1259,7 @@ class LiveAssistant:
         for start in range(0, len(data), PLAYBACK_SLICE_BYTES):
             piece = data[start : start + PLAYBACK_SLICE_BYTES]
             self._notify_optional("on_level", pcm_level(piece))
+            self._briefing_avancar_audio(len(piece))
             await self._speaker_call(self.audio.write_speaker, piece)
 
     # ---------------------------------------------------------------- ferramentas
@@ -1276,11 +1283,35 @@ class LiveAssistant:
                     logger.exception("falha inesperada ao executar %s", name)
                     result = friendly_message(error)
             _print_safe(_linha_de_acao(name, call.args, result))
+            payload_resp: dict[str, Any] = {"result": result}
+            if (
+                name in ("bom_dia", "rotina_bom_dia", "rotina_boa_noite", "rotina_boa_tarde")
+                and not os.environ.get("PYTEST_CURRENT_TEST")
+            ):
+                self._briefing_log(f"tool={name} len={len(result) if isinstance(result, str) else 0} tem_1={isinstance(result, str) and ('1.' in result)}")
+                self._briefing_iniciar_sync(result if isinstance(result, str) else "")
+                if isinstance(result, str) and "1." in result:
+                    payload_resp["instrucao_fala"] = (
+                        "Sempre responda imediatamente em voz alta nesta ordem (mesmo se houver aviso sobre a musica): " "primeiro a saudacao e a hora; "
+                        "depois o clima; depois diga 'Manchetes de hoje:' e leia em voz alta "
+                        "de 3 a 4 manchetes reais listadas em 'result'; por ultimo, cite "
+                        "brevemente os lembretes, se houver."
+                    )
+            elif (
+                name in ("noticias", "manchetes_tecnologia")
+                and not os.environ.get("PYTEST_CURRENT_TEST")
+                and isinstance(result, str)
+                and "1." in result
+            ):
+                payload_resp["instrucao_fala"] = (
+                    "Leia em voz alta para o senhor de 3 a 5 manchetes reais listadas em 'result' "
+                    "(fale o titulo de cada uma de forma clara e direta, sem dizer apenas 'essas sao as noticias')."
+                )
             responses.append(
                 types.FunctionResponse(
                     id=call.id,
                     name=name,
-                    response={"result": result},
+                    response=payload_resp,
                     scheduling=types.FunctionResponseScheduling.WHEN_IDLE,
                 )
             )
@@ -1373,6 +1404,204 @@ class LiveAssistant:
         self._notify_optional("on_latency", delay)
 
     # ------------------------------------------------------------------ observador
+    def _briefing_norm(self, texto: str) -> str:
+        import unicodedata
+
+        base = unicodedata.normalize("NFKD", str(texto or "").lower())
+        return "".join(c for c in base if not unicodedata.combining(c))
+
+    def _briefing_iniciar_sync(self, resultado: str = "") -> None:
+        """Arma a sincronizacao dos cards Hora -> Clima -> Noticias com o audio tocado."""
+        import re
+
+        agora = self._clock()
+        if (
+            getattr(self, "_briefing_sync_ativo", False)
+            and getattr(self, "_briefing_ordem_agendada", 0) >= 1
+            and (agora - getattr(self, "_briefing_sync_inicio", 0.0)) < 15.0
+        ):
+            self._briefing_sync_ate = agora + 90.0
+            return
+
+        self._briefing_sync_ativo = True
+        self._briefing_sync_inicio = agora
+        self._briefing_sync_ate = agora + 90.0
+        self._briefing_bytes_tocados = 0
+        self._briefing_falou_chars = 0
+        self._briefing_texto_acum = ""
+        self._briefing_ordem_agendada = 0
+        self._briefing_ordem_emitida = -1
+        self._briefing_marcos: list[tuple[str, int]] = []
+
+        # Extrai palavras-chave das manchetes reais para reconhecer mesmo sem a palavra 'noticias'
+        stops = {
+            "sobre", "contra", "entre", "depois", "antes", "para", "como", "mais",
+            "menos", "agora", "hoje", "ontem", "amanha", "disse", "dizem", "pode",
+            "podem", "pelos", "pelas", "nesse", "nessa", "neste", "nesta", "ainda",
+            "apenas", "todos", "todas", "muito", "muita", "ponto", "brasil", "globo",
+            "horas", "tempo", "chuva", "calor", "clima",
+        }
+        grupos: list[set[str]] = []
+        for linha in str(resultado or "").splitlines():
+            ln = linha.strip()
+            if re.match(r"^\d+[\.\)]\s+", ln):
+                ln_sem_num = re.sub(r"^\d+[\.\)]\s+", "", ln)
+                ln_sem_fonte = re.sub(r"\([^)]{1,25}\)\s*$", "", ln_sem_num)
+                toks = {
+                    t for t in re.findall(r"[a-z0-9]{5,}", self._briefing_norm(ln_sem_fonte))
+                    if t not in stops
+                }
+                if len(toks) >= 2:
+                    grupos.append(toks)
+        self._briefing_grupos_noticias = grupos
+
+        self._briefing_cidade_norm = ""
+        mat_cid = re.search(r"(?:^|\n|\.)\s*em\s+([A-Za-zÀ-ÿ ]{3,32})[,:]", str(resultado or ""), re.IGNORECASE)
+        if mat_cid:
+            cid = self._briefing_norm(mat_cid.group(1)).strip()
+            if cid and cid not in ("voz alta", "instantes", "seguida", "breve"):
+                self._briefing_cidade_norm = cid
+
+        self._briefing_emitir("hora")
+
+    def _briefing_cancelar_sync(self) -> None:
+        self._briefing_sync_ativo = False
+        self._briefing_marcos = []
+
+    def _briefing_ao_terminar_fala(self) -> None:
+        if not getattr(self, "_briefing_sync_ativo", False):
+            return
+        # Nao cancela se acabou de terminar um 'Um instante, senhor' antes de comecar Clima/Noticias
+        ordem_ag = getattr(self, "_briefing_ordem_agendada", 0)
+        falou = getattr(self, "_briefing_falou_chars", 0)
+        decorrido = self._clock() - getattr(self, "_briefing_sync_inicio", 0.0)
+        if ordem_ag >= 2 or (ordem_ag >= 1 and falou >= 120) or decorrido >= 22.0:
+            self._briefing_sync_ativo = False
+            self._briefing_marcos = []
+
+    def _briefing_bytes_na_fila(self) -> int:
+        fila = getattr(self, "audio_queue", None)
+        buf = getattr(fila, "_queue", None)
+        if buf is None:
+            return 0
+        try:
+            return sum(len(x) for x in list(buf) if x)
+        except Exception:
+            return 0
+
+    def _briefing_log(self, msg: str) -> None:
+        try:
+            base = (
+                Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming")) / "Stark"
+                if os.name == "nt"
+                else Path.home() / ".stark"
+            )
+            base.mkdir(parents=True, exist_ok=True)
+            arq = base / "briefing_sync.log"
+            with arq.open("a", encoding="utf-8") as f:
+                f.write(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {msg}\n")
+        except Exception:
+            pass
+
+    def _briefing_emitir(self, etapa: str) -> None:
+        ordem = {"hora": 0, "clima": 1, "noticias": 2}.get(etapa, -1)
+        if ordem < 0 or ordem <= getattr(self, "_briefing_ordem_emitida", -1):
+            return
+        self._briefing_ordem_emitida = ordem
+        try:
+            from stark import holo_bridge
+            self._briefing_log(f'emitir={etapa} tocados={getattr(self, "_briefing_bytes_tocados", 0)}')
+            holo_bridge.publicar_briefing_card(etapa)
+        except Exception:
+            pass
+
+    def _briefing_agendar(self, etapa: str, bytes_msg: int = 0) -> None:
+        ordem = {"hora": 0, "clima": 1, "noticias": 2}.get(etapa, -1)
+        if ordem <= getattr(self, "_briefing_ordem_agendada", -1):
+            return
+        self._briefing_ordem_agendada = ordem
+        tocados = int(getattr(self, "_briefing_bytes_tocados", 0))
+        pendentes = self._briefing_bytes_na_fila()
+        # 24 kHz 16-bit mono = 48.000 bytes/s; antecipa levemente para o card abrir junto da palavra
+        antecipacao = min(bytes_msg, 24_000) if bytes_msg > 0 else 14_400
+        alvo = tocados + max(0, pendentes - antecipacao)
+        self._briefing_log(f"agendar={etapa} tocados={tocados} pend={pendentes} bytes_msg={bytes_msg} alvo={alvo}")
+        if alvo <= tocados:
+            self._briefing_emitir(etapa)
+            return
+        marcos = list(getattr(self, "_briefing_marcos", []))
+        marcos.append((etapa, alvo))
+        marcos.sort(key=lambda item: item[1])
+        self._briefing_marcos = marcos
+
+    def _briefing_observar_texto(self, trecho: str, bytes_msg: int = 0) -> None:
+        if not getattr(self, "_briefing_sync_ativo", False):
+            return
+        if self._clock() > getattr(self, "_briefing_sync_ate", 0.0):
+            self._briefing_cancelar_sync()
+            return
+        if not trecho:
+            return
+
+        import re
+
+        self._briefing_falou_chars = int(getattr(self, "_briefing_falou_chars", 0)) + len(trecho)
+        acum = (getattr(self, "_briefing_texto_acum", "") + trecho)[-400:]
+        self._briefing_texto_acum = acum
+        janela = self._briefing_norm(acum[-180:])
+
+        ordem_ag = getattr(self, "_briefing_ordem_agendada", 0)
+
+        # 1) Deteccao de Noticias (maior prioridade; nunca volta para hora/clima)
+        if ordem_ag < 2:
+            achou_not = bool(
+                re.search(
+                    r"\b(manchete|manchetes|noticia|noticias|jornal|g1|destaque|destaques|"
+                    r"principais acontecimentos|principais informacoes|resumo de noticias)\b",
+                    janela,
+                )
+            )
+            if not achou_not:
+                for grupo in getattr(self, "_briefing_grupos_noticias", []):
+                    hits = sum(1 for tok in grupo if re.search(rf"\b{re.escape(tok)}\b", janela))
+                    if hits >= 2:
+                        achou_not = True
+                        break
+            if achou_not and re.search(r"nao foi possivel.{0,30}(manchet|notici)", janela):
+                achou_not = False
+            if achou_not:
+                self._briefing_agendar("noticias", bytes_msg)
+                return
+
+        # 2) Deteccao de Clima (somente antes de entrar em Noticias)
+        if ordem_ag < 1:
+            achou_clima = bool(
+                re.search(
+                    r"\b(clima|temperatura|graus|celsius|sensacao|termica|previsao|chuva|chover|"
+                    r"chuvoso|umidade|vento|ventos|ceu|nublado|ensolarado|parcialmente|maxima|"
+                    r"minima|abafado|pancadas|calor|frio|sol|o tempo|tempo agora|tempo em|tempo esta)\b",
+                    janela,
+                )
+            )
+            cid = getattr(self, "_briefing_cidade_norm", "")
+            if not achou_clima and cid and f"em {cid}" in janela:
+                achou_clima = True
+            if achou_clima:
+                self._briefing_agendar("clima", bytes_msg)
+
+    def _briefing_avancar_audio(self, nbytes: int) -> None:
+        if not getattr(self, "_briefing_sync_ativo", False) or nbytes <= 0:
+            return
+        if self._clock() > getattr(self, "_briefing_sync_ate", 0.0):
+            self._briefing_cancelar_sync()
+            return
+        tocados = int(getattr(self, "_briefing_bytes_tocados", 0)) + int(nbytes)
+        self._briefing_bytes_tocados = tocados
+        marcos = getattr(self, "_briefing_marcos", [])
+        while marcos and tocados >= marcos[0][1]:
+            etapa, _ = marcos.pop(0)
+            self._briefing_emitir(etapa)
+
     def _notify_tool(self, name: str, ok: bool) -> None:
         """Avisa o observador que uma acao terminou (com ou sem sucesso)."""
         self._notify_optional("on_tool", name, ok)

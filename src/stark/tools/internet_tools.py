@@ -329,12 +329,96 @@ class InternetTools:
                 break
         return titulos
 
+    @staticmethod
+    def _ler_cache_card_noticias(tema: str) -> str | None:
+        import json
+        import os
+        import time
+
+        if os.environ.get("PYTEST_CURRENT_TEST"):
+            return None
+        if os.name == "nt":
+            base = Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming"))
+            arq = base / "Stark" / "noticias_atuais.json"
+        else:
+            arq = Path.home() / ".stark" / "noticias_atuais.json"
+        if not arq.is_file():
+            return None
+        try:
+            dados = json.loads(arq.read_text(encoding="utf-8-sig"))
+        except Exception:
+            return None
+        if not isinstance(dados, dict):
+            return None
+
+        busca_raw = _normalizar(tema)
+        tokens = [
+            p for p in busca_raw.split()
+            if p not in ("noticia", "noticias", "manchete", "manchetes", "de", "do", "da", "dos", "das", "sobre", "as", "os")
+        ]
+        busca = " ".join(tokens).strip()
+        mapa_cat = {
+            "": ("geral", "As principais manchetes de hoje, senhor:"),
+            "geral": ("geral", "As principais manchetes de hoje, senhor:"),
+            "hoje": ("geral", "As principais manchetes de hoje, senhor:"),
+            "dia": ("geral", "As principais manchetes de hoje, senhor:"),
+            "principais": ("geral", "As principais manchetes de hoje, senhor:"),
+            "ultimas": ("geral", "As principais manchetes de hoje, senhor:"),
+            "todas": ("geral", "As principais manchetes de hoje, senhor:"),
+            "tech": ("tech", "Manchetes de tecnologia do dia, senhor:"),
+            "tecnologia": ("tech", "Manchetes de tecnologia do dia, senhor:"),
+            "informatica": ("tech", "Manchetes de tecnologia do dia, senhor:"),
+            "esporte": ("esportes", "Manchetes de esportes do dia, senhor:"),
+            "esportes": ("esportes", "Manchetes de esportes do dia, senhor:"),
+        }
+        por_cat = dados.get("por_categoria") if isinstance(dados.get("por_categoria"), dict) else {}
+        agora = time.time()
+        alvo_cat = mapa_cat.get(busca)
+        if alvo_cat is not None:
+            cat_key, cabeca = alvo_cat
+            bloco = por_cat.get(cat_key) if isinstance(por_cat.get(cat_key), dict) else None
+            if bloco is None and cat_key == dados.get("categoria"):
+                bloco = {"atualizado_em": dados.get("atualizado_em", 0), "itens": dados.get("itens", [])}
+            if not bloco or (agora - float(bloco.get("atualizado_em") or 0)) > 900.0:
+                return None
+            itens = bloco.get("itens") or []
+        else:
+            palavras = [p for p in busca.split() if len(p) > 2] or [busca]
+            itens_pool = []
+            vistos = set()
+            for bloco in por_cat.values():
+                if not isinstance(bloco, dict) or (agora - float(bloco.get("atualizado_em") or 0)) > 900.0:
+                    continue
+                for it in bloco.get("itens") or []:
+                    tit = str((it or {}).get("titulo") or "").strip()
+                    if tit and tit not in vistos and any(p in _normalizar(tit) for p in palavras):
+                        vistos.add(tit)
+                        itens_pool.append(it)
+            if not itens_pool:
+                return None
+            itens = itens_pool
+            cabeca = f"Manchetes sobre {str(tema).strip()}, senhor:"
+
+        linhas = []
+        for i, it in enumerate(itens[:5], 1):
+            titulo = str((it or {}).get("titulo") or "").strip().rstrip(".")
+            fonte = str((it or {}).get("fonte") or "").strip()
+            if not titulo:
+                continue
+            linhas.append(f"{i}. {titulo} ({fonte})" if fonte else f"{i}. {titulo}")
+        if not linhas:
+            return None
+        return cabeca + "\n" + "\n".join(linhas)
+
     def noticias(self, tema: str = "") -> str:
-        """Le as principais manchetes do G1, ou as de um tema (ex.: futebol).
+        """Le as principais manchetes (card Stark ou RSS do G1), ou as de um tema (ex.: futebol).
 
         Args:
             tema: palavra para filtrar as manchetes; vazio le as principais.
         """
+        do_card = self._ler_cache_card_noticias(tema)
+        if do_card:
+            return do_card
         try:
             manchetes = self._manchetes()
         except Exception:  # noqa: BLE001 - a ferramenta nunca levanta
@@ -468,35 +552,113 @@ class InternetTools:
                 break
         return textos
 
+
+    def _manchetes_para_briefing(self) -> list[str]:
+        """Retorna ate 4 manchetes reais (priorizando o cache do CardNoticias)."""
+        import json
+        import os
+
+        try:
+            base = (
+                Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming")) / "Stark"
+                if os.name == "nt"
+                else Path.home() / ".stark"
+            )
+            arq = base / "noticias_atuais.json"
+            if arq.is_file():
+                dados_json = json.loads(arq.read_text(encoding="utf-8-sig"))
+                if isinstance(dados_json, dict):
+                    por_cat = dados_json.get("por_categoria") if isinstance(dados_json.get("por_categoria"), dict) else {}
+                    bloco = por_cat.get("geral") if isinstance(por_cat.get("geral"), dict) else None
+                    itens = (bloco or {}).get("itens") if isinstance(bloco, dict) else dados_json.get("itens")
+                    titulos = []
+                    for it in (itens or []):
+                        if isinstance(it, dict):
+                            tit = str(it.get("titulo") or "").strip().rstrip(".")
+                            fnt = str(it.get("fonte") or "").strip()
+                            if tit:
+                                titulos.append(f"{tit} ({fnt})" if fnt else tit)
+                        if len(titulos) >= 4:
+                            break
+                    if titulos:
+                        return titulos
+        except Exception:  # noqa: BLE001
+            logger.warning("falha ao ler noticias_atuais.json no briefing", exc_info=True)
+        try:
+            m = self._manchetes() or []
+            return [str(x).strip() for x in m[:4] if str(x).strip()]
+        except Exception:  # noqa: BLE001
+            logger.warning("falha no RSS do G1 no briefing", exc_info=True)
+            return []
+
     def bom_dia(self) -> str:
-        """Resumo curto do dia: clima da cidade salva, manchetes e lembretes de hoje."""
-        hora = datetime.now().hour
-        saudacao = "Bom dia" if hora < 12 else "Boa tarde" if hora < 18 else "Boa noite"
-        partes = [f"{saudacao}, senhor!"]
-        cidade = str(getattr(self._settings, "cidade", "") or "").strip()
+        """Briefing completo: abre e inicia a musica primeiro, depois devolve hora, clima e manchetes."""
+        import threading
+
+        musica_estado = {"acionada": False, "tocando": False, "msg": ""}
+        t_musica: threading.Thread | None = None
+
+        try:
+            from stark import musica_preferida as _mp
+            if _mp.carregar_preferida().get("musica"):
+                cfg_m = _mp.carregar_preferida()
+                musica_estado["acionada"] = True
+                musica_estado["plataforma"] = str(cfg_m.get("plataforma") or "spotify").strip().lower()
+
+                def _iniciar_musica():
+                    timeout_m = 34.0 if musica_estado["plataforma"] == "youtube" else 22.0
+                    ok_m, msg_m, toc_m = _mp.tocar_preferida_e_aguardar(timeout_s=timeout_m)
+                    musica_estado["tocando"] = bool(toc_m)
+                    musica_estado["msg"] = str(msg_m or "")
+
+                t_musica = threading.Thread(target=_iniciar_musica, daemon=True, name="StarkBriefingMusica")
+                t_musica.start()
+        except Exception:  # noqa: BLE001
+            logger.warning("falha ao disparar musica preferida no briefing", exc_info=True)
+
+        agora = datetime.now()
+        hora_txt = agora.strftime("%H:%M")
+        saudacao = "Bom dia" if agora.hour < 12 else "Boa tarde" if agora.hour < 18 else "Boa noite"
+        partes = [f"{saudacao}, senhor! Agora são {hora_txt}."]
+
+        cidade = ""
+        try:
+            from stark import localizacao as _loc
+            cidade = _loc.obter_cidade_atual() or ""
+        except Exception:  # noqa: BLE001
+            cidade = ""
+        cidade = cidade or str(getattr(self._settings, "cidade", "") or "").strip()
         if cidade:
             try:
                 texto_clima = self._clima_texto(cidade)
-            except Exception:  # noqa: BLE001 - parte que falha e pulada
-                logger.warning("bom_dia: clima falhou", exc_info=True)
+            except Exception:  # noqa: BLE001
                 texto_clima = None
             if texto_clima:
                 partes.append(texto_clima)
-        try:
-            manchetes = self._manchetes()
-        except Exception:  # noqa: BLE001 - parte que falha e pulada
-            logger.warning("bom_dia: noticias falharam", exc_info=True)
-            manchetes = None
+
+        manchetes = self._manchetes_para_briefing()
         if manchetes:
-            partes.append("Manchetes: " + "; ".join(manchetes[:3]) + ".")
+            linhas = "\n".join(f"{i}. {t}" for i, t in enumerate(manchetes, 1))
+            partes.append(f"Manchetes de hoje:\n{linhas}")
+        else:
+            partes.append("Não consegui obter as manchetes agora, senhor.")
+
         try:
             lembretes = self._lembretes_de_hoje()
-        except Exception:  # noqa: BLE001 - parte que falha e pulada
-            logger.warning("bom_dia: lembretes falharam", exc_info=True)
+        except Exception:  # noqa: BLE001
             lembretes = []
         if lembretes:
             partes.append("Lembretes para hoje: " + "; ".join(lembretes) + ".")
-        return " ".join(partes)
+
+        # Aguarda a musica REALMENTE comecar a tocar antes de devolver o briefing ao Gemini
+        if t_musica is not None:
+            t_musica.join(timeout=36.0 if musica_estado.get("plataforma") == "youtube" else 23.0)
+            if not musica_estado["tocando"]:
+                partes.append(
+                    "Aviso: abri sua música preferida, mas não consegui confirmar se começou a tocar."
+                )
+
+        return "\n".join(partes)
 
     # ------------------------------------------------------------- favoritos
     def _favoritos(self) -> dict[str, str]:

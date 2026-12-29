@@ -2,7 +2,7 @@
 
 #define MyAppName "Stark"
 #ifndef MyAppVersion
-#define MyAppVersion "2.0.26"
+#define MyAppVersion "2.0.27"
 #endif
 #define MyAppPublisher "Isaque Leonez"
 #define MyAppURL "https://github.com/isaqueleonez/assistente-stark"
