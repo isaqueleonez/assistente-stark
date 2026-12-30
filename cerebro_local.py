@@ -20,7 +20,7 @@ def _resolver_vault_local() -> Path:
     return home / "StarkMemorias"
 
 
-VAULT_LOCAL = Path(r"E:\Cérebro") if os.name == "nt" else Path.home() / "Cérebro"
+VAULT_LOCAL = Path(r"E:\Cérebro") if os.name == "nt" and Path(r"E:\Cérebro").exists() else Path.home() / "Cérebro"
 VAULT_PATH = _resolver_vault_local()
 MEMORIAS_DIR = VAULT_PATH / "Memorias Stark"
 

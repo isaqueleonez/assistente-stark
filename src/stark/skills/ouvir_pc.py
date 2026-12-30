@@ -289,7 +289,17 @@ def gravar_loopback(segundos: int = 8) -> Path:
         raw_ok, canais_ok, taxa_ok, _pico_ok, nome_ok = melhor
         _ULTIMO_DISPOSITIVO = nome_ok
 
-        pasta = Path(os.getenv("STARK_DATA_DIR", r"E:\StarkData"))
+        _env_dir = os.getenv("STARK_DATA_DIR", "").strip()
+        if _env_dir:
+            pasta = Path(_env_dir)
+        elif os.name == "nt" and Path(r"E:\StarkData").exists():
+            pasta = Path(r"E:\StarkData")
+        else:
+            try:
+                from stark.armazenamento import pasta_usuario as _pasta_usuario
+                pasta = _pasta_usuario() / "StarkData"
+            except Exception:  # noqa: BLE001
+                pasta = Path.home() / "StarkData"
         pasta.mkdir(parents=True, exist_ok=True)
         wav_path = pasta / "ultimo_audio_pc.wav"
         with wave.open(str(wav_path), "wb") as wf:
