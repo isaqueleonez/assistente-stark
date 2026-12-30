@@ -1,8 +1,8 @@
 # Stark — assistente de IA por voz e texto (grátis, em português)
 
-![Python 3.12](https://img.shields.io/badge/python-3.12%20recomendado-blue)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B%20(3.11%20a%203.13%2B)-blue)
 ![Gemini](https://img.shields.io/badge/IA-Google%20Gemini-4285F4)
-![Windows e Linux](https://img.shields.io/badge/sistema-Windows%2010%2F11%20e%20Linux-0078D6)
+![Windows, Linux e macOS](https://img.shields.io/badge/sistema-Windows%20%7C%20Linux%20%7C%20macOS-0078D6)
 ![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-green)
 
 Um assistente pessoal que **ouve, conversa e age** no seu computador. Você fala
@@ -21,873 +21,428 @@ Feito para quem está começando: tudo explicado passo a passo, sem pagar nada
 
 ---
 
-## O que tem de novo nesta versão
+## O que há de mais recente (linha 2.0)
 
-> **0.25.0:** a interface foi reorganizada — a aba **Conexões** agora é
+> **Multiplataforma e 220 ferramentas:** o Stark agora conta com **220 funções**
+> gratuitas e camada nativa de integração para **Windows, Linux e macOS**
+> (`src/stark/os_integration/`), incluindo controles de volume e mídia, escuta
+> do áudio do sistema (`ouvir_pc`), diagnóstico/otimização do PC, bandeja do
+> sistema, inicialização automática por sistema operacional, ilha leve
+> (`ilha_stark_v2.py`) e compatibilidade com **Python 3.13+** (`audioop-lts`).
+>
+> **0.25.0:** a interface foi reorganizada — a aba **Conexões** passou a exibir
 > cartões por categoria com selo de status (conectado/não conectado),
 > passo a passos recolhidos e visual mais limpo em todos os temas.
-> Continuam as **200 funções**, todas grátis, Windows, Linux e em Breve no seu android.
 >
-> **0.24.0:** agora são **200 funções**, todas grátis, e o Stark funciona
-> também no **Linux** (pacote portátil nas Releases), além do Windows. Novo:
+> **0.24.0:** chegou o suporte oficial ao **Linux** (pacote portátil nas Releases),
 > **chat por texto** na janela (para quem não pode ou não quer falar),
 > **WhatsApp** honesto (abre a conversa com a mensagem pronta para você
 > enviar; nada de envio automático), **temas de cores** (azul, verde, roxo,
 > vermelho, dourado, rosa e claro — troque nas configurações ou falando
-> "muda a cor pra roxo"), mais visuais do orbe, perfis de voz e 50 funções
-> novas de utilidades, estudo, produtividade, PC e diversão. As funções de
-> comércio saíram.
+> "muda a cor pra roxo"), novos visuais do orbe, perfis de voz e 50 funções
+> de utilidades, estudo, produtividade, PC e diversão.
 >
-> **0.21.0:** agora são **150 funções** (rotinas por voz, saúde do PC,
-> limpar temporários, velocidade da internet, música, WhatsApp, Maps, quiz,
-> fase da lua e mais) e a **câmera ficou leve para PC fraco** (modo Leve é o
-> padrão; Normal opcional nas configurações).
->
-> **0.20.1:** a atualização 0.20.0 foi retirada e o Stark voltou a ser
-> exatamente como na 0.19.0 — sem IA local e sem planos. Se você
-> atualizou para a 0.20.0, clique em "Atualizar agora"
-> para receber esta reversão; seus dados continuam salvos.
+> **0.21.0:** rotinas por voz, saúde do PC, limpar temporários, velocidade da
+> internet, música, Maps, quiz, fase da lua e **câmera leve** para PCs mais modestos.
 
-
-O Stark foi criado por Isaque Leonez Costa (Thx). É grátis e de código aberto, com licença MIT (veja o arquivo [LICENSE](LICENSE)).
-
-- **Ferramentas de YouTube** (todas começam desligadas, em Permissões › "Abrir sites, pesquisar e YouTube"): peça "me dá 5 ideias de vídeo sobre placa de vídeo barata", "cria 5 títulos para esse tema", "cria um roteiro de Shorts" ou "cria a descrição e as hashtags". Novas nesta versão: "cria 5 textos para thumbnail", "cria um roteiro de vídeo longo" e "planeja minha semana de vídeos" (3 Shorts + 1 vídeo longo). Ele também abre o YouTube Studio e o seu canal no navegador (configure o canal na engrenagem › Geral › "Seu canal no YouTube"). Para salvar um roteiro ou as ideias num arquivo, deixe Arquivos em "Ler e gravar" e peça para salvar: ele cria um `.md` novo em Documentos/Stark e nunca sobrescreve outro.
-- **Ferramentas gerais** (também começam desligadas): "resume este texto", "traduz este texto para inglês" e "anota: comprar pilhas". As anotações vão para `Documentos/Stark/anotacoes.md`, com data e hora, sem apagar as anteriores. Resumir e traduzir usam a permissão "Abrir sites, pesquisar e YouTube"; anotar usa Arquivos em "Ler e gravar".
-- **Modo YouTube**: ligue na engrenagem › Geral › "Modo YouTube" e ele passa a responder já pensando no seu canal, sugerindo ideias e títulos sem você pedir o modo toda vez. Vale depois de clicar em "Salvar e aplicar" (ele reconecta com as configurações novas).
-- **Memória** (a partir da 0.12.0): conte coisas simples — "meu nome é Ana", "moro em
-  Goiânia", "gosto de futebol" — e o Stark guarda para lembrar mesmo depois de fechar e
-  abrir o programa. Fica só no seu computador, em `%APPDATA%\Stark\memoria.json`. A
-  memória só muda conversando com ele: diga "esquece meu nome" para apagar ou pergunte
-  "o que você lembra de mim?" para ouvir o que ele guardou.
-- **20 vozes do Google** (a partir da 0.12.0): 12 vozes novas além das 8 de sempre. Ao clicar
-  em **Ouvir** numa voz nova, a amostra é gerada na hora com a sua chave do Google e guardada
-  no seu computador para as próximas vezes.
-- **Design renovado** (a partir da 0.12.0): janela e configurações mais bonitas, com cartões
-  de vidro, brilho suave e animações leves — mesma identidade Stark.
-- **Acordar com duas palmas** (a partir da 0.13.0): ligue na engrenagem › Geral ›
-  **Acordar com duas palmas** e o Stark fica escondido na bandeja do Windows, perto do
-  relógio. Bata duas palmas e ele abre a janela já ouvindo, igual ao Stark do Homem de
-  Ferro. Fechar a janela (X) esconde na bandeja; para encerrar de verdade, botão direito
-  no ícone da bandeja › **Sair de verdade**. A escuta das palmas é 100% neste computador:
-  nada é gravado, salvo ou enviado, e o assistente de voz fica desligado enquanto a janela
-  está escondida. Dá para ajustar a sensibilidade (baixa/média/alta) e ligar **Iniciar com
-  o Windows** para ele já estar de prontidão quando o PC liga. Tudo começa desligado.
-- **O Stark enxerga pela webcam** (a partir da 0.14.0): clique no botão
-  **Câmera** no topo da janela (ou ligue na engrenagem › Geral › **Câmera**) e
-  ele passa a ver você, quem estiver com você e o que você mostrar para a
-  câmera. Pergunte "o que você está vendo?", "olha isso aqui" ou "quem está
-  aqui comigo?". A janela mostra uma prévia pequena do que ele está vendo,
-  com um pontinho vermelho de câmera ativa. A câmera começa **desligada** e
-  só liga quando você quer; as imagens vão só para a conversa com o Gemini,
-  igual à sua voz — **nada é gravado nem salvo** no computador. Escondido na
-  bandeja ou fechado, ela desliga sozinha. Sem câmera no computador, ele
-  avisa e continua só na voz.
-- **Botão de mutar o microfone** (a partir da 0.15.0): botão **Microfone** no
-  topo da janela (ou **Ctrl+M**). Mutado, o botão fica vermelho escrito
-  **Mutado** e o áudio **não vai** para a conversa — o Stark não ouve você,
-  mas continua falando e a câmera continua como estiver. Clique de novo (ou
-  Ctrl+M) para ele voltar a ouvir na hora, sem reiniciar nada.
-- **Quatro visuais novos** (a partir da 0.15.0): **Onda Sonora** (barras que
-  dançam com a voz), **Aurora** (cortinas de luz colorida), **Chuva de
-  Código** (caracteres verdes estilo Matrix) e **Anéis de Energia** (anéis
-  girando ao redor de um núcleo pulsante) — agora são 13 visuais para escolher.
-- **Conexões, tradutor, finanças, Alexa, agenda e muito mais** (a partir da
-  0.16.0): nova aba **Conexões** na engrenagem para ligar outras IAs de texto
-  grátis (Groq, OpenRouter, Ollama no seu PC) e pagas (OpenAI, Anthropic) com a
-  sua chave; **Modo Tradutor** no botão do topo (Ctrl+T) que traduz a fala na
-  hora nos dois sentidos; controle financeiro simples guardado só no seu PC;
-  comandos para a **Alexa** via gatilho do Voice Monkey; **agenda** do Google
-  Calendar (link secreto, só leitura) e leitura/resumo de **e-mails** (IMAP com
-  senha de app, nunca envia); aparelhos da rede (Wake-on-LAN) e escolha da
-  câmera. E mais funções por voz: timer, cronômetro, lembretes, Pomodoro,
-  clima, notícias, câmbio, calculadora, conversores, ditado, resumir o texto
-  copiado, print e descrição da tela, quiz de estudo, favoritos e bom dia.
-  Agora são **30 vozes** do Google e **16 visuais** (Nebulosa, Cristal e Mar de
-  Luz são os novos), e a **câmera ficou mais fluida** (prévia mais rápida e
-  quadro melhor, mesma privacidade).
-- **30 funções de diversão e utilidades** (a partir da 0.17.0): piada,
-  charada, fato curioso, cara ou coroa, dados, pedra-papel-tesoura, sorteios,
-  trava-língua, senha forte, paleta de cores, idade exata, contagem de dias,
-  IMC, regra de três, porcentagem, média de notas, tabuada, palavra em inglês
-  do dia, ideias de nome de canal, desafio de vídeo e bloquear a tela — tudo
-  local, sem internet.
-- **Mais 14 funções** (a partir da 0.18.0): história curta, apelidos, sortear
-  times, gorjeta, número por extenso, jogo de adivinhar o número, verdade ou
-  desafio leve, frase do dia, horóscopo divertido, nome de pet, rimas,
-  conversor de tempo, números primos e emoji do dia. Agora são **120
-  ferramentas**.
-- **Controle do PC** (a partir da 0.19.0): peça "abre o bloco de notas e
-  digita minha lista" que o Stark abre o programa e digita o texto pra
-  você, com acentos. Também digita na janela aberta, aperta atalhos
-  seguros (ctrl+s, alt+tab, win+d...), move e clica com o mouse e rola a
-  página — tudo atrás da permissão de programas, desligada por padrão.
-  Agora são **126 ferramentas**.
-- **150 funções e câmera leve** (a partir da 0.21.0): rotinas de bom dia,
-  modo estudo, modo jogo e boa noite; saúde do PC, limpar temporários,
-  velocidade da internet, programas pesados; manchetes de tecnologia, Selic,
-  música no Spotify, WhatsApp Web, Gmail, Maps, nascer do sol, qualidade do
-  ar; quiz, fato do espaço, desafio fitness leve, receita rápida, ideia de
-  desenho, fase da lua e gerador de nick. A câmera agora começa no modo
-  **Leve** (ideal para PC fraco) e só melhora se o computador aguentar.
-  Agora são **150 ferramentas**.
-- **200 funções, Linux, chat por texto, WhatsApp e temas** (a partir da
-  0.24.0): veja o resumo no topo. No WhatsApp, o Stark abre a conversa com
-  a mensagem já escrita (link oficial wa.me) ou prepara a resposta para você
-  colar — **ele não envia nada sozinho**, para não violar as regras do
-  WhatsApp nem arriscar o seu número. Agora são **200 ferramentas**.
-- **Atualização automática** (a partir da 0.11.0): ao abrir, o Stark confere se saiu uma versão nova e avisa na janela. Um clique em **Atualizar agora** baixa o instalador do repositório oficial, confere o SHA-256 e instala sozinho, sem apagar suas configurações — nada de baixar o instalador na mão toda vez. Dá para desligar ou verificar na hora na engrenagem › Sobre › Atualizações.
-- O resto continua igual: mesma lista fechada de ações, mesmas permissões (tudo começa desligado) e a mesma chave grátis do Google.
+O Stark foi criado por **Isaque Leonez Costa (Thx)**. É grátis e de código aberto, com licença MIT (veja o arquivo [LICENSE](LICENSE)).
 
 ---
 
-## O que ele faz
+## Destaques e recursos
 
-- **Conversa por voz em tempo real** usando o Gemini Live (ouvido e boca da IA).
-- **Configura tudo pela janela**: na primeira vez, um assistente de 6 passos pede a chave
-  grátis do Google, testa o microfone, deixa você escolher a voz, o nome e o visual, e
-  mostra as **permissões** (tudo começa desligado).
-  Depois, tudo muda pela **engrenagem** no canto de cima. Não precisa editar arquivo nenhum.
-- **20 vozes do Google** para escolher (com botão **Ouvir**) ou, se quiser, uma voz sua do
-  ElevenLabs (opcional e paga).
-- **Janela animada com 9 visuais à escolha** (do orb original a um cérebro neural, um reator
-  de plasma, uma silhueta de luz e uma galáxia que vira cérebro): todos mudam quando ele está
-  ouvindo, pensando ou falando e pulsam no ritmo da voz dele. Veja [Visuais](#visuais).
-- **Memória**: ele guarda coisas simples que você conta (nome, cidade, gostos) e lembra
-  depois de fechar e abrir. Fica só no seu computador e só muda conversando com ele
-  (peça "esquece..." para apagar ou "o que você lembra de mim?" para ouvir a lista).
-- **Modo texto** no terminal, para quem não tem microfone ou quer testar rápido.
-- **Executa ações no Windows** a partir de uma **lista fechada** de ferramentas:
-  - dizer a data e a hora;
-  - listar, abrir e fechar aplicativos (calculadora, bloco de notas, Chrome, Word, Excel, Spotify...);
-  - **controlar o PC**: abrir o bloco de notas e digitar um texto pra você, digitar na janela aberta, apertar atalhos seguros, mover/clicar o mouse e rolar a página;
-  - abrir sites e fazer pesquisas no Google;
+- **Controles de mídia, volume e áudio do PC**: aumente, diminua ou mute o volume e controle play/pause, próxima e anterior no Windows, Linux (`playerctl` / `pactl`) e macOS (`osascript`). Também pode ouvir o áudio interno do computador (`ouvir_pc`) no Windows (WASAPI loopback) e no Linux (PipeWire/PulseAudio).
+- **Ferramentas de YouTube** (começam desligadas em Permissões › *"Abrir sites, pesquisar e YouTube"*): peça "me dá 5 ideias de vídeo sobre placa de vídeo barata", "cria 5 títulos para esse tema", "cria um roteiro de Shorts", "cria a descrição e as hashtags", "cria 5 textos para thumbnail", "cria um roteiro de vídeo longo" ou "planeja minha semana de vídeos" (3 Shorts + 1 vídeo longo). Também abre o YouTube Studio e o seu canal no navegador (configure o canal na engrenagem › Geral › *"Seu canal no YouTube"*). Com Arquivos em *"Ler e gravar"*, salva roteiros e ideias em arquivos `.md` novos em `Documentos/Stark` sem sobrescrever nada.
+- **Ferramentas gerais** (começam desligadas): "resume este texto", "traduz este texto para inglês" e "anota: comprar pilhas". As anotações vão para `Documentos/Stark/anotacoes.md`, com data e hora, sem apagar as anteriores.
+- **Modo YouTube**: ligue na engrenagem › Geral › *"Modo YouTube"* para ele responder pensando no seu canal, sugerindo ideias e títulos automaticamente.
+- **Memória**: conte coisas simples — "meu nome é Ana", "moro em Goiânia", "gosto de futebol" — e o Stark guarda para lembrar mesmo depois de fechar e abrir o programa. Fica só no seu computador (`memoria.json` na pasta de dados do Stark) e só muda conversando com ele: diga "esquece meu nome" para apagar ou pergunte "o que você lembra de mim?".
+- **30 vozes do Google**: 8 vozes clássicas já incluídas no pacote e 22 vozes extras geradas na hora ao clicar em **Ouvir** (usando sua chave do Google e salvas em cache local para as próximas vezes).
+- **Acordar com duas palmas**: ligue na engrenagem › Geral › **Acordar com duas palmas** e o Stark fica recolhido na bandeja do sistema. Bata duas palmas e ele abre a janela já ouvindo. Fechar a janela (X) esconde na bandeja; para encerrar de verdade, clique com o botão direito no ícone da bandeja › **Sair de verdade**. A detecção de palmas roda 100% localmente no seu computador, sem gravar nem enviar áudio, e é possível ligar **Iniciar com o sistema** (Windows, Linux e macOS). Tudo começa desligado.
+- **Visão pela webcam**: clique no botão **Câmera** no topo da janela (ou ligue na engrenagem › Geral › **Câmera**) para que ele veja você ou o que você mostrar. Pergunte "o que você está vendo?" ou "olha isso aqui". A câmera começa **desligada**, exibe uma prévia discreta com indicador vermelho quando ativa, desliga automaticamente ao fechar/esconder a janela e **não grava nem salva imagens** no disco.
+- **Mutar microfone**: botão **Microfone** no topo da janela (ou **Ctrl+M**). Quando mutado, o áudio não é enviado, mas o Stark continua falando e a câmera permanece no estado atual.
+- **Conexões, tradutor, finanças, Alexa, agenda e muito mais**: aba **Conexões** na engrenagem para ligar outros provedores de texto (Groq, OpenRouter, Ollama local no seu PC, OpenAI e Anthropic); **Modo Tradutor** (**Ctrl+T**) para tradução simultânea nos dois sentidos; controle financeiro local; gatilhos para **Alexa** (via Voice Monkey); leitura da **agenda** do Google Calendar (link secreto somente leitura) e leitura/resumo de **e-mails** (IMAP com senha de app, nunca envia); Wake-on-LAN para ligar aparelhos na rede; além de timer, cronômetro, lembretes, Pomodoro, clima, notícias, câmbio, calculadora, conversores, ditado, resumo do texto copiado, captura e descrição da tela, quiz, favoritos e rotina de bom dia.
+- **Atualização automática**: ao abrir, o Stark verifica se há versão nova nas Releases oficiais ([isaqueleonez/assistente-stark](https://github.com/isaqueleonez/assistente-stark/releases)). Clicando em **Atualizar agora**, ele baixa o pacote do seu sistema operacional, valida o **SHA-256** e instala sem apagar suas configurações.
+
+---
+
+## O que ele faz no dia a dia
+
+- **Conversa por voz em tempo real** usando o Gemini Live (ouvido e fala da IA) ou **chat por texto** direto na interface.
+- **Configuração guiada pela janela**: na primeira abertura, um assistente de 6 passos pede a chave gratuita do Google, testa o microfone, permite escolher voz, nome e visual, e apresenta as **permissões** (todas desligadas por padrão).
+- **30 vozes do Google** (com botão **Ouvir**) ou, opcionalmente, uma voz personalizada do **ElevenLabs** (serviço externo pago).
+- **16 visuais animados** em Canvas puro que reagem quando ele está ouvindo, pensando ou falando (veja [Visuais](#visuais)).
+- **Executa ações no computador** a partir de uma **lista fechada de 220 ferramentas**:
+  - dizer data, hora e clima;
+  - controlar volume e reprodução de mídia;
+  - listar, abrir e fechar aplicativos;
+  - **controlar teclado e mouse**: digitar textos, apertar atalhos seguros, mover/clicar com o mouse e rolar páginas;
+  - abrir sites e pesquisar na web;
   - criar, listar, localizar, abrir, mover, renomear e copiar arquivos e pastas;
   - criar arquivos de texto (`.txt` ou `.md`);
-  - **ler arquivos** (`.txt`, `.md`, `.csv`, `.json`, PDF com texto, Word `.docx` e Excel
-    `.xlsx`) para resumir ou responder perguntas sobre eles;
-  - **escrever um documento do Word** (um `.docx` novo) e abrir no Word;
-  - **deixar um e-mail pronto** no seu programa de e-mail, para você revisar e enviar (ele
-    nunca envia sozinho);
-  - mandar arquivos para a **Lixeira** — só depois que **você** clica em "Sim" numa janela.
-- **Você decide o que ele pode fazer**: na aba **Permissões** você liga só o que quiser.
-  **Tudo começa desligado.** Veja [Permissões](#permissões).
-- **Nunca trava por causa de um erro**: se uma ação falhar, ele avisa em uma frase simples
-  e o detalhe técnico vai para o arquivo de log. Se o Google não responder em 12 segundos
-  ou a internet cair, ele avisa com uma fala já gravada (funciona até sem internet) e
-  reconecta sozinho.
+  - **ler documentos** (`.txt`, `.md`, `.csv`, `.json`, PDF com texto, Word `.docx` e Excel `.xlsx`) para resumir ou responder perguntas;
+  - **escrever documentos do Word** (`.docx` novos) e abrir no editor;
+  - **deixar e-mails prontos** no seu cliente de e-mail para você revisar e enviar (ele nunca envia sozinho);
+  - enviar arquivos para a **Lixeira** — apenas após confirmação manual sua.
+- **Controle total de permissões**: na aba **Permissões** você ativa apenas o que deseja. **Tudo começa desligado.**
+- **Resiliência a falhas**: se uma ação falhar, ele explica em uma frase simples e registra o detalhe técnico no log. Se a internet oscilar ou o Google demorar a responder, ele toca um aviso em áudio local (funciona mesmo offline) e reconecta sozinho.
 
-## Guia para quem não é programador
+---
 
-Nunca programou? Comece pelo **Guia do Stark**: um passo a passo interativo, em português, que
-leva você do download até a primeira conversa, sem nenhum código:
-[`docs/guia/index.html`](docs/guia/index.html).
+## Guia e curso para quem não é programador
 
-1. Conheça o Stark
-2. Instalando (inclusive o aviso azul do Windows)
-3. Sua chave grátis do Google
-4. A primeira configuração
-5. Conversando com ele
-6. Se algo der errado
+- **Guia do Stark ([`docs/guia/index.html`](docs/guia/index.html))**: passo a passo ilustrado em português, do download até a primeira conversa, sem código.
+- **Curso: Por dentro do Stark ([`docs/curso/index.html`](docs/curso/index.html))**: 6 módulos interativos mostrando como voz, ferramentas, segurança e logs funcionam por dentro.
 
-Para abrir: baixe o repositório (botão verde **Code** → **Download ZIP**), descompacte e dê
-dois cliques em `docs/guia/index.html`.
+Para abrir qualquer um deles, baixe o repositório (**Code** → **Download ZIP**), extraia e abra o arquivo `.html` no navegador.
 
-## Curso: como o Stark funciona por dentro
-
-Quer entender o que acontece quando você diz "Stark, abre a calculadora"? Tem um **curso
-interativo e grátis**, em português e para quem não programa, aqui no repositório:
-[`docs/curso/index.html`](docs/curso/index.html).
-
-São 6 módulos curtos, com animações, conversas entre as peças do sistema, trechos do código
-explicados em português simples e quizzes:
-
-1. O que acontece quando você fala
-2. Conheça a equipe (as peças do Stark)
-3. Como as peças conversam
-4. O mundo lá fora (Google, ElevenLabs e a sua chave)
-5. Os truques que deixam ele seguro
-6. Quando algo dá errado (logs e bugs reais)
-
-Para abrir: do mesmo jeito do guia, dê dois cliques em `docs/curso/index.html`. Abre direto no
-navegador, sem instalar nada.
+---
 
 ## Do que você precisa
 
 | Item | Detalhe |
 |---|---|
-| Sistema | Windows 10 ou 11 (as ações no computador só funcionam no Windows) |
-| Microfone | qualquer um, inclusive o do notebook |
-| Fone de ouvido | **recomendado**: sem fone, o Stark pode ouvir a própria voz |
-| Chave do Gemini | grátis no [Google AI Studio](https://aistudio.google.com/apikey) (a janela do Stark mostra como criar) |
-| Python | **só no caminho 2** (desenvolvedores): Python 3.12 |
+| **Sistema** | Windows 10/11, Linux (BigLinux, Ubuntu, Debian, Fedora, Arch...) ou macOS |
+| **Microfone** | Qualquer microfone (inclusive integrado de notebook); opcional no modo texto |
+| **Fone de ouvido** | **Recomendado**: sem fone, o microfone pode captar a própria voz do Stark |
+| **Chave do Gemini** | Gratuita no [Google AI Studio](https://aistudio.google.com/apikey) (o assistente mostra como criar) |
+| **Python** | **Apenas no Caminho 2 (código-fonte)**: Python 3.12 recomendado (suporta 3.11 a 3.13+) |
+
+---
 
 ## Instalação
 
-Existem dois caminhos. **Escolha um só.**
+Existem dois caminhos. **Escolha apenas um:**
 
-- **Caminho 1 — Instalador (recomendado para quem não é programador).** Baixa, instala e usa.
-- **Caminho 2 — Pelo código (desenvolvedores).** Você instala o Python e roda o projeto.
+- **Caminho 1 — Pacote pronto / Instalador (recomendado para usuários).**
+- **Caminho 2 — Pelo código-fonte (desenvolvedores).**
 
-Nos dois caminhos, a **chave do Google é colada na própria janela do Stark**, no assistente
-de configuração. Você **não** precisa criar nem editar arquivo `.env`.
+Nos dois caminhos, a **chave do Google é colada diretamente na janela do Stark**, no assistente de configuração. Não é necessário criar nem editar `.env` manualmente.
 
-### Caminho 1 — Instalador para Windows (recomendado)
+### Caminho 1A — Instalador para Windows
 
-> O instalador sai na página de [Releases do GitHub](https://github.com/theo07119-beep/stark-thx/releases)
-> quando a versão for publicada. Enquanto não houver um `Stark-Setup-<versão>.exe` lá, use o
-> caminho 2.
+> Disponível na página de [Releases do GitHub](https://github.com/isaqueleonez/assistente-stark/releases) sempre que uma build empacotada for publicada. Enquanto não houver um `Stark-Setup-<versão>.exe` publicado, utilize o Caminho 2.
 
-1. Baixe o arquivo `Stark-Setup-<versão>.exe` na página de Releases.
-2. Dê dois cliques nele. Ele **não pede senha de administrador**.
-3. **Se aparecer a tela azul "O Windows protegeu o computador":** isso acontece porque o
-   instalador não tem assinatura digital (um certificado pago). Clique em
-   **"Mais informações"** e depois em **"Executar assim mesmo"**. Se quiser conferir que o
-   arquivo é o original, compare o SHA-256 e veja o link do VirusTotal publicados junto com ele.
-4. Siga o instalador até o fim. Ele cria o atalho **Stark** no Menu Iniciar e, se a caixinha
-   "Criar um ícone na Área de Trabalho" ficar marcada (já vem marcada), também na Área de Trabalho.
-5. Abra o Stark pelo atalho. Na primeira vez aparece o **assistente de configuração**
-   (veja [Primeira abertura](#primeira-abertura-o-assistente-de-configuração)).
+1. Baixe `Stark-Setup-<versão>.exe` nas Releases.
+2. Execute o instalador. Ele instala no escopo do usuário (`PrivilegesRequired=lowest`) e **não pede senha de administrador**.
+3. **Se aparecer o aviso azul do SmartScreen ("O Windows protegeu o computador"):** clique em **"Mais informações"** e depois em **"Executar assim mesmo"** (o instalador não possui certificado comercial pago). Compare o arquivo `.sha256.txt` publicado na release para validar a integridade.
+4. Conclua a instalação e abra o Stark pelo Menu Iniciar ou Área de Trabalho.
 
 ### Caminho 1B — Pacote para Linux
 
-1. Baixe o arquivo `Stark-Linux-<versão>.tar.gz` na página de
-   [Releases](https://github.com/theo07119-beep/stark-thx/releases) e extraia
-   numa pasta sua (ex.: `~/Stark`).
-2. Dentro da pasta, rode `./Stark`. Quer atalho no menu e na Área de
-   Trabalho? Rode uma vez `bash instalar.sh` (só cria atalhos na sua pasta
-   pessoal, sem senha de administrador).
-3. Na primeira vez aparece o assistente de configuração para colar a chave
-   grátis do Gemini, igual no Windows.
+1. Baixe `Stark-Linux-<versão>.tar.gz` nas [Releases](https://github.com/isaqueleonez/assistente-stark/releases) e extraia em uma pasta sua (ex.: `~/Stark`).
+2. Execute `./Stark` (ou `bash instalar.sh` uma vez para criar atalhos no menu e na Área de Trabalho sem `sudo`).
+3. Na primeira abertura, siga o assistente de configuração na janela.
 
-Dependências do sistema (a maioria das distros já tem; o `LEIA-ME-LINUX.txt`
-dentro do pacote explica tudo): janela usa **WebKitGTK**
-(Ubuntu/Debian: `gir1.2-webkit2-4.1`; Fedora: `webkit2gtk4.1`) — sem ele,
-use `./Stark --modo texto` no terminal; microfone usa **PortAudio**
-(`libportaudio2`) com PipeWire/PulseAudio; câmera usa a webcam de
-`/dev/video*`; controlar teclado/mouse por voz usa **xdotool** em sessão
-**X11** (no Wayland o sistema bloqueia um programa controlar o outro e o
-Stark avisa); bandeja do sistema depende do ambiente (GNOME precisa da
-extensão AppIndicator); confirmar apagar arquivo usa **zenity** ou
-**kdialog**; copiar/colar usa **xclip** (X11) ou **wl-clipboard** (Wayland).
-Seus dados ficam em `~/.config/stark` e continuam lá ao atualizar.
+**Pacotes de sistema recomendados no Linux** (a maioria já vem instalada nas distros modernas):
+- **Interface gráfica:** WebKitGTK (`gir1.2-webkit2-4.1` no Debian/Ubuntu; `webkit2gtk4.1` no Fedora). Sem interface gráfica, use `./Stark --modo texto`.
+- **Microfone e alto-falante:** PortAudio (`libportaudio2`) com PipeWire ou PulseAudio.
+- **Controles de mídia e escuta do áudio do PC:** `playerctl` (play/pause, próxima e anterior) e `pipewire-pulse` ou `pulseaudio-utils` (fornecem `pactl` e `parec`, usados por `ouvir_pc`).
+- **Automação, diálogos e área de transferência:** `xdotool` (em sessão X11; no Wayland o compositor bloqueia controle entre janelas), `zenity` ou `kdialog` (confirmação de exclusão), e `xclip` (X11) ou `wl-clipboard` (Wayland).
+- **Bandeja no GNOME:** extensão AppIndicator instalada/ativa.
+
+### Caminho 1C — macOS
+
+No macOS, baixe `Stark-macOS-<versão>.dmg` nas Releases (quando disponível) ou rode pelo código-fonte (Caminho 2). Os controles de volume/mídia usam `osascript` nativo e o início automático cria um `LaunchAgent` em `~/Library/LaunchAgents/com.stark.assistant.plist`.
 
 ### Atualização automática
 
-A partir da versão **0.11.0**, o programa instalado se atualiza sozinho: ao abrir, ele
-confere a release mais recente no repositório oficial
-([theo07119-beep/stark-thx](https://github.com/theo07119-beep/stark-thx)) e, se houver
-versão nova, mostra um aviso na janela. Clicando em **Atualizar agora**, ele baixa o
-instalador (Windows) ou o pacote portátil (Linux), confere o **SHA-256** contra o arquivo publicado (se não bater, não executa
-nada), instala em silêncio por cima da versão atual — suas configurações, chave e
-preferências ficam — e reabre já atualizado. Na engrenagem › **Sobre** dá para ver a
-versão atual, clicar em **Verificar atualizações** e desligar a procura ao abrir
-("Procurar atualizações ao abrir"). Antes de instalar, um ajudante espera o Stark fechar
-para não haver corrida com o instalador; cada tentativa grava diagnóstico em
-`%APPDATA%\Stark\logs\atualizacao.log`. Rodando pelo código-fonte (caminho 2), a atualização
-automática não roda: atualize o projeto pelo GitHub.
+Ao abrir, o Stark consulta a release mais recente em [isaqueleonez/assistente-stark](https://github.com/isaqueleonez/assistente-stark/releases). Havendo versão nova, exibe o botão **Atualizar agora**, baixa o pacote correspondente ao sistema operacional, valida o **SHA-256** e aplica a atualização mantendo suas configurações intactas. Você também pode verificar manualmente ou desativar a busca automática em **Engrenagem › Sobre**.
 
-Para desinstalar: Configurações do Windows > Aplicativos > Stark > Desinstalar. Ele
-**pergunta** se você quer apagar também as suas configurações (chave, preferências e logs).
+---
 
-### Caminho 2 — Pelo código (desenvolvedores)
+### Caminho 2 — Pelo código-fonte (desenvolvedores)
 
-Abra o **PowerShell** (tecla Windows, digite "PowerShell", Enter) e siga na ordem.
+**1. Confira o Python (3.12 recomendado; 3.11 a 3.13+ suportados):**
 
-**1. Instale o Python 3.12.**
+No Windows, baixe o **Windows installer (64-bit)** do Python 3.12 em [python.org](https://www.python.org/downloads/) marcando **"Add python.exe to PATH"**. No Linux/macOS, use o `python3` do sistema (em Python 3.13+, o projeto instala automaticamente o `audioop-lts`).
 
-Baixe na página da versão 3.12 do python.org:
-[python.org/downloads/release/python-31210](https://www.python.org/downloads/release/python-31210/)
-(role até "Files" e escolha **Windows installer (64-bit)**). Na primeira tela do instalador,
-**marque "Add python.exe to PATH"** antes de clicar em "Install Now".
+**2. Clone o repositório:**
 
-> **Por que 3.12 e não a mais nova?** O Stark usa o `PyAudio` (microfone e alto-falante).
-> Em versões muito novas do Python ele pode ainda não ter o pacote pronto para Windows, e aí a
-> instalação tenta compilar e dá erro. Com o 3.12 ele instala sem complicação.
-> (O 3.11 também funciona.)
-
-Feche e abra o PowerShell de novo e confira:
-
-```powershell
-python --version
+```bash
+git clone https://github.com/isaqueleonez/assistente-stark.git
+cd assistente-stark
 ```
 
-Deve aparecer `Python 3.12.x`. Se você tiver outras versões instaladas, use `py -3.12` no
-lugar de `python` no passo 3.
+*(Se baixar o ZIP pelo GitHub, extraia e entre na pasta `assistente-stark-main` que contém o arquivo `pyproject.toml`.)*
 
-**2. Baixe o projeto** — escolha uma opção:
+**3. Crie e ative o ambiente virtual:**
 
-- **Com Git:**
+- **Windows (PowerShell):**
   ```powershell
-  git clone https://github.com/theo07119-beep/stark-thx.git
-  cd stark-thx
+  python -m venv venv
+  .\venv\Scripts\activate
   ```
-- **Sem Git (ZIP):** no GitHub clique em **Code > Download ZIP** e extraia. **Atenção:** a
-  pasta extraída se chama **`stark-thx-main`** (e às vezes fica uma `stark-thx-main` dentro de outra).
-  Entre na pasta que tem o arquivo `pyproject.toml`, por exemplo:
-  ```powershell
-  cd "$env:USERPROFILE\Downloads\stark-thx-main"
-  dir pyproject.toml
+  *(Se o PowerShell bloquear scripts, rode uma vez `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.)*
+
+- **Linux / macOS:**
+  ```bash
+  python3 -m venv venv
+  source venv/bin/activate
   ```
-  Se o `dir` disser que não achou o arquivo, entre na `stark-thx-main` de dentro
-  (`cd stark-thx-main`) e confira de novo.
 
-**3. Crie e ative o ambiente virtual** (uma "caixinha" só para as bibliotecas do Stark):
+**4. Instale as dependências:**
 
-```powershell
-python -m venv .venv
-.venv\Scripts\activate
+```bash
+pip install -r requirements.txt
+# ou em modo editável:
+pip install -e .
 ```
 
-Se aparecer `(.venv)` no começo da linha, deu certo.
+*(Dependências exclusivas de Windows como `pywin32`, `pyaudiowpatch` e `tzdata` têm marcadores de plataforma e são ignoradas automaticamente no Linux e macOS.)*
 
-> Se o PowerShell disser que "a execução de scripts foi desabilitada", rode uma vez
-> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, confirme com `S` e tente de novo.
+**5. Inicie o Stark:**
 
-**4. Instale o Stark:**
-
-```powershell
-python -m pip install -e .
-```
-
-**5. Abra o Stark:**
-
-```powershell
+```bash
+python -m stark
+# ou:
 stark
 ```
 
-A janela abre e o **assistente de configuração** pede a chave do Google (veja a próxima
-seção). **Não copie o `.env.example` para `.env`**: a janela salva a chave sozinha, no lugar
-certo. O `.env` é só para quem quer configurar à mão (veja
-[Avançado (desenvolvedores)](#avançado-desenvolvedores)).
+*(Para a interface leve de ilha flutuante v2, você também pode executar `python ilha_stark_v2.py`.)*
 
-**6. (Recomendado) Crie o atalho na Área de Trabalho:**
-
-```powershell
-stark --criar-atalho
-```
-
-Aparece o ícone **Stark** na Área de Trabalho. Dois cliques nele abrem a janela, sem terminal.
+---
 
 ### Primeira abertura: o assistente de configuração
 
-Quando o Stark não encontra nenhuma chave do Google, a janela mostra um assistente de
-**6 passos**:
+Quando nenhuma chave do Google está salva, o assistente de **6 passos** abre automaticamente:
 
-1. **Boas-vindas.** Clique em **Começar**.
-2. **Sua chave do Google.** Clique em **Criar minha chave grátis** (abre o Google AI Studio no
-   navegador), entre com a sua conta Google, clique em **Create API key** e copie a chave.
-   Volte, cole no campo e clique em **Testar**. Só dá para avançar com a chave funcionando.
-3. **Microfone.** Fale alguma coisa: a barra tem que se mexer. Marque **"Estou usando fone de
-   ouvido"** se estiver de fone.
-4. **Personalizar.** Diga como ele deve te chamar (opcional), escolha uma das 20 vozes
-   (botão **Ouvir** para escutar) e, se quiser, o visual.
-5. **Permissões.** Por segurança, tudo começa desligado. Ligue só o que quiser (ou clique em
-   **Pular**). Dá para mudar depois na engrenagem. Veja [Permissões](#permissões).
-6. **Tudo pronto.** Clique em **Começar a usar** e fale: "Stark, que horas são?"
+1. **Boas-vindas:** clique em **Começar**.
+2. **Sua chave do Google:** clique em **Criar minha chave grátis** (abre o Google AI Studio), gere uma *API key*, cole no campo e clique em **Testar**.
+3. **Microfone:** fale para testar a barra de nível e marque **"Estou usando fone de ouvido"** se estiver usando fone.
+4. **Personalizar:** informe como deseja ser chamado (opcional), ouça e escolha uma das **30 vozes** e selecione o visual.
+5. **Permissões:** tudo começa desligado por segurança. Ative apenas o que quiser (você pode alterar depois).
+6. **Tudo pronto:** clique em **Começar a usar** e diga: *"Stark, que horas são?"*
 
-Nas próximas vezes ele abre direto no visual e já começa a ouvir.
+---
 
 ## A engrenagem (configurações)
 
-O botão de **engrenagem**, no canto superior direito, abre as configurações em 5 abas:
+O ícone de **engrenagem** no canto superior direito abre as configurações em **6 abas**:
 
-| Aba | O que tem |
+| Aba | O que configura |
 |---|---|
-| **Geral** | Como ele te chama, **Qual voz eu uso?** (Google ou ElevenLabs), a voz do Google (com **Ouvir**), a caixinha **"Estou usando fone de ouvido"**, o Modo YouTube e seu canal, **Câmera** (o Stark enxerga pela webcam), **Acordar com duas palmas** (com sensibilidade), **Iniciar com o Windows**, e o visual. (A memória não fica nas configurações: ela só muda conversando com o Stark.) |
-| **Permissões** | O que o Stark pode fazer no seu computador. Tudo começa desligado. Veja [Permissões](#permissões). |
-| **Chave do Google** | Mostra só o final da chave salva (`…abcd`), botão para criar uma chave nova, campo para colar e **Testar**. |
-| **Voz personalizada (ElevenLabs)** | Liga uma voz do ElevenLabs (opcional e paga). Veja [Voz do ElevenLabs](#voz-do-elevenlabs-opcional-e-paga). |
-| **Sobre** | Versão, atualização automática (verificar agora e procurar ao abrir), link do repositório e botões para abrir a pasta das configurações e a pasta dos logs. |
+| **Geral** | Como ele te chama, provedor de voz (Google ou ElevenLabs), escolha entre as 30 vozes (com botão **Ouvir**), fone de ouvido, Modo YouTube e canal, **Câmera**, **Acordar com duas palmas** (e sensibilidade), **Iniciar com o sistema** e visual. |
+| **Conexões** | Integração com provedores alternativos de texto (Groq, OpenRouter, Ollama local, OpenAI, Anthropic), Agenda, E-mail (IMAP), Alexa e aparelhos de rede. |
+| **Permissões** | Controle granular de tudo o que o Stark pode executar no computador (tudo começa desligado). |
+| **Chave do Google** | Exibe apenas os últimos 4 caracteres da chave salva (`…abcd`), permite criar/colar uma chave nova e testar. |
+| **Voz personalizada (ElevenLabs)** | Configura chave e voz personalizada opcional do ElevenLabs. |
+| **Sobre** | Versão instalada, verificação de atualizações, link do repositório e atalhos para abrir a pasta de dados e os logs. |
 
-Clique em **Salvar e aplicar**: o Stark reinicia a voz com as escolhas novas, sem fechar a janela.
+Clique em **Salvar e aplicar** para aplicar as mudanças imediatamente sem fechar a janela.
 
-Se a chave do Google parar de funcionar, aparece um aviso com o botão **Atualizar chave**.
+---
 
 ## Permissões
 
-Na engrenagem, aba **Permissões**, você escolhe o que o Stark pode fazer. **Tudo começa
-desligado**, então, logo depois de instalar, ele só conversa e diz as horas. Se você pedir algo
-desligado, ele avisa: "Essa ação está desligada nas permissões." A mudança vale na hora, sem
-reiniciar.
+Na aba **Permissões**, você define exatamente o que o assistente pode fazer. **Tudo começa desligado.** Se você pedir uma ação bloqueada, ele responde: *"Essa ação está desligada nas permissões."*
 
 | Permissão | O que libera |
 |---|---|
-| **Arquivos: Nenhum** | Nada com arquivos. |
-| **Arquivos: Só ler** | Procurar, listar, abrir e **ler** arquivos. |
-| **Arquivos: Ler e gravar** | O de cima, mais criar pastas, criar arquivos de texto e documentos do Word, mover, renomear e copiar. Nunca sobrescreve nada. |
-| **Arquivos: Ler, gravar e excluir** | O de cima, mais mandar arquivos para a Lixeira. **Mesmo assim ele sempre pergunta antes de apagar**, numa janela em que só o seu clique vale. |
-| **Abrir e fechar programas** | Abrir, listar e fechar aplicativos. |
-| **Abrir sites, pesquisar e YouTube** | Abrir endereços, pesquisar no Google, resumir e traduzir textos e usar as funções de YouTube (ideias, títulos, roteiros, descrições, thumbnails e plano da semana, e os links do Studio e do seu canal). |
-| **Preparar e-mails** | Deixar um e-mail pronto no seu programa de e-mail. **Ele nunca envia**: quem clica em Enviar é você. |
-| **Outros discos** | Mexer fora das suas pastas pessoais (por exemplo no disco `D:` ou num pendrive). Desligado, ele só mexe na sua pasta de usuário (Área de Trabalho, Documentos, Downloads...) e no OneDrive. |
+| **Arquivos: Nenhum** | Nenhuma operação em arquivos. |
+| **Arquivos: Só ler** | Procurar, listar, abrir e ler arquivos. |
+| **Arquivos: Ler e gravar** | Tudo acima + criar pastas, criar `.txt`/`.md`/`.docx`, mover, renomear e copiar (nunca sobrescreve). |
+| **Arquivos: Ler, gravar e excluir** | Tudo acima + enviar para a **Lixeira**, sempre exigindo sua confirmação manual em janela nativa. |
+| **Abrir e fechar programas** | Listar, abrir e fechar aplicativos e controlar teclado/mouse. |
+| **Abrir sites, pesquisar e YouTube** | Abrir URLs, pesquisar na web, resumir/traduzir textos e usar ferramentas de YouTube. |
+| **Preparar e-mails** | Abrir rascunho pronto no programa de e-mail padrão (**nunca envia sozinho**). |
+| **Outros discos** | Acessar caminhos fora da sua pasta de usuário (como discos secundários ou pendrives). |
 
-E tem o que fica **sempre bloqueado**, sem chave para ligar: arquivos de chave e senha
-(como o `.env`), as pastas do Windows, Arquivos de Programas e ProgramData, a raiz dos discos,
-a pasta do próprio Stark e das configurações dele, terminal, PowerShell, Prompt de Comando,
-Editor de Registro, executáveis, scripts e pastas de rede.
+**Sempre bloqueado (sem opção de liberar):** arquivos de credenciais (`.env`, chaves SSH/certificados), diretórios críticos do sistema operacional, raiz dos discos, pasta de instalação e configuração do próprio Stark, terminais/shells administrativos, editores de registro e compartilhamentos de rede.
 
-> **Privacidade:** quando o Stark lê um arquivo para você, o texto dele vai para o Google
-> (é assim que a IA entende o conteúdo). Não peça para ele ler documentos que você não quer
-> enviar para a IA.
+---
 
 ## Como usar
 
-| Comando | O que faz |
+| Comando / Atalho | O que faz |
 |---|---|
-| Atalho **Stark** | Abre a janela e já começa a ouvir. Feche a janela para sair (com as duas palmas ligadas, fechar esconde na bandeja). |
-| Duas palmas | Com **Acordar com duas palmas** ligado, o Stark escondido na bandeja abre a janela já ouvindo. |
-| Botão **Câmera** | Liga/desliga a webcam: ligado, o Stark enxerga o que você mostra (com prévia na janela). |
-| Botão **Microfone** / **Ctrl+M** | Muta/desmuta o microfone: mutado, o Stark não ouve você (mas continua falando). |
-| `stark` | O mesmo que o atalho (caminho 2, com o ambiente ativado). |
-| `stark --modo voz` | Voz **só no terminal**, mostrando as falas e as ações. Ctrl+C para sair. |
-| `stark --modo texto` | Modo **texto** no terminal. Digite `sair` para encerrar. |
-| `stark --criar-atalho` | Cria o atalho **Stark** na Área de Trabalho (abre a janela). |
-| `stark --versao` | Mostra a versão instalada. |
-| `python -m stark` | Mesmo que `stark` (útil se o comando não for encontrado). |
+| Atalho **Stark** ou `python -m stark` | Abre a janela gráfica e inicia a escuta por voz. |
+| `python ilha_stark_v2.py` | Abre a interface compacta em formato de ilha flutuante. |
+| Duas palmas | Com **Acordar com duas palmas** ativo, restaura o Stark da bandeja já ouvindo. |
+| Botão **Câmera** | Ativa/desativa a visão pela webcam com prévia na janela. |
+| Botão **Microfone** / **Ctrl+M** | Muta/desmuta o microfone instantaneamente. |
+| **Ctrl+T** | Ativa/desativa o Modo Tradutor. |
+| `stark --modo voz` | Executa apenas no terminal em modo voz (`Ctrl+C` para sair). |
+| `stark --modo texto` | Executa no terminal em modo texto (`sair` para encerrar). |
+| `stark --criar-atalho` | Cria o atalho na Área de Trabalho (Windows). |
+| `stark --versao` | Exibe a versão instalada. |
 
-Os modos de terminal (`--modo voz` e `--modo texto`) não têm o assistente de configuração:
-eles usam a chave que você já salvou pela janela (ou a do `.env`). Sem chave, eles avisam e saem.
-
-### Exemplos de comandos de voz
-
-- "Que horas são?"
-- "Meu nome é Ana." (ele guarda na memória e lembra da próxima vez)
-- "O que você lembra de mim?" / "Esquece meu nome."
-- "Abre a calculadora." / "Abre o Spotify."
-- "Quais aplicativos estão abertos?"
-- "Fecha o navegador." / "Fecha o bloco de notas à força."
-- "Abre o youtube.com."
-- "Pesquisa receita de bolo de cenoura."
-- "Cria uma pasta chamada Projetos na área de trabalho."
-- "O que tem na pasta Downloads?"
-- "Procura o arquivo orçamento nos documentos."
-- "Move o arquivo foto.jpg da área de trabalho para a pasta Fotos."
-- "Cria um arquivo lista de compras na área de trabalho com arroz, feijão e café."
-- "Manda o arquivo rascunho.txt para a Lixeira." (vai abrir uma janela pedindo sua confirmação)
-- "Procura o arquivo depósito nos documentos e lê para mim." / "Resume esse PDF."
-- "Transcreve esse texto num documento do Word." (cria um `.docx` novo e abre no Word)
-- "Escreve um e-mail para joao@exemplo.com avisando que chego às 10h. Deixa pronto para enviar."
-
-Cada um desses só funciona com a permissão certa ligada (veja [Permissões](#permissões)).
+---
 
 ## Vozes
 
-### Qual voz eu uso?
+### As 30 vozes do Google (grátis)
 
-Na engrenagem, aba **Geral**, você escolhe quem fala:
+Na engrenagem › **Geral**, clique em **Ouvir** para escutar uma prévia antes de escolher. As 8 vozes clássicas já acompanham arquivo de áudio no pacote; as 22 vozes adicionais são sintetizadas sob demanda com a sua chave do Google e salvas localmente.
 
-- **Voz do Google** (grátis, padrão): uma das 20 vozes prontas abaixo.
-- **Minha voz do ElevenLabs** (opcional e paga): só aparece depois que você configura a aba
-  **Voz personalizada**.
+Exemplos das vozes disponíveis:
 
-### As 20 vozes do Google
+| Voz | Estilo | Voz | Estilo |
+|---|---|---|---|
+| `Charon` | Masculina, grave e calma (padrão) | `Autonoe` | Feminina, brilhante |
+| `Puck` | Masculina, animada | `Callirhoe` | Feminina, tranquila |
+| `Kore` | Feminina, firme | `Enceladus` | Masculina, soprosa |
+| `Fenrir` | Masculina, empolgada | `Gacrux` | Feminina, madura |
+| `Aoede` | Feminina, leve | `Iapetus` | Masculina, clara |
+| `Leda` | Feminina, jovem | `Laomedeia` | Feminina, animada |
+| `Orus` | Masculina, firme | `Pulcherrima` | Feminina, confiante |
+| `Zephyr` | Feminina, clara | `Sadaltager` | Masculina, culta |
+| `Achernar` | Feminina, suave | `Sulafat` | Feminina, acolhedora |
+| `Algenib` | Masculina, rouca | `Umbriel` | Masculina, tranquila |
 
-Clique em **Ouvir** em cada cartão para escutar uma amostra antes de escolher. Nas vozes
-novas, a primeira amostra é gerada na hora com a sua chave do Google (leva alguns segundos)
-e guardada em `%APPDATA%\Stark\amostras\` para as próximas vezes.
-
-| Voz | Jeito |
-|---|---|
-| `Charon` | Masculina, grave e calma (padrão) |
-| `Puck` | Masculina, animada |
-| `Kore` | Feminina, firme |
-| `Fenrir` | Masculina, empolgada |
-| `Aoede` | Feminina, leve |
-| `Leda` | Feminina, jovem |
-| `Orus` | Masculina, firme |
-| `Zephyr` | Feminina, clara |
-| `Achernar` | Feminina, suave |
-| `Algenib` | Masculina, rouca |
-| `Autonoe` | Feminina, brilhante |
-| `Callirhoe` | Feminina, tranquila |
-| `Enceladus` | Masculina, soprosa |
-| `Gacrux` | Feminina, madura |
-| `Iapetus` | Masculina, clara |
-| `Laomedeia` | Feminina, animada |
-| `Pulcherrima` | Feminina, confiante |
-| `Sadaltager` | Masculina, culta |
-| `Sulafat` | Feminina, acolhedora |
-| `Umbriel` | Masculina, tranquila |
-
-Para trocar: engrenagem > **Geral** > escolha a voz > **Salvar e aplicar**.
+*(Além de outras 10 vozes extras disponíveis diretamente na lista da engrenagem.)*
 
 ### Voz do ElevenLabs (opcional e paga)
 
-Se você tem conta no ElevenLabs, o Stark pode falar com uma voz de lá (a sua, ou uma voz
-criada do zero). O Gemini continua sendo o ouvido e o cérebro; só a fala muda.
+Se você possui conta no ElevenLabs, pode configurar sua chave na aba **Voz personalizada (ElevenLabs)** com as permissões **Text to Speech** e **Voices: read** (ou colar o *Voice ID* manualmente). Em caso de falha ou falta de créditos, o Stark volta automaticamente para a voz do Google sem travar.
 
-1. No ElevenLabs, crie uma chave (API key) com as **duas permissões** abaixo (veja
-   [Permissões da chave do ElevenLabs](#permissões-da-chave-do-elevenlabs)).
-2. No Stark, abra a engrenagem > aba **Voz personalizada (ElevenLabs)** e cole a chave.
-3. Clique em **Buscar minhas vozes** e escolha uma (ou **Prefiro colar o ID da voz**, se a sua
-   chave não puder listar as vozes).
-4. Se quiser, clique em **Testar a voz** (ele pergunta antes, porque o teste gasta créditos).
-5. Clique em **Salvar e aplicar**.
-
-Para voltar à voz grátis: aba Voz personalizada > **Voltar para a voz do Google**, ou em
-**Geral** marque **Voz do Google**.
-
-#### Permissões da chave do ElevenLabs
-
-O ElevenLabs deixa escolher o que cada chave pode fazer. O Stark precisa de duas permissões:
-
-| Permissão | Para quê | Sem ela |
-|---|---|---|
-| **Text to Speech** (acesso) | Falar com a voz escolhida | O Stark não consegue falar com o ElevenLabs e volta para a voz do Google. |
-| **Voices** (leitura / *read*) | Listar as suas vozes no botão **Buscar minhas vozes** | Aparece o aviso de que falta a permissão "Voices: read". A voz ainda funciona se você colar o **ID da voz** à mão. |
-
-Como fazer no site do ElevenLabs:
-
-1. Entre na sua conta e abra a área de **API Keys** (em *Developers*).
-2. Clique para criar uma chave nova. Se a opção de **restringir a chave** estiver ligada, marque
-   **Text to Speech** e **Voices: read**. As outras permissões podem ficar desligadas, porque o
-   Stark não usa.
-3. Copie a chave e cole no Stark.
-
-Se você já tem uma chave e só faltava uma permissão, dá para **editar as permissões dessa
-chave** na mesma área de API Keys, sem criar outra. Depois, volte ao Stark e clique de novo em
-**Buscar minhas vozes**.
-
-> Dica: liberar só essas duas permissões é mais seguro. Se a chave vazar, ela não serve para
-> mexer no resto da sua conta.
-
-O que muda na prática:
-
-- **Custo:** cada fala consome créditos do seu plano do ElevenLabs.
-- **Velocidade:** um pouco mais lenta que a voz do Google (cerca de 2 s contra cerca de 1 s),
-  porque o texto passa por mais um serviço. O Stark fala frase por frase para compensar.
-- **Segurança:** se o ElevenLabs falhar (sem créditos, chave errada, rede), o Stark avisa
-  uma vez e continua com a voz do Google. Nunca trava.
-
-> **Importante:** só clone a **sua própria voz**, ou a de alguém que **autorizou** por escrito.
-> Nunca clone a voz de um ator, de um personagem ou de outra pessoa sem autorização dela.
+---
 
 ## Visuais
 
-A janela do Stark tem **13 visuais**. Ele abre na **Galáxia Neural**; para usar outro,
-clique em **"Trocar visual"** (canto superior direito) ou em **Escolher visual** na engrenagem:
-aparece a tela **"Escolha o visual do Stark"**, com uma prévia animada de cada um. Clique no que
-preferir e ele fica salvo.
+A janela conta com **16 visuais** desenhados em Canvas puro (sem depender de internet). Clique em **Trocar visual** no topo da janela para ver prévias animadas:
 
-| id | Nome | Como é |
+| id | Nome | Descrição |
 |---|---|---|
-| `galaxia` | Galáxia Neural (padrão) | Uma galáxia espiral de três braços (820 pontos) girando, que se fecha num cérebro com sinapses e impulsos brancos e depois se abre de novo em galáxia. |
-| `globo` | Globo | O orb original: uma esfera de partículas, simples e centralizada. |
-| `cortex` | Córtex Neural | Um cérebro visto de cima, feito de neurônios ligados, com sinapses disparando. |
-| `reator` | Reator de Plasma | Núcleo de energia com anéis girando e raios elétricos. |
-| `holograma` | Holograma | Cabeça em fatias de ressonância, com uma linha de varredura. |
-| `mapa` | Mapa Mental | O "STARK" no centro e ramos para voz, cérebro, ferramentas, arquivos e mais. |
-| `esfera` | Esfera Holográfica | Esfera dourada de meridianos girando, com um "olho" que respira. |
-| `aura` | Aura | Silhueta de cabeça e ombros feita de luz azul, com um núcleo dourado. |
-| `cerebro` | Globo Cognitivo | Um globo de 760 pontos (ciano e gelo) girando, que se transforma num cérebro (dois hemisférios e cerebelo, com sulcos), com ligações violeta e impulsos âmbar correndo, e volta a ser globo. |
-| `onda` | Onda Sonora | Barras de som espelhadas que dançam com a sua voz e com a do Stark. |
-| `aurora` | Aurora | Cortinas de luz colorida fluindo sobre estrelas, como a aurora boreal. |
-| `codigo` | Chuva de Código | Colunas de caracteres verdes caindo, estilo Matrix suave. |
-| `aneis` | Anéis de Energia | Anéis tracejados girando em sentidos opostos ao redor de um núcleo que pulsa com a voz. |
+| `galaxia` | Galáxia Neural (padrão) | Espiral de 3 braços (820 pontos) que se condensa em um cérebro com sinapses e impulsos luminosos. |
+| `globo` | Globo | Esfera minimalista de partículas centralizada. |
+| `cortex` | Córtex Neural | Rede de neurônios vista de cima com sinapses disparando. |
+| `reator` | Reator de Plasma | Núcleo energético com anéis giratórios e descargas elétricas. |
+| `holograma` | Holograma | Silhueta em fatias de ressonância com linha de varredura. |
+| `mapa` | Mapa Mental | Núcleo "STARK" conectado a ramos de voz, ferramentas e arquivos. |
+| `esfera` | Esfera Holográfica | Esfera dourada de meridianos com núcleo pulsante. |
+| `aura` | Aura | Contorno luminoso de cabeça e ombros com núcleo dourado. |
+| `cerebro` | Globo Cognitivo | Esfera de 760 pontos que alterna entre globo e cérebro com hemisférios e cerebelo. |
+| `onda` | Onda Sonora | Barras de espectro espelhadas que reagem ao áudio. |
+| `aurora` | Aurora | Cortinas de luz colorida fluindo sobre um céu estrelado. |
+| `codigo` | Chuva de Código | Colunas de caracteres verdes em estilo Matrix suave. |
+| `aneis` | Anéis de Energia | Anéis tracejados girando em sentidos opostos ao redor do núcleo. |
 
-A **Galáxia Neural** usa uma paleta própria, a `nuvem`, feita com as cores do ano de 2026:
-**Transformative Teal** (verde-azulado, cor do ano WGSN/Coloro 2026) nos pontos e
-**Cloud Dancer** (branco suave, cor do ano Pantone 2026) nas sinapses, nos impulsos e no texto.
+*(Além dos 3 visuais adicionais **Nebulosa**, **Cristal** e **Mar de Luz**, disponíveis na tela de seleção.)*
 
-Os visuais com painel (todos menos o `globo`, o `aura`, a `onda`, a `aurora`, o `codigo` e os `aneis`) mostram também a conversa, o volume
-do microfone, a latência real até cada resposta e as ações executadas, com a hora.
-
-"Voltar" (ou a tecla Esc) fecha a tela de escolha sem mudar nada. Se um visual der erro, a
-janela cai sozinha no `globo`, o mais simples (sem mudar a sua escolha salva).
-
-Tudo roda **sem internet**: os visuais são desenhados em Canvas, sem bibliotecas externas.
+---
 
 ## Onde ficam as configurações e os logs
 
-Tudo fica numa pasta sua, **fora** da pasta do programa (assim nada se perde quando você
-atualiza o Stark). Na engrenagem > **Sobre** há botões para abrir essas pastas.
+Os dados ficam fora da pasta do código para que você não perca nada ao atualizar:
 
-| O quê | Windows | Outros sistemas |
+| Arquivo | Windows | Linux | macOS |
+|---|---|---|---|
+| **Chaves (`.env`)** | `%APPDATA%\Stark\.env` | `~/.config/stark/.env` | `~/Library/Application Support/Stark/.env` |
+| **Preferências** | `%APPDATA%\Stark\preferencias.json` | `~/.config/stark/preferencias.json` | `~/Library/Application Support/Stark/preferencias.json` |
+| **Memória e localização** | `%APPDATA%\Stark\` | `~/.config/stark/` | `~/Library/Application Support/Stark/` |
+| **Logs (instalado)** | `%APPDATA%\Stark\logs\stark.log` | `~/.config/stark/logs/stark.log` | `~/Library/Application Support/Stark/logs/stark.log` |
+| **Logs (código-fonte)** | `logs\stark.log` (na raiz do projeto) | `logs/stark.log` | `logs/stark.log` |
+
+---
+
+## Avançado (variáveis de ambiente)
+
+A prioridade de leitura segue a ordem: **Variáveis de ambiente do sistema → `.env` da pasta do projeto (apenas no Caminho 2) → `.env` da pasta do usuário → `preferencias.json` → padrão**.
+
+| Variável | Função | Padrão |
 |---|---|---|
-| Chaves (Google e ElevenLabs) | `%APPDATA%\Stark\.env` | `~/.config/stark/.env` |
-| Preferências (voz, nome, fone, visual, permissões) | `%APPDATA%\Stark\preferencias.json` | `~/.config/stark/preferencias.json` |
-| Logs do programa instalado (caminho 1) | `%APPDATA%\Stark\logs\stark.log` | — |
-| Logs pelo código (caminho 2) | `logs\stark.log`, na pasta do projeto | `logs/stark.log` |
+| `GEMINI_API_KEY` | Chave da API do Google AI Studio | — |
+| `JARVIS_NOME_USUARIO` | Nome pelo qual o Stark chama você | Escolha da janela |
+| `JARVIS_VOZ` | Nome da voz do Google | Escolha da janela (`Charon`) |
+| `JARVIS_FONE` | `sim` se estiver de fone de ouvido (permite interromper a fala) | Escolha da janela (`nao`) |
+| `JARVIS_VISUAL` | Força o ID de um visual específico | Vazio (usa o escolhido na janela) |
+| `JARVIS_SILENCIO_MS` | Tempo de silêncio (200 a 2000 ms) para encerrar sua fala | `500` |
+| `GEMINI_LIVE_MODEL` | Modelo usado na conversa por voz em tempo real | `gemini-3.1-flash-live-preview` |
+| `GEMINI_MODEL` | Modelo principal no modo texto | `gemini-3.5-flash-lite` |
+| `GEMINI_MODEL_RESERVA` | Modelo reserva no modo texto (fallback em erro 5xx) | `gemini-flash-lite-latest` |
+| `ELEVENLABS_API_KEY` / `ELEVENLABS_VOICE_ID` | Credenciais opcionais do ElevenLabs | Vazio |
+| `ELEVENLABS_MODEL` | Modelo de síntese do ElevenLabs | `eleven_flash_v2_5` |
+| `JARVIS_RESPOSTA_TIMEOUT_S` | Tempo limite (3 a 120 s) antes do aviso de rede e reconexão | `12` |
+| `JARVIS_LOG_DETALHADO` | `1` registra transcrições e execução de ferramentas no log; `0` desativa | `1` no código, `0` no instalador |
 
-Apagar o `preferencias.json` faz o Stark voltar a abrir na Galáxia Neural com a voz padrão
-(e com todas as permissões desligadas).
+### Gerar o instalador no Windows
 
-Rodando pelo código (caminho 2), o log é **detalhado**: mostra o que o Google entendeu da sua
-fala (`voce disse`), o que ele respondeu (`stark disse`) e cada ação com o resultado e o tempo
-(`acao pedida` / `acao ... terminou em`). É o melhor jeito de descobrir se o problema é o
-microfone, o entendimento ou a ação. No programa instalado isso fica desligado (ligue com
-`JARVIS_LOG_DETALHADO=1`). A chave nunca aparece no log.
-
-## Avançado (desenvolvedores)
-
-**Você não precisa disto para usar o Stark.** A janela faz tudo. Esta seção é para quem
-quer configurar por arquivo ou por variável de ambiente.
-
-### De onde o Stark lê as configurações
-
-Para cada configuração, **a primeira fonte que tiver o valor ganha**:
-
-1. **Variáveis de ambiente** do Windows/terminal (ex.: `$env:GEMINI_API_KEY = "..."`);
-2. **`.env` da pasta do projeto** (só no caminho 2; o programa instalado não procura este arquivo);
-3. **`.env` da pasta do usuário** (`%APPDATA%\Stark\.env`), **onde a janela salva as chaves**.
-
-Para **voz, nome e fone de ouvido**, se nenhuma das três fontes definir o valor, vale o que
-você escolheu na janela (`preferencias.json`) e, por fim, o padrão.
-
-> **Cuidado:** uma linha no `.env` do projeto (ou uma variável de ambiente) **ganha** das
-> escolhas feitas na janela. Por exemplo, com `JARVIS_VOZ=Charon` no `.env`, trocar a voz pela
-> engrenagem não muda nada (a janela avisa quando isso acontece). Para a janela voltar a
-> mandar, **apague a linha** do `.env`. O mesmo vale para a chave: se o `.env` do projeto tem
-> uma `GEMINI_API_KEY`, o assistente de configuração não aparece e trocar a chave pela
-> engrenagem não muda a chave usada.
-
-Se você mesmo assim quiser um `.env` no projeto, copie o modelo (`copy .env.example .env`).
-Nele só a `GEMINI_API_KEY` vem ativa; o resto vem comentado com `#` justamente para não
-prender as escolhas da janela. Tire o `#` só das linhas que quiser forçar.
-
-### Variáveis aceitas
-
-| Variável | Para que serve | Padrão |
-|---|---|---|
-| `GEMINI_API_KEY` | Sua chave grátis do Google AI Studio (o texto de exemplo `cole_sua_chave_aqui` conta como "sem chave") | — |
-| `JARVIS_NOME_USUARIO` | Seu nome ("assistente pessoal de ...") | escolha da janela, senão vazio |
-| `JARVIS_VOZ` | Voz do Google (uma das 20 de [As 20 vozes do Google](#as-20-vozes-do-google)) | escolha da janela, senão `Charon` |
-| `JARVIS_FONE` | `sim` se você usa fone: dá para interromper ele no meio da fala | escolha da janela, senão `nao` |
-| `JARVIS_VISUAL` | Força um visual da janela (veja [Visuais](#visuais)). Vazio = usa o que você escolheu | vazio |
-| `JARVIS_SILENCIO_MS` | Silêncio (ms) que encerra a sua fala, de 200 a 2000. Menor = responde mais rápido | `500` |
-| `GEMINI_LIVE_MODEL` | Modelo de voz em tempo real | `gemini-3.1-flash-live-preview` |
-| `GEMINI_MODEL` | Modelo do modo texto | `gemini-3.5-flash-lite` |
-| `GEMINI_MODEL_RESERVA` | Modelo reserva do modo texto (usado em erro 5xx) | `gemini-flash-lite-latest` |
-| `ELEVENLABS_API_KEY` / `ELEVENLABS_VOICE_ID` | Voz do ElevenLabs (opcional e paga) | vazio |
-| `ELEVENLABS_MODEL` | Modelo de voz do ElevenLabs | `eleven_flash_v2_5` |
-| `JARVIS_RESPOSTA_TIMEOUT_S` | Segundos sem resposta do Google até tocar o aviso de internet e reconectar (3 a 120) | `12` |
-| `JARVIS_LOG_DETALHADO` | `1` grava no log o que você disse, o que ele respondeu e cada ação (com tempo); `0` desliga | `1` pelo código, `0` no instalador |
-
-### Gerar o instalador
-
-Na máquina que gera o instalador (Windows, Python 3.12 e [Inno Setup 6](https://jrsoftware.org/isdl.php)):
+Com Python 3.12+ e [Inno Setup 6](https://jrsoftware.org/isdl.php) instalados:
 
 ```powershell
-python scripts\gerar_amostras_voz.py                               # amostras do botão "Ouvir" (uma vez)
-powershell -ExecutionPolicy Bypass -File packaging\build.ps1      # gera dist\Stark-Setup-<versão>.exe
-```
-
-O instalador não pede administrador, instala em `%LOCALAPPDATA%\Programs\Stark` e cria os
-atalhos. Se o ícone (`src\stark\ui\stark.ico`) não existir, o `build.ps1` gera um sozinho
-com `scripts\gerar_icone.py` antes de compilar. O passo a passo completo (testar numa máquina limpa, SmartScreen, VirusTotal) está em
-[docs/INSTALADOR.md](docs/INSTALADOR.md).
-
-#### Gerar o instalador da versão 0.13.0 no seu PC (Windows)
-
-Pré-requisitos: Windows 10 ou 11, Python 3.12 instalado com a opção **"Add Python to PATH"**
-marcada, e Inno Setup 6 (baixe em https://jrsoftware.org/isdl.php ou rode
-`winget install JRSoftware.InnoSetup`). Depois, no PowerShell, na pasta do projeto:
-
-```powershell
+python scripts\gerar_amostras_voz.py
 powershell -ExecutionPolicy Bypass -File packaging\build.ps1
 ```
 
-O script lê a versão do `pyproject.toml` (0.13.0) e gera `dist\Stark-Setup-0.13.0.exe` e
-`dist\Stark-Setup-0.13.0.exe.sha256.txt` (com o SHA-256). Para publicar: envie o `.exe` ao
-https://www.virustotal.com e crie a release `v0.13.0` no GitHub, anexando o `.exe` e o
-`.sha256.txt` e publicando o link do VirusTotal junto com o SHA-256.
+O instalador (`packaging\stark_v2.iss`) instala em `%LOCALAPPDATA%\Programs\Stark` sem exigir privilégios de administrador e gera o arquivo `.sha256.txt` correspondente.
 
-## Segurança (resumo)
+---
 
-O Stark foi feito para ser seguro para qualquer pessoa que baixar:
-
-- **Lista fechada de ações.** A IA só escolhe entre as ferramentas do projeto. Ela nunca
-  roda comandos livres de terminal.
-- **Permissões começam desligadas.** Você liga só o que quiser, e a regra vale na hora da ação
-  (não dá para a IA contornar). Veja [Permissões](#permissões).
-- **E-mail nunca é enviado pelo Stark.** Ele só deixa pronto; quem envia é você.
-- **Apagar só com clique manual.** Abre uma janela do Windows e só o seu clique em "Sim"
-  autoriza. A IA não consegue confirmar sozinha. A janela fecha sozinha depois de um tempo
-  (vale como "Não"). E o arquivo vai para a **Lixeira** (dá para recuperar).
-- **Pastas protegidas.** Raiz do disco (`C:\`), Windows, Arquivos de Programas, ProgramData,
-  a pasta do Stark e a pasta das configurações (`%APPDATA%\Stark`, onde fica a sua chave):
-  nada é criado, movido ou apagado nelas.
-- **Nunca sobrescreve.** Mover, copiar ou criar com um nome que já existe é recusado.
-- **Processos do sistema e o terminal do Stark não podem ser fechados.**
-- **A chave não sai do seu computador** (só vai para o Google). Ela fica em
-  `%APPDATA%\Stark\.env`, nunca aparece no log, e a janela mostra só os 4 últimos caracteres.
-
-Detalhes em [docs/SEGURANCA.md](docs/SEGURANCA.md). Achou uma falha? Veja [SECURITY.md](SECURITY.md).
-
-## Estrutura de pastas
+## Estrutura do projeto
 
 ```
-stark/
-├── pyproject.toml            # dependências, versão e o comando "stark"
-├── requirements.txt          # mesmas dependências, para quem prefere pip install -r
-├── .env.example              # modelo de .env (só para o modo avançado)
-├── CHANGELOG.md              # o que mudou em cada versão
-├── SECURITY.md               # como reportar uma falha de segurança
+assistente-stark/
+├── ilha_stark_v2.py              # interface leve / ilha flutuante v2
+├── pyproject.toml                # metadados, entry point "stark" e dependências
+├── requirements.txt              # dependências com marcadores por SO e versão do Python
+├── .env.example                  # modelo de configuração avançada
+├── CHANGELOG.md                  # histórico de versões
+├── SECURITY.md                   # política de reporte de segurança
 ├── src/stark/
-│   ├── __main__.py           # linha de comando (stark / python -m stark)
-│   ├── config.py             # Settings: lê ambiente, .env do projeto, .env do usuário e preferências
-│   ├── armazenamento.py      # grava as chaves no .env da pasta do usuário (atômico)
-│   ├── controlador.py        # liga, desliga e reinicia o assistente de voz sem travar a janela
-│   ├── verificacao.py        # testa as chaves do Google e do ElevenLabs
-│   ├── microfone.py          # teste do microfone do assistente de configuração
-│   ├── vozes.py              # as 20 vozes do Google e as amostras do botão "Ouvir"
-│   ├── memoria.py            # memória: fatos simples em %APPDATA%\Stark\memoria.json
-│   ├── errors.py             # erros amigáveis e o "safe_tool"
-│   ├── logging_setup.py      # log em arquivo (com as chaves apagadas)
-│   ├── persona.py            # personalidade (prompt de sistema)
-│   ├── avisos.py             # toca as falas de aviso já gravadas (sem internet)
-│   ├── avisos/               # internet_<Voz>.wav (8 vozes) e elevenlabs_Charon.wav
+│   ├── __main__.py               # CLI (stark / python -m stark)
+│   ├── config.py                 # carregamento unificado de configurações
+│   ├── armazenamento.py          # leitura/gravação atômica de chaves e pasta do usuário
+│   ├── controlador.py            # ciclo de vida do assistente de voz
+│   ├── verificacao.py            # validação de chaves (Google e ElevenLabs)
+│   ├── microfone.py              # teste de captura de áudio
+│   ├── vozes.py                  # catálogo das 30 vozes e cache de amostras
+│   ├── memoria.py                # memória persistente do usuário
+│   ├── localizacao.py            # detecção/cache de cidade para clima e horários
+│   ├── musica_preferida.py       # integração com players e controles de mídia
+│   ├── pc_audio.py               # controle de volume multiplataforma
+│   ├── bandeja.py                # ícone e menu da bandeja (Windows, Linux e macOS)
+│   ├── atualizacao.py            # verificação e download com checagem SHA-256
+│   ├── atualizador.py            # aplicador de atualização sem corrida de arquivos
+│   ├── doctor.py                 # diagnóstico de ambiente e dependências
+│   ├── holo_bridge.py            # ponte de estado para interface/ilha
+│   ├── render_tools.py           # suporte a renderização
+│   ├── errors.py                 # tratamento amigável de erros e safe_tool
+│   ├── logging_setup.py          # gravação de logs com mascaramento de segredos
+│   ├── persona.py                # prompt de personalidade e regras de segurança
+│   ├── avisos.py                 # reprodução de avisos offline
 │   ├── os_integration/
-│   │   ├── windows.py        # janelas, processos e caixa de confirmação do Windows
-│   │   └── shortcut.py       # atalho na Área de Trabalho
+│   │   ├── base.py               # abstrações e caminhos padrão por sistema operacional
+│   │   ├── windows.py            # integração nativa Windows
+│   │   ├── macos.py              # integração nativa macOS
+│   │   ├── inicializacao.py      # autostart (Registro Windows, .desktop Linux, LaunchAgents macOS)
+│   │   └── shortcut.py           # criação de atalhos
+│   ├── skills/
+│   │   └── ouvir_pc.py           # captura do áudio interno do sistema (Windows e Linux)
 │   ├── ui/
-│   │   ├── orb_window.py     # janela (pywebview): monta o HTML e recebe os eventos
-│   │   ├── orb.html          # a "casca": assistente, engrenagem, tela de escolha, painel
-│   │   ├── api_config.py     # funções que a janela pode chamar (lista fechada)
-│   │   ├── preferencias.py   # voz, nome, fone e visual (fora da pasta do projeto)
-│   │   ├── visuais/          # um .js por visual (galaxia, globo, cortex...), Canvas puro
-│   │   ├── amostras/         # amostras .wav das 8 vozes clássicas (as novas geram na hora)
-│   │   └── stark.ico        # ícone
-│   ├── tools/                # a LISTA FECHADA de ações
-│   │   ├── __init__.py       # ToolRegistry (registro das ferramentas)
-│   │   ├── permissoes.py     # o que cada permissão libera (tudo começa desligado)
-│   │   ├── security.py       # PathGuard, pastas e processos protegidos, "outros discos"
-│   │   ├── system_tools.py   # data e hora
-│   │   ├── app_tools.py      # abrir, listar e fechar apps
-│   │   ├── web_tools.py      # sites e pesquisa
-│   │   ├── file_tools.py     # arquivos e pastas, ler arquivos, documento do Word
-│   │   └── office_tools.py   # deixar e-mail pronto (nunca envia)
+│   │   ├── orb_window.py         # janela principal (pywebview)
+│   │   ├── orb.html              # interface HTML/CSS/JS
+│   │   ├── api_config.py         # ponte segura entre janela e Python
+│   │   ├── preferencias.py       # persistência de preferências visuais e de voz
+│   │   └── visuais/              # renderizadores Canvas dos visuais
+│   ├── tools/                    # lista fechada das 220 ferramentas
+│   │   ├── __init__.py           # ToolRegistry
+│   │   ├── permissoes.py         # matriz de permissões
+│   │   ├── security.py           # PathGuard e bloqueios de segurança
+│   │   ├── system_tools.py       # data e hora
+│   │   ├── app_tools.py          # gerenciamento de aplicativos
+│   │   ├── web_tools.py          # navegador e buscas
+│   │   ├── internet_tools.py     # clima, notícias, câmbio e serviços online
+│   │   ├── novidades_tools.py    # utilidades, rotinas e diagnóstico
+│   │   ├── file_tools.py         # manipulação segura de arquivos e leitura de documentos
+│   │   └── office_tools.py       # preparação de rascunhos de e-mail
 │   └── assistants/
-│       ├── observer.py       # eventos para a interface (estado, volume, legendas)
-│       ├── voice_output.py   # quem fala: voz do Google ou do ElevenLabs
-│       ├── elevenlabs_voice.py # voz opcional do ElevenLabs (streaming)
-│       ├── audio.py          # microfone e alto-falante (pyaudio)
-│       ├── live_assistant.py # modo voz (Gemini Live)
-│       └── text_assistant.py # modo texto
-├── packaging/                # instalador: PyInstaller (stark.spec), Inno Setup (stark.iss), build.ps1
-├── scripts/
-│   ├── gerar_amostras_voz.py # gera as amostras das 20 vozes (uma vez, antes do instalador)
-│   └── gerar_avisos_voz.py   # gera as falas de aviso (internet e ElevenLabs)
-├── examples/
-│   └── 01_cerebro_texto.py   # versão didática: só o "cérebro" (usado nos vídeos)
-├── tests/                    # testes automáticos (pytest)
-├── .github/                  # modelos de issue e testes automáticos no GitHub
-└── docs/
-    ├── ARQUITETURA.md
-    ├── SEGURANCA.md
-    ├── INSTALADOR.md
-    ├── DIARIO.md
-    ├── guia/                 # Guia do Stark para quem não programa (abra o index.html)
-    └── curso/                # curso "Por dentro do Stark" (abra o index.html)
+│       ├── observer.py           # eventos de estado para a UI
+│       ├── voice_output.py       # saída de voz (Google / ElevenLabs)
+│       ├── elevenlabs_voice.py   # cliente ElevenLabs
+│       ├── audio.py              # stream de microfone e alto-falante
+│       ├── live_assistant.py     # assistente de voz em tempo real (Gemini Live)
+│       └── text_assistant.py     # assistente em modo texto
+├── packaging/                    # empacotamento (stark_v2.iss, build.ps1, specs)
+├── scripts/                      # geradores de amostras, avisos e ícone
+├── examples/                     # exemplos didáticos
+├── tests/                        # suíte de testes (pytest)
+└── docs/                         # documentação, guia e curso interativo
 ```
 
-Mais detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
+---
 
-## Como contribuir / rodar os testes
+## Créditos e licença
 
-```powershell
-python -m pip install -e ".[dev]"
-pytest
-ruff check .
-ruff format --check .
-```
+"Stark" é apenas um apelido. Este projeto **não é afiliado à Marvel, à Disney nem ao Google**.
 
-Os testes rodam em qualquer sistema (inclusive Linux), sem internet e sem microfone. No
-GitHub eles rodam sozinhos em Windows e Linux a cada envio (`.github/workflows/testes.yml`).
-
-Para criar uma **ação nova**: escreva o método na classe de ferramentas certa em
-`src/stark/tools/`, com docstring em português e seção `Args` (a IA lê essa descrição),
-acrescente o nome em `TOOL_NAMES` e escreva um teste. Ações que mexem em arquivos devem
-passar pelo `PathGuard`.
-
-## Ideias para contribuir
-
-O Stark é código aberto: quem quiser pode pegar uma destas ideias e mandar um pull request.
-Antes, vale passar pelo [curso por dentro do Stark](docs/curso/index.html): ele mostra onde
-fica cada peça.
-
-### 1. Modo local (sem internet e sem chave)
-
-Hoje o Stark usa o **Gemini Live**, que ouve, pensa, executa as ações e responde falando,
-tudo numa conexão só e em tempo real, com camada grátis. Um **modo local** rodaria tudo no
-próprio computador, sem mandar nada para a nuvem, juntando três peças abertas:
-
-| Etapa | Sugestão | O que faz |
-|---|---|---|
-| Ouvir | [Whisper](https://github.com/openai/whisper) (ou `faster-whisper`) | Transforma a sua fala em texto. |
-| Pensar | [Ollama](https://ollama.com) com **Qwen** ou **Llama** | Entende o pedido e escolhe a ferramenta. O Qwen vai bem em português e em chamada de função. |
-| Falar | [Piper](https://github.com/rhasspy/piper) ou Kokoro | Transforma a resposta em voz. |
-
-Onde encaixar no código:
-
-- **Pensar:** crie um assistente novo em `src/stark/assistants/` (por exemplo
-  `local_assistant.py`), no mesmo formato do `TextAssistant`. As ferramentas já estão prontas
-  em `registry.functions` (`src/stark/tools/__init__.py`): o Ollama aceita a lista de
-  funções e devolve qual chamar. Execute sempre pelo `ToolRegistry`, para manter as
-  **permissões** e o `PathGuard` valendo.
-- **Ouvir e falar:** reaproveite `assistants/audio.py` (microfone e alto-falante) e siga o
-  modelo de `assistants/voice_output.py`, que já troca a voz do Google pela do ElevenLabs.
-- **Escolher o modo:** uma opção nova em `stark --modo` (`src/stark/__main__.py`) e, se
-  quiser, uma escolha na engrenagem.
-
-Vantagens: grátis sem limite, funciona sem internet e nada sai do computador.
-Custos: precisa de placa de vídeo boa e bastante memória, o download passa de alguns gigas,
-responde mais devagar que o Gemini Live e as vozes locais em português ainda soam mais
-robóticas. Por isso a ideia é um modo **opcional para devs**, não o padrão.
-
-Regras para qualquer contribuição: testes passando (`pytest`), `ruff` limpo, nenhuma ação
-nova fora da lista fechada de ferramentas e nada de enfraquecer as permissões.
-
-## Problemas comuns
-
-| O que acontece | O que fazer |
-|---|---|
-| "O Windows protegeu o computador" ao instalar | Clique em **"Mais informações"** e depois em **"Executar assim mesmo"** (o instalador não tem assinatura paga). |
-| `python` não é reconhecido | Reinstale o Python 3.12 marcando **"Add python.exe to PATH"** e abra um PowerShell novo. |
-| "a execução de scripts foi desabilitada" | Rode `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` e confirme com `S`. |
-| `pip install` diz que não achou `pyproject.toml` | Você está na pasta errada. No ZIP, entre na `stark-thx-main` que tem o `pyproject.toml` (veja o passo 2 do caminho 2). |
-| Erro ao instalar o `pyaudio` | Quase sempre é Python novo demais. Instale o **Python 3.12**, apague a pasta `.venv` e refaça os passos 3 e 4. |
-| `stark` não é reconhecido | Ative o ambiente (`.venv\Scripts\activate`) ou use `python -m stark`. |
-| O assistente de configuração não apareceu | Já existe uma chave em algum lugar: no `.env` da pasta do projeto ou numa variável `GEMINI_API_KEY`. Para usar a janela, apague essa linha/variável. |
-| Troquei a voz (ou o fone) na engrenagem e nada mudou | O `.env` do projeto tem `JARVIS_VOZ` (ou `JARVIS_FONE`, `JARVIS_NOME_USUARIO`) e ele ganha da janela. Apague a linha do `.env`. |
-| "Essa chave não parece completa" com uma chave nova do Google | As chaves novas do Google têm um ponto no meio e não começam com `AIza`. Versões antigas do Stark recusavam esse formato: instale a versão mais nova e cole a chave de novo. |
-| "Sua chave não tem a permissão Voices: read" (ElevenLabs) | Libere a permissão **Voices: read** na chave (veja [Permissões da chave do ElevenLabs](#permissões-da-chave-do-elevenlabs)) ou cole o ID da voz à mão. |
-| "Sua chave não tem a permissão Text to Speech" (ElevenLabs) | Libere a permissão **Text to Speech** na chave. Sem ela o Stark não consegue usar a voz do ElevenLabs. |
-| "A chave do Google parou de funcionar" | Clique em **Atualizar chave** (ou engrenagem > **Chave do Google**), crie uma chave nova e cole. |
-| Ele não me ouve | Confira o microfone padrão do Windows (Configurações > Sistema > Som > Entrada) e a permissão em Configurações > Privacidade > Microfone. |
-| Ele responde a si mesmo / se interrompe | Use fone de ouvido e marque **"Estou usando fone de ouvido"** na engrenagem (aba Geral). Sem fone, deixe essa caixinha **desmarcada**. |
-| O botão "Ouvir" diz "amostra indisponível" | Faltam as amostras de voz (só acontece no caminho 2). A voz funciona normalmente; para ter as amostras, veja [docs/INSTALADOR.md](docs/INSTALADOR.md). |
-| Quero escolher o visual de novo | Clique em "Trocar visual" na janela (ou apague o `preferencias.json`, veja [Onde ficam](#onde-ficam-as-configurações-e-os-logs)). |
-| A janela não abre | Instale o **WebView2** (já vem no Windows 11). No caminho 2, rode `stark --modo voz` para ver a mensagem. |
-| Ele diz "Essa ação está desligada nas permissões" | É de propósito: tudo começa desligado. Abra a engrenagem > **Permissões** e ligue o que quiser. |
-| Ele diz "Acesso a outros discos está desligado" | O arquivo está fora da sua pasta de usuário (ex.: disco `D:`). Ligue **Outros discos** na aba Permissões. |
-| Ele diz "Desculpe, estou tendo problemas com a sua internet" | O Google não respondeu em 12 s ou a conexão caiu. Ele reconecta sozinho; espere um pouco e fale de novo. Se repetir sempre, confira a internet. |
-| Qualquer outro problema | Veja o log (engrenagem > Sobre > Logs > **Abrir pasta**): o erro completo fica registrado lá. |
-
-## Limites conhecidos
-
-- **A camada grátis tem cota.** Se usar muito num dia, o Google pode recusar por um tempo.
-- **A API às vezes fica instável** (erro 5xx, "modelo sobrecarregado"). No modo texto o Stark
-  tenta o modelo reserva; no modo voz ele reconecta sozinho.
-- **As ações no computador só funcionam no Windows.** Em outros sistemas ele conversa,
-  mas avisa que não consegue executar.
-- **Ele só lê PDF com texto.** PDF escaneado (que é uma foto das páginas) ele não consegue
-  ler e avisa. Arquivos muito grandes: ele lê só o começo (até 20 mil caracteres) e avisa.
-- **E-mail:** ele abre o e-mail pronto no seu programa de e-mail padrão. Textos longos viram um
-  rascunho `.eml` em `Documentos\Stark\Rascunhos`, que o Outlook clássico abre pronto para
-  enviar; o Outlook novo pode não abrir esse arquivo como rascunho.
-- O modelo Live é "preview": o nome pode mudar. Se parar de funcionar, confira o nome
-  atual no Google AI Studio e ajuste `GEMINI_LIVE_MODEL` (veja [Avançado](#avançado-desenvolvedores)).
-
-## Créditos e aviso
-
-"Stark" é só um apelido. Este projeto **não é afiliado à Marvel, à Disney nem ao Google**.
-A voz padrão é uma voz pronta do Google (não clonada de ator) e o visual é original.
-
-O que mudou em cada versão: [CHANGELOG.md](CHANGELOG.md). Diário de desenvolvimento:
-[docs/DIARIO.md](docs/DIARIO.md).
-
-## Licença
-
-[MIT](LICENSE): uso livre. Pode usar, copiar, modificar, distribuir e até vender, para
-qualquer fim. A única condição é manter o aviso de copyright e a licença junto do código.
+Distribuído sob a licença **[MIT](LICENSE)** — livre para usar, estudar, modificar e distribuir, mantendo o aviso de copyright original.
