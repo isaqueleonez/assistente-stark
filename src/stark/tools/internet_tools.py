@@ -337,11 +337,9 @@ class InternetTools:
 
         if os.environ.get("PYTEST_CURRENT_TEST"):
             return None
-        if os.name == "nt":
-            base = Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming"))
-            arq = base / "Stark" / "noticias_atuais.json"
-        else:
-            arq = Path.home() / ".stark" / "noticias_atuais.json"
+        from stark.os_integration.base import pasta_dados_padrao
+
+        arq = pasta_dados_padrao() / "noticias_atuais.json"
         if not arq.is_file():
             return None
         try:
@@ -559,11 +557,9 @@ class InternetTools:
         import os
 
         try:
-            base = (
-                Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming")) / "Stark"
-                if os.name == "nt"
-                else Path.home() / ".stark"
-            )
+            from stark.os_integration.base import pasta_dados_padrao
+
+            base = pasta_dados_padrao()
             arq = base / "noticias_atuais.json"
             if arq.is_file():
                 dados_json = json.loads(arq.read_text(encoding="utf-8-sig"))

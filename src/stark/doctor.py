@@ -32,8 +32,9 @@ def _pasta_dados() -> Path:
 
         return Path(pasta_usuario())
     except Exception:  # noqa: BLE001
-        base = os.getenv("APPDATA") or str(Path.home())
-        return Path(base) / "Stark"
+        from stark.os_integration.base import pasta_dados_padrao
+
+        return pasta_dados_padrao()
 
 
 def caminho_readiness() -> Path:

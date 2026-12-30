@@ -12,6 +12,23 @@ from stark.tools.security import PROTECTED_PROCESSES, normalize
 
 logger = logging.getLogger(__name__)
 
+def _caminho_spotify() -> str:
+    import shutil
+    import sys
+
+    if sys.platform == "win32":
+        base = os.environ.get("APPDATA", "").strip()
+        cand = (
+            (Path(base) if base else Path.home() / "AppData" / "Roaming")
+            / "Spotify"
+            / "Spotify.exe"
+        )
+        return str(cand) if cand.is_file() else "spotify"
+    if sys.platform == "darwin":
+        return "/Applications/Spotify.app"
+    return shutil.which("spotify") or "spotify"
+
+
 APPS: dict[str, tuple[str | None, tuple[str, ...]]] = {
     "calculadora": ("calc.exe", ("calculatorapp.exe", "calc.exe")),
     "bloco de notas": ("notepad.exe", ("notepad.exe",)),
@@ -24,7 +41,7 @@ APPS: dict[str, tuple[str | None, tuple[str, ...]]] = {
     "excel": ("excel", ("excel.exe",)),
     "powerpoint": ("powerpnt", ("powerpnt.exe",)),
     "vs code": ("code", ("code.exe",)),
-    "spotify": (r"C:\Users\isaqu\AppData\Roaming\Spotify\Spotify.exe", ("spotify.exe",)),
+    "spotify": (_caminho_spotify(), ("spotify.exe",)),
     "whatsapp": ("whatsapp:", ("whatsapp.exe", "whatsapp.root.exe")),
     "cmd": ("cmd.exe", ("cmd.exe",)),
     "prompt de comando": ("cmd.exe", ("cmd.exe",)),
@@ -50,19 +67,49 @@ class Shortcut:
 
 
 def list_shortcuts(folders: list[Path] | None = None) -> list[Shortcut]:
+    import sys
+
     atalhos: list[Shortcut] = []
-    pastas = folders or [
-        Path(os.environ[v]) / "Microsoft" / "Windows" / "Start Menu" / "Programs"
-        for v in ("APPDATA", "ProgramData")
-        if os.environ.get(v)
-    ]
-    for raiz in pastas:
-        if not raiz.is_dir():
-            continue
-        for dirpath, _, filenames in os.walk(raiz):
-            for nome in filenames:
-                if nome.lower().endswith(".lnk"):
-                    atalhos.append(Shortcut(nome[:-4], Path(dirpath) / nome, ""))
+    if folders is not None or sys.platform == "win32":
+        pastas = folders or [
+            Path(os.environ[v]) / "Microsoft" / "Windows" / "Start Menu" / "Programs"
+            for v in ("APPDATA", "ProgramData")
+            if os.environ.get(v)
+        ]
+        for raiz in pastas:
+            if not raiz.is_dir():
+                continue
+            for dirpath, _, filenames in os.walk(raiz):
+                for nome in filenames:
+                    if nome.lower().endswith(".lnk"):
+                        atalhos.append(Shortcut(nome[:-4], Path(dirpath) / nome, ""))
+    elif sys.platform == "darwin":
+        for raiz in (Path("/Applications"), Path.home() / "Applications"):
+            if not raiz.is_dir():
+                continue
+            for item in raiz.iterdir():
+                if item.name.lower().endswith(".app"):
+                    atalhos.append(Shortcut(item.stem, item, ""))
+    else:
+        pastas_linux = [
+            Path("/usr/share/applications"),
+            Path.home() / ".local" / "share" / "applications",
+            Path("/var/lib/flatpak/exports/share/applications"),
+            Path.home() / ".local" / "share" / "flatpak" / "exports" / "share" / "applications",
+        ]
+        for raiz in pastas_linux:
+            if not raiz.is_dir():
+                continue
+            for arq in raiz.rglob("*.desktop"):
+                nome = arq.stem
+                try:
+                    for linha in arq.read_text(encoding="utf-8", errors="ignore").splitlines():
+                        if linha.startswith("Name=") and linha[5:].strip():
+                            nome = linha[5:].strip()
+                            break
+                except OSError:
+                    pass
+                atalhos.append(Shortcut(nome, arq, ""))
     return atalhos
 
 
@@ -143,16 +190,66 @@ class AppTools:
         return f"{nome} fechado."
 
     def controlar_midia(self, acao: str = "play") -> str:
-        import ctypes
-        teclas = {"play": 0xB3, "pause": 0xB3, "pausar": 0xB3, "play_pause": 0xB3, "continuar": 0xB3, "proxima": 0xB0, "pular": 0xB0, "avancar": 0xB0, "anterior": 0xB1, "voltar": 0xB1}
-        vk = teclas.get(normalize(acao), 0xB3)
-        ctypes.windll.user32.keybd_event(vk, 0, 0, 0)
-        ctypes.windll.user32.keybd_event(vk, 0, 2, 0)
-        return f"Comando de midia {acao} executado."
+        import shutil
+        import subprocess
+        import sys
+
+        acao_norm = normalize(acao)
+        if sys.platform == "win32":
+            import ctypes
+
+            teclas = {
+                "play": 0xB3,
+                "pause": 0xB3,
+                "pausar": 0xB3,
+                "play_pause": 0xB3,
+                "continuar": 0xB3,
+                "proxima": 0xB0,
+                "pular": 0xB0,
+                "avancar": 0xB0,
+                "anterior": 0xB1,
+                "voltar": 0xB1,
+            }
+            vk = teclas.get(acao_norm, 0xB3)
+            ctypes.windll.user32.keybd_event(vk, 0, 0, 0)
+            ctypes.windll.user32.keybd_event(vk, 0, 2, 0)
+            return f"Comando de midia {acao} executado."
+
+        mapa = {
+            "play": "play-pause",
+            "pause": "play-pause",
+            "pausar": "play-pause",
+            "play_pause": "play-pause",
+            "continuar": "play-pause",
+            "proxima": "next",
+            "pular": "next",
+            "avancar": "next",
+            "anterior": "previous",
+            "voltar": "previous",
+        }
+        cmd_midia = mapa.get(acao_norm, "play-pause")
+        if sys.platform == "darwin":
+            from stark.os_integration import macos
+
+            ok = macos.comando_midia(cmd_midia)
+            return (
+                f"Comando de midia {acao} executado."
+                if ok
+                else "Nenhum player ativo respondeu ao comando de midia."
+            )
+        if shutil.which("playerctl"):
+            subprocess.run(["playerctl", cmd_midia], check=False, timeout=3)
+            return f"Comando de midia {acao} executado."
+        return "playerctl nao encontrado; instale o pacote playerctl para controlar midia."
 
     def tocar_spotify(self) -> str:
         import time
-        windows.open_with_shell(r"C:\Users\isaqu\AppData\Roaming\Spotify\Spotify.exe")
+        from stark.os_integration import open_with_shell
+
+        alvo = _caminho_spotify()
+        if alvo == "spotify":
+            alvo = "spotify:"
+        open_with_shell(alvo)
         time.sleep(3.5)
         self.controlar_midia("play")
         return "Spotify aberto e reproducao iniciada."

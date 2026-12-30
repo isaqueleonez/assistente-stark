@@ -9,6 +9,7 @@
 #define MyAppExeName "Stark.exe"
 
 [Setup]
+PrivilegesRequired=lowest
 ; Se quiser sobrescrever exatamente a v1.0.0, troque este GUID pelo mesmo AppId do packaging\stark.iss antigo
 AppId={{8F4E2A91-6C3D-4B7E-9A12-5D8C3F0E7B21}
 AppName={#MyAppName}

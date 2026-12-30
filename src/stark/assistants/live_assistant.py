@@ -1491,11 +1491,9 @@ class LiveAssistant:
 
     def _briefing_log(self, msg: str) -> None:
         try:
-            base = (
-                Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming")) / "Stark"
-                if os.name == "nt"
-                else Path.home() / ".stark"
-            )
+            from stark.os_integration.base import pasta_dados_padrao
+
+            base = pasta_dados_padrao()
             base.mkdir(parents=True, exist_ok=True)
             arq = base / "briefing_sync.log"
             with arq.open("a", encoding="utf-8") as f:

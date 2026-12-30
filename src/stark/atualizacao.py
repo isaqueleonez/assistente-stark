@@ -85,12 +85,14 @@ class Atualizacao:
     versao: str  # sem o "v" da tag, ex.: "0.11.0"
     url_instalador: str
     url_sha256: str
-    plataforma: str = "win32"  # "win32" ou "linux"
+    plataforma: str = "win32"  # "win32", "linux" ou "darwin"
 
     @property
     def nome_instalador(self) -> str:
         if self.plataforma.startswith("linux"):
             return f"Stark-Linux-{self.versao}.tar.gz"
+        if self.plataforma == "darwin":
+            return f"Stark-macOS-{self.versao}.dmg"
         return f"Stark-Setup-{self.versao}.exe"
 
 
@@ -177,14 +179,18 @@ def analisar_release(
     if plataforma is not None:
         plat = plataforma
     else:
-        from stark.os_integration import windows as _sistema
+        from stark.os_integration.base import plataforma_atual
 
-        plat = "linux" if _sistema.IS_LINUX else "win32"
-    nome_instalador = (
-        f"Stark-Linux-{texto_versao}.tar.gz"
-        if plat.startswith("linux")
-        else f"Stark-Setup-{texto_versao}.exe"
-    )
+        plat = plataforma_atual()
+    if plat.startswith("linux"):
+        plat_norm = "linux"
+        nome_instalador = f"Stark-Linux-{texto_versao}.tar.gz"
+    elif plat == "darwin":
+        plat_norm = "darwin"
+        nome_instalador = f"Stark-macOS-{texto_versao}.dmg"
+    else:
+        plat_norm = "win32"
+        nome_instalador = f"Stark-Setup-{texto_versao}.exe"
     nome_sha = f"{nome_instalador}.sha256.txt"
     assets = dados.get("assets")
     if not isinstance(assets, list):
@@ -203,7 +209,7 @@ def analisar_release(
         versao=texto_versao,
         url_instalador=urls[nome_instalador],
         url_sha256=urls[nome_sha],
-        plataforma="linux" if plat.startswith("linux") else "win32",
+        plataforma=plat_norm,
     )
 
 
@@ -495,7 +501,10 @@ def _executar_instalador(
     if sys.platform.startswith("linux"):
         _lancar_ajudante_linux(caminho, caminho_log or caminho_log_atualizacao(), pids=pids)
         return
-    raise NotImplementedError("atualizacao automatica so no Windows e no Linux")
+    if sys.platform == "darwin":
+        subprocess.Popen(["open", str(caminho)], start_new_session=True)
+        return
+    raise NotImplementedError("atualizacao automatica nao suportada neste sistema")
 
 
 def baixar_e_instalar(

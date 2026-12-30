@@ -107,10 +107,9 @@ if os.name == "nt":
 
 
 def caminho_config() -> Path:
-    if os.name == "nt":
-        base = Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming"))
-        return base / "Stark" / "musica_preferida.json"
-    return Path.home() / ".stark" / "musica_preferida.json"
+    from stark.os_integration.base import pasta_dados_padrao
+
+    return pasta_dados_padrao() / "musica_preferida.json"
 
 
 def _log(msg: str) -> None:
@@ -701,6 +700,9 @@ def _clicar_ponto_seguro(hwnd: int, px: int, py: int, pids: set[int]) -> bool:
 
 
 def _executar_ps_skip_yt(hwnd: int, max_wait_s: float, no_ad_wait_s: float) -> tuple[str, list[str]]:
+    if os.name != "nt":
+        return "NO_PS", []
+
     import base64
 
     ps = shutil.which("powershell") or r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
@@ -855,10 +857,11 @@ def _ler_comando_registro_spotify() -> str | None:
 
 def _pids_spotify() -> set[int]:
     pids: set[int] = set()
+    alvos = {"spotify.exe"} if os.name == "nt" else {"spotify"}
     try:
         import psutil
         for proc in psutil.process_iter(["pid", "name"]):
-            if (proc.info.get("name") or "").lower() == "spotify.exe":
+            if (proc.info.get("name") or "").lower() in alvos:
                 pids.add(int(proc.info["pid"]))
     except Exception:
         pass
@@ -1326,6 +1329,8 @@ def _detectar_botao_play_verde(raw: bytes, w: int, h: int) -> dict[str, Any] | N
 
 
 def _hwnd_no_ponto_eh_spotify(px: int, py: int, hwnd_alvo: int, pids: set[int]) -> bool:
+    if os.name != "nt":
+        return False
     try:
         import win32process
         h_pt = _user32.WindowFromPoint(wt.POINT(int(px), int(py)))

@@ -1,6 +1,7 @@
 """Skill modular: captura de áudio do PC via WASAPI Loopback + transcrição local."""
 
 from __future__ import annotations
+import sys
 
 import os
 import threading
@@ -162,8 +163,90 @@ def _obter_modelo(modelo: str):
         return _MODELOS_CACHE[modelo]
 
 
+def _gravar_loopback_linux(duracao: float) -> Path:
+    import select
+    import shutil
+    import subprocess
+    import tempfile
+    import wave
+
+    if not shutil.which("parec") or not shutil.which("pactl"):
+        raise RuntimeError(
+            "Para ouvir o audio do PC no Linux, instale pipewire-pulse/pulseaudio-utils (pactl e parec)."
+        )
+
+    fonte = ""
+    r_sink = subprocess.run(
+        ["pactl", "get-default-sink"], capture_output=True, text=True, check=False, timeout=3
+    )
+    sink = r_sink.stdout.strip()
+    if r_sink.returncode == 0 and sink:
+        fonte = f"{sink}.monitor"
+    else:
+        r_list = subprocess.run(
+            ["pactl", "list", "short", "sources"],
+            capture_output=True, text=True, check=False, timeout=3,
+        )
+        for linha in r_list.stdout.splitlines():
+            partes = linha.split()
+            if len(partes) >= 2 and ".monitor" in partes[1]:
+                fonte = partes[1]
+                break
+    if not fonte:
+        raise RuntimeError("Nenhuma fonte monitor de audio encontrada no PipeWire/PulseAudio.")
+
+    proc = subprocess.Popen(
+        ["parec", f"--device={fonte}", "--format=s16le", "--rate=16000", "--channels=1"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        alvo_bytes = int(duracao * 32000)
+        partes_audio: list[bytes] = []
+        lido = 0
+        limite = time.monotonic() + duracao + 2.0
+        assert proc.stdout is not None
+        while lido < alvo_bytes and time.monotonic() < limite:
+            restante = max(0.05, limite - time.monotonic())
+            pronto, _, _ = select.select([proc.stdout], [], [], restante)
+            if not pronto:
+                break
+            bloco = proc.stdout.read1(min(8192, alvo_bytes - lido))
+            if not bloco:
+                break
+            partes_audio.append(bloco)
+            lido += len(bloco)
+        raw = b"".join(partes_audio)
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=2.0)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+    if not raw:
+        raise RuntimeError(f"O monitor de audio '{fonte}' nao entregou dados.")
+
+    fd, nome_tmp = tempfile.mkstemp(prefix="stark_loopback_", suffix=".wav")
+    os.close(fd)
+    with wave.open(nome_tmp, "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(16000)
+        wf.writeframes(raw)
+    return Path(nome_tmp)
+
+
 def gravar_loopback(segundos: int = 8) -> Path:
-    """Grava o áudio de sa?da do Windows (WASAPI loopback) sem travar em sil?ncio."""
+    """Grava o áudio de saída do sistema (WASAPI no Windows; monitor PipeWire/PulseAudio no Linux)."""
+    duracao_req = float(max(2, min(30, int(segundos))))
+    if sys.platform.startswith("linux"):
+        return _gravar_loopback_linux(duracao_req)
+    if sys.platform == "darwin":
+        raise RuntimeError(
+            "Ouvir audio do sistema no macOS exige driver virtual de loopback (ex.: BlackHole)."
+        )
+
     import pyaudiowpatch as pyaudio
 
     global _ULTIMO_DISPOSITIVO

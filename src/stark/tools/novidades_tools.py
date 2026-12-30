@@ -614,11 +614,9 @@ class NovidadesTools:
         from pathlib import Path as _Path
 
         if not _os.environ.get("PYTEST_CURRENT_TEST"):
-            arq_n = (
-                _Path(_os.environ.get("APPDATA") or (_Path.home() / "AppData" / "Roaming")) / "Stark" / "noticias_atuais.json"
-                if _os.name == "nt"
-                else _Path.home() / ".stark" / "noticias_atuais.json"
-            )
+            from stark.os_integration.base import pasta_dados_padrao as _pasta_dados_padrao
+
+            arq_n = _pasta_dados_padrao() / "noticias_atuais.json"
             if arq_n.is_file():
                 try:
                     dados_n = _json.loads(arq_n.read_text(encoding="utf-8-sig"))
@@ -740,14 +738,23 @@ class NovidadesTools:
         ja_aberta = janela is not None
 
         if not ja_aberta:
-            exe_appdata = Path(os.path.expandvars(r"%APPDATA%\Spotify\Spotify.exe"))
+            from stark.os_integration import open_with_shell
+
             exe_path = shutil.which("spotify")
-            if exe_appdata.is_file():
-                windows.open_with_shell(str(exe_appdata))
+            if sys.platform == "win32":
+                exe_appdata = Path(os.path.expandvars(r"%APPDATA%\Spotify\Spotify.exe"))
+                if exe_appdata.is_file():
+                    open_with_shell(str(exe_appdata))
+                elif exe_path:
+                    open_with_shell(exe_path)
+                else:
+                    open_with_shell(f"spotify:search:{quote(busca)}" if busca else "spotify:")
+            elif sys.platform == "darwin" and Path("/Applications/Spotify.app").exists():
+                open_with_shell("/Applications/Spotify.app")
             elif exe_path:
-                windows.open_with_shell(exe_path)
+                open_with_shell(exe_path)
             else:
-                windows.open_with_shell(f"spotify:search:{quote(busca)}" if busca else "spotify:")
+                open_with_shell(f"spotify:search:{quote(busca)}" if busca else "spotify:")
 
             limite = time.monotonic() + 12.0
             while time.monotonic() < limite:

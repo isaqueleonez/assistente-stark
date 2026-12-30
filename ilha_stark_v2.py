@@ -7,7 +7,18 @@ import sys
 from pathlib import Path
 from dotenv import load_dotenv
 
-PASTA_DADOS_STARK = Path(os.environ.get("APPDATA", Path.home())) / "Stark"
+def _pasta_dados_sistema() -> Path:
+    """Pasta padrao de dados alinhada com stark.os_integration.base."""
+    if sys.platform == "win32":
+        appdata = os.environ.get("APPDATA", "").strip()
+        return (Path(appdata) if appdata else Path.home() / "AppData" / "Roaming") / "Stark"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "Stark"
+    xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
+    return (Path(xdg) if xdg else Path.home() / ".config") / "stark"
+
+
+PASTA_DADOS_STARK = _pasta_dados_sistema()
 PASTA_DADOS_STARK.mkdir(parents=True, exist_ok=True)
 
 ARQUIVO_ENV = PASTA_DADOS_STARK / ".env"
@@ -97,7 +108,7 @@ def obter_pasta_base():
 def obter_pasta_dados():
     """Retorna uma pasta gravável pelo usuário mesmo quando instalado em Program Files."""
     if getattr(sys, "frozen", False):
-        pasta = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Stark")
+        pasta = str(PASTA_DADOS_STARK)
         os.makedirs(pasta, exist_ok=True)
         return pasta
     return os.path.dirname(os.path.abspath(__file__))
@@ -155,7 +166,14 @@ def _buscar_release_mais_recente(repo_github: str, versao_atual: str = "0.0.0"):
             url_download = url_pagina
             for asset in dados.get("assets", []):
                 nome = str(asset.get("name", "")).lower()
-                if nome == "instalar_stark.exe" or nome.endswith(".exe"):
+                combina = (
+                    (nome == "instalar_stark.exe" or nome.endswith(".exe"))
+                    if sys.platform == "win32"
+                    else (nome.endswith(".dmg") or (nome.endswith(".zip") and "mac" in nome))
+                    if sys.platform == "darwin"
+                    else (nome.endswith(".appimage") or (nome.endswith(".tar.gz") and "linux" in nome))
+                )
+                if combina:
                     cand = str(asset.get("browser_download_url", url_pagina))
                     if cand.startswith(f"https://github.com/{repo_github}/"):
                         url_download = cand
@@ -184,7 +202,13 @@ def _buscar_release_mais_recente(repo_github: str, versao_atual: str = "0.0.0"):
         if m:
             tag = _up.unquote(m.group(1)).strip()
             url_pagina = f"https://github.com/{repo_github}/releases/tag/{tag}"
-            url_exe = f"https://github.com/{repo_github}/releases/download/{tag}/Instalar_Stark.exe"
+            _ver_sem_v = tag.lstrip("vV")
+            if sys.platform == "win32":
+                url_exe = f"https://github.com/{repo_github}/releases/download/{tag}/Instalar_Stark.exe"
+            elif sys.platform == "darwin":
+                url_exe = f"https://github.com/{repo_github}/releases/download/{tag}/Stark-macOS-{_ver_sem_v}.dmg"
+            else:
+                url_exe = f"https://github.com/{repo_github}/releases/download/{tag}/Stark-Linux-{_ver_sem_v}.tar.gz"
             url_download = url_pagina
             try:
                 rh = _req.head(url_exe, headers={"User-Agent": ua}, allow_redirects=True, timeout=8)
@@ -243,8 +267,33 @@ VK_MEDIA_PLAY_PAUSE = 0xB3
 
 
 def enviar_tecla_midia(vk_code):
-    ctypes.windll.user32.keybd_event(vk_code, 0, 0, 0)
-    ctypes.windll.user32.keybd_event(vk_code, 0, 2, 0)
+    if sys.platform == "win32":
+        ctypes.windll.user32.keybd_event(vk_code, 0, 0, 0)
+        ctypes.windll.user32.keybd_event(vk_code, 0, 2, 0)
+        return
+    mapa = {
+        VK_MEDIA_PLAY_PAUSE: "play-pause",
+        VK_MEDIA_NEXT_TRACK: "next",
+        VK_MEDIA_PREV_TRACK: "previous",
+    }
+    acao = mapa.get(vk_code)
+    if not acao:
+        return
+    if sys.platform == "darwin":
+        try:
+            from stark.os_integration import macos
+
+            macos.comando_midia(acao)
+        except Exception:
+            pass
+    elif sys.platform.startswith("linux") and shutil.which("playerctl"):
+        import subprocess
+
+        subprocess.Popen(
+            ["playerctl", acao],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
 
 
 # ==========================================================
@@ -2449,10 +2498,7 @@ class CardNoticias(QWidget):
 
     @staticmethod
     def _caminho_cache_noticias() -> Path:
-        if os.name == "nt":
-            base = Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming"))
-            return base / "Stark" / "noticias_atuais.json"
-        return Path.home() / ".stark" / "noticias_atuais.json"
+        return PASTA_DADOS_STARK / "noticias_atuais.json"
 
     def _salvar_cache_disco(self):
         try:
@@ -3029,7 +3075,29 @@ class CardMeuPC(QWidget):
 
     def _abrir_gerenciador(self):
         try:
-            os.startfile("taskmgr.exe")
+            if sys.platform == "win32":
+                os.startfile("taskmgr.exe")
+            elif sys.platform == "darwin":
+                import subprocess
+
+                subprocess.Popen(["open", "-a", "Activity Monitor"])
+            else:
+                import subprocess
+
+                for cmd in (
+                    ["plasma-systemmonitor"],
+                    ["ksysguard"],
+                    ["gnome-system-monitor"],
+                    ["xfce4-taskmanager"],
+                    ["btop"],
+                    ["htop"],
+                ):
+                    if shutil.which(cmd[0]):
+                        subprocess.Popen(cmd, start_new_session=True)
+                        return
+                raise FileNotFoundError(
+                    "Nenhum monitor de sistema encontrado (instale plasma-systemmonitor ou htop)."
+                )
         except Exception as e:
             QMessageBox.warning(self, "Erro", f"Não foi possível abrir o Gerenciador de Tarefas:\n{e}")
 
@@ -4813,12 +4881,7 @@ class CardPainel(QWidget):
 
 # Helpers compartilhados entre botao do painel e menu de contexto (ouvir PC ao vivo)
 def _caminho_estado_ouvir_pc():
-    import os as _os
-    from pathlib import Path as _Path
-    if _os.name == "nt":
-        base = _Path(_os.environ.get("APPDATA") or (_Path.home() / "AppData" / "Roaming"))
-        return base / "Stark" / "ouvir_pc_ao_vivo.json"
-    return _Path.home() / ".stark" / "ouvir_pc_ao_vivo.json"
+    return PASTA_DADOS_STARK / "ouvir_pc_ao_vivo.json"
 
 
 def _ler_estado_ouvir_pc_ao_vivo():
@@ -8344,11 +8407,7 @@ class IlhaStarkV2(QWidget):
         self._largura_menu = 680
         self._altura_menu_corpo = 260
 
-        _pasta_holo = (
-            Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming")) / "Stark"
-            if os.name == "nt"
-            else Path.home() / ".stark"
-        )
+        _pasta_holo = PASTA_DADOS_STARK
         self._estado_arquivo = _pasta_holo / "estado_holo.json"
         self._ultimo_stat_holo = (0, -1)
         self._ultimo_ts_leitura_holo = 0.0

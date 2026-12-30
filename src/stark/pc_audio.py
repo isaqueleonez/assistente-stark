@@ -23,10 +23,9 @@ RETRY_OPEN_S = 3.0
 
 def caminho_estado() -> Path:
     """Ficheiro JSON partilhado entre o modo voz e a ilha grafica."""
-    if os.name == "nt":
-        base = Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming"))
-        return base / "Stark" / "ouvir_pc_ao_vivo.json"
-    return Path.home() / ".stark" / "ouvir_pc_ao_vivo.json"
+    from stark.os_integration.base import pasta_dados_padrao
+
+    return pasta_dados_padrao() / "ouvir_pc_ao_vivo.json"
 
 
 def normalizar_volume(volume: Any) -> float:
@@ -245,6 +244,10 @@ class PcLoopbackManager:
                 self._fechar_sem_lock()
 
             if agora < self._proxima_tentativa:
+                return False
+
+            if os.name != "nt":
+                self._proxima_tentativa = agora + 3600.0
                 return False
 
             try:

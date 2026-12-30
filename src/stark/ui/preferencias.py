@@ -110,13 +110,9 @@ NOME_MAX = 40
 
 def caminho_preferencias() -> Path:
     """Devolve o caminho do arquivo de preferencias conforme o sistema operacional."""
-    if sys.platform == "win32":
-        appdata = os.getenv("APPDATA", "").strip()
-        base = Path(appdata) if appdata else Path.home() / "AppData" / "Roaming"
-        return base / "Stark" / ARQUIVO
-    xdg = os.getenv("XDG_CONFIG_HOME", "").strip()
-    base = Path(xdg) if xdg else Path.home() / ".config"
-    return base / "stark" / ARQUIVO
+    from stark.os_integration.base import pasta_dados_padrao
+
+    return pasta_dados_padrao() / ARQUIVO
 
 
 def visual_valido(id_visual: object) -> bool:

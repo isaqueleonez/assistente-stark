@@ -2,10 +2,20 @@ from __future__ import annotations
 
 import shutil
 import urllib.request
+import sys
 import zipfile
 from pathlib import Path
 
-PASTA_BASE = Path.home() / "AppData" / "Local" / "Programs" / "Stark"
+
+def _pasta_base_padrao() -> Path:
+    if sys.platform == "win32":
+        return Path.home() / "AppData" / "Local" / "Programs" / "Stark"
+    from stark.os_integration.base import pasta_dados_padrao
+
+    return pasta_dados_padrao() / "app"
+
+
+PASTA_BASE = _pasta_base_padrao()
 PASTA_PENDING = PASTA_BASE / "_update_pending"
 
 

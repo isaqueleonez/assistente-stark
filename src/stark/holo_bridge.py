@@ -9,7 +9,18 @@ import time
 from pathlib import Path
 from typing import Any
 
-PASTA_DADOS = Path(os.environ.get("APPDATA", Path.home())) / "Stark"
+def _obter_pasta_dados() -> Path:
+    try:
+        from stark.armazenamento import pasta_usuario
+
+        return pasta_usuario()
+    except Exception:  # noqa: BLE001
+        from stark.os_integration.base import pasta_dados_padrao
+
+        return pasta_dados_padrao()
+
+
+PASTA_DADOS = _obter_pasta_dados()
 ARQUIVO_ESTADO = PASTA_DADOS / "estado_holo.json"
 
 _LOCK = threading.Lock()

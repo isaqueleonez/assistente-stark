@@ -134,8 +134,8 @@ class Bandeja:
     def _criar(self) -> Any:
         if self._fabrica is not None:
             return self._fabrica(self)
-        if sys.platform != "win32" and not sys.platform.startswith("linux"):
-            raise RuntimeError("bandeja so no Windows e no Linux")
+        if sys.platform not in ("win32", "darwin") and not sys.platform.startswith("linux"):
+            raise RuntimeError("bandeja so no Windows, Linux e macOS")
         import pystray
 
         menu = pystray.Menu(

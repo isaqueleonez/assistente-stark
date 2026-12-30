@@ -80,6 +80,62 @@ def _registro_padrao() -> Registro | None:
     return _RegistroWindows() if sys.platform == "win32" else None
 
 
+# --------------------------------------------------------------------- macOS
+def caminho_autostart_macos() -> Path:
+    """``~/Library/LaunchAgents/com.stark.assistant.plist``."""
+    return Path.home() / "Library" / "LaunchAgents" / "com.stark.assistant.plist"
+
+
+def conteudo_autostart_macos(args: list[str]) -> str:
+    """Arquivo LaunchAgent .plist de autostart (puro, para testes)."""
+    from xml.sax.saxutils import escape
+
+    itens = "\n".join(f"        <string>{escape(a)}</string>" for a in args)
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+        '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+        '<plist version="1.0">\n'
+        "<dict>\n"
+        "    <key>Label</key>\n"
+        "    <string>com.stark.assistant</string>\n"
+        "    <key>ProgramArguments</key>\n"
+        "    <array>\n"
+        f"{itens}\n"
+        "    </array>\n"
+        "    <key>RunAtLoad</key>\n"
+        "    <true/>\n"
+        "</dict>\n"
+        "</plist>\n"
+    )
+
+
+def _ligado_macos() -> bool:
+    return caminho_autostart_macos().is_file()
+
+
+def _definir_macos(ligar: bool, *, comando: str | None = None) -> bool:
+    import shlex
+
+    arq = caminho_autostart_macos()
+    try:
+        if not ligar:
+            arq.unlink(missing_ok=True)
+            return True
+        if comando:
+            args = shlex.split(comando)
+        elif getattr(sys, "frozen", False):
+            args = [sys.executable, "--bandeja"]
+        else:
+            args = [sys.executable, "-m", "stark", "--bandeja"]
+        arq.parent.mkdir(parents=True, exist_ok=True)
+        arq.write_text(conteudo_autostart_macos(args), encoding="utf-8")
+        return True
+    except OSError:
+        logger.warning("nao consegui atualizar o LaunchAgent do macOS", exc_info=True)
+        return False
+
+
 # --------------------------------------------------------------------- Linux
 def caminho_autostart_linux() -> Path:
     """``~/.config/autostart/stark.desktop`` (respeita ``XDG_CONFIG_HOME``)."""
@@ -153,6 +209,8 @@ def ligado(registro: Registro | None = None) -> bool:
     """True se o Stark esta na inicializacao do sistema."""
     if registro is None and sys.platform.startswith("linux"):
         return _ligado_linux()
+    if registro is None and sys.platform == "darwin":
+        return _ligado_macos()
     reg = registro if registro is not None else _registro_padrao()
     if reg is None:
         return False
@@ -175,6 +233,11 @@ def definir(
         if ok_linux:
             logger.info("iniciar com o Linux: %s", "ligado" if ligar else "desligado")
         return ok_linux
+    if registro is None and sys.platform == "darwin":
+        ok_mac = _definir_macos(ligar, comando=comando)
+        if ok_mac:
+            logger.info("iniciar com o macOS: %s", "ligado" if ligar else "desligado")
+        return ok_mac
     reg = registro if registro is not None else _registro_padrao()
     if reg is None:
         if ligar:
@@ -195,5 +258,5 @@ def definir(
 
 
 def disponivel() -> bool:
-    """True onde da para iniciar com o sistema (Windows e Linux)."""
-    return sys.platform == "win32" or sys.platform.startswith("linux")
+    """True onde da para iniciar com o sistema (Windows, Linux e macOS)."""
+    return sys.platform in ("win32", "darwin") or sys.platform.startswith("linux")

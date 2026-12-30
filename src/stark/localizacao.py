@@ -31,11 +31,14 @@ _LOCK = threading.Lock()
 
 
 def _pasta_dados() -> Path:
-    if os.name == "nt":
-        base = os.getenv("APPDATA", "").strip()
-        if base:
-            return Path(base) / "Stark"
-    return Path.home() / ".stark"
+    try:
+        from stark.armazenamento import pasta_usuario
+
+        return Path(pasta_usuario())
+    except Exception:  # noqa: BLE001
+        from stark.os_integration.base import pasta_dados_padrao
+
+        return pasta_dados_padrao()
 
 
 def _arquivo_estado() -> Path:

@@ -500,14 +500,23 @@ class RoteadorLocal:
 
             uri = f"spotify:search:{quote(termo)}"
             try:
-                os.startfile(uri)  # type: ignore[attr-defined]
+                if os.name == "nt":
+                    os.startfile(uri)  # type: ignore[attr-defined]
+                else:
+                    from stark.os_integration import open_with_shell
+
+                    open_with_shell(uri)
                 msg = f"Abri a busca '{termo}' no Spotify, senhor."
                 self._emitir_tool("tocar_spotify", True)
                 _log_acao("tocar_spotify", termo, msg, status="ok")
                 return msg
             except Exception:  # noqa: BLE001
-                exe = Path(os.path.expandvars(r"%APPDATA%\Spotify\Spotify.exe"))
-                if exe.is_file():
+                exe = (
+                    Path(os.path.expandvars(r"%APPDATA%\Spotify\Spotify.exe"))
+                    if os.name == "nt"
+                    else None
+                )
+                if exe and exe.is_file():
                     subprocess.Popen([str(exe), f"--protocol-uri={uri}"])
                     msg = f"Abri a busca '{termo}' no Spotify, senhor."
                     self._emitir_tool("tocar_spotify", True)
@@ -538,13 +547,39 @@ class RoteadorLocal:
             _log_acao("tocar_spotify", None, msg, status="denied")
             return msg
 
-        exe = Path(os.path.expandvars(r"%APPDATA%\Spotify\Spotify.exe"))
-        if exe.is_file():
-            os.startfile(str(exe))  # type: ignore[attr-defined]
-            time.sleep(3.0)
-            if os.name == "nt":
+        import shutil
+        import sys
+
+        if sys.platform == "win32":
+            exe = Path(os.path.expandvars(r"%APPDATA%\Spotify\Spotify.exe"))
+            if exe.is_file():
+                os.startfile(str(exe))  # type: ignore[attr-defined]
+                time.sleep(3.0)
                 ctypes.windll.user32.keybd_event(0xB3, 0, 0, 0)
                 ctypes.windll.user32.keybd_event(0xB3, 0, 2, 0)
+                msg = "Spotify aberto e comando play enviado, senhor."
+                self._emitir_tool("tocar_spotify", True)
+                _log_acao("tocar_spotify", None, msg, status="ok")
+                return msg
+        elif sys.platform == "darwin":
+            from stark.os_integration import macos, open_with_shell
+
+            app_mac = Path("/Applications/Spotify.app")
+            open_with_shell(str(app_mac) if app_mac.exists() else "spotify:")
+            time.sleep(3.0)
+            macos.comando_midia("play-pause")
+            msg = "Spotify aberto e comando play enviado, senhor."
+            self._emitir_tool("tocar_spotify", True)
+            _log_acao("tocar_spotify", None, msg, status="ok")
+            return msg
+        else:
+            from stark.os_integration import open_with_shell
+
+            exe_lin = shutil.which("spotify")
+            open_with_shell(exe_lin or "spotify:")
+            time.sleep(3.0)
+            if shutil.which("playerctl"):
+                subprocess.run(["playerctl", "play"], check=False, timeout=3)
             msg = "Spotify aberto e comando play enviado, senhor."
             self._emitir_tool("tocar_spotify", True)
             _log_acao("tocar_spotify", None, msg, status="ok")
