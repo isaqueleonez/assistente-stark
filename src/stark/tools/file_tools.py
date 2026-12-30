@@ -175,6 +175,11 @@ def _limite_resposta(max_chars: int) -> Callable[[_F], _F]:
 
 def _abrir_no_windows(alvo: Path) -> bool:
     """Abre com o programa padrao (Windows/Linux). False = nao abriu."""
+    if sys.platform == "darwin":
+        from stark.os_integration import macos
+
+        macos.open_with_shell(alvo)
+        return True
     if not (windows.IS_WINDOWS or windows.IS_LINUX):
         return False
     windows.open_with_shell(alvo)
@@ -407,9 +412,14 @@ class FileTools:
             ):
                 logger.warning("open_file recusou o tipo: %s", target)
                 return MSG_ABRIR_TIPO
-        if not (windows.IS_WINDOWS or windows.IS_LINUX):
+        if sys.platform == "darwin":
+            from stark.os_integration import macos
+
+            macos.open_with_shell(target)
+        elif windows.IS_WINDOWS or windows.IS_LINUX:
+            windows.open_with_shell(target)
+        else:
             return ONLY_WINDOWS
-        windows.open_with_shell(target)
         logger.info("aberto: %s", target)
         return f"Aberto: {target}"
 

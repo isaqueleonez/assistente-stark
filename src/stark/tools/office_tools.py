@@ -13,6 +13,7 @@ Regras de seguranca:
 """
 
 from __future__ import annotations
+import sys
 
 import logging
 import re
@@ -68,7 +69,12 @@ _CONTROLE = re.compile(r"[\x00-\x08\x0e-\x1b\x1f\x7f]")
 
 def _abrir_no_windows(alvo: str | Path) -> bool:
     """Abre com o programa padrao (so no Windows). False = nao abriu (outro sistema)."""
-    if not windows.IS_WINDOWS:
+    if sys.platform == "darwin":
+        from stark.os_integration import macos
+
+        macos.open_with_shell(alvo)
+        return True
+    if not (windows.IS_WINDOWS or windows.IS_LINUX):
         return False
     windows.open_with_shell(alvo)
     return True

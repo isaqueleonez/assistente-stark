@@ -1,6 +1,7 @@
-﻿"""Itens 7 e 8: Personalidade/humor contextual e memória semântica local no E:."""
+"""Itens 7 e 8: Personalidade/humor contextual e memória semântica local no E:."""
 
 from __future__ import annotations
+import sys
 
 import json
 import math
@@ -9,7 +10,26 @@ import re
 from collections import Counter
 from pathlib import Path
 
-MEM_PATH = Path(os.getenv("STARK_DATA_DIR", r"E:\StarkData")) / "memoria_neural.json"
+def _pasta_dados_stark() -> Path:
+    env = os.getenv("STARK_DATA_DIR", "").strip()
+    if env:
+        return Path(env).expanduser()
+    if os.name == "nt" and Path(r"E:\StarkData").exists():
+        return Path(r"E:\StarkData")
+    try:
+        from stark.os_integration.base import pasta_dados_padrao
+
+        return pasta_dados_padrao() / "StarkData"
+    except Exception:
+        if sys.platform == "darwin":
+            return Path.home() / "Library" / "Application Support" / "Stark" / "StarkData"
+        if os.name == "nt":
+            base = os.getenv("APPDATA", "").strip()
+            return (Path(base) if base else Path.home() / "AppData" / "Roaming") / "Stark" / "StarkData"
+        xdg = os.getenv("XDG_CONFIG_HOME", "").strip()
+        return (Path(xdg) if xdg else Path.home() / ".config") / "stark" / "StarkData"
+
+MEM_PATH = _pasta_dados_stark() / "memoria_neural.json"
 ESTADOS_HUMOR = {
     "foco": "Direto, técnico e objetivo.",
     "amigavel": "Caloroso, bem-humorado e encorajador.",

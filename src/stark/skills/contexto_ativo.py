@@ -1,4 +1,4 @@
-﻿"""Item 16: Contexto ativo do PC (janela atual) para explicar/opinar em tempo real."""
+"""Item 16: Contexto ativo do PC (janela atual) para explicar/opinar em tempo real."""
 
 from __future__ import annotations
 

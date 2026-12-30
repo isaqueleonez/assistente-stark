@@ -101,7 +101,10 @@ def pasta_usuario() -> Path:
     appdata = os.environ.get("APPDATA")
     if os.name == "nt" and appdata:
         return Path(appdata) / "Stark"
-    return Path.home() / ".config" / "stark"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "Stark"
+    xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
+    return (Path(xdg) if xdg else Path.home() / ".config") / "stark"
 
 
 def _chave_valida(valor: str | None) -> str:

@@ -1,4 +1,4 @@
-﻿"""Pacote modular de skills do Stark (v2.0.25+)."""
+"""Pacote modular de skills do Stark (v2.0.25+)."""
 
 from __future__ import annotations
 

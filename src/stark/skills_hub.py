@@ -1,6 +1,7 @@
 """Central de integração das skills modulares e do tema do Stark (v2.0.25+)."""
 
 from __future__ import annotations
+import sys
 
 import json
 import os
@@ -17,7 +18,26 @@ from stark.skills import (
     rotinas_proativas,
 )
 
-DATA_DIR = Path(os.getenv("STARK_DATA_DIR", r"E:\StarkData"))
+def _pasta_dados_stark() -> Path:
+    env = os.getenv("STARK_DATA_DIR", "").strip()
+    if env:
+        return Path(env).expanduser()
+    if os.name == "nt" and Path(r"E:\StarkData").exists():
+        return Path(r"E:\StarkData")
+    try:
+        from stark.os_integration.base import pasta_dados_padrao
+
+        return pasta_dados_padrao() / "StarkData"
+    except Exception:
+        if sys.platform == "darwin":
+            return Path.home() / "Library" / "Application Support" / "Stark" / "StarkData"
+        if os.name == "nt":
+            base = os.getenv("APPDATA", "").strip()
+            return (Path(base) if base else Path.home() / "AppData" / "Roaming") / "Stark" / "StarkData"
+        xdg = os.getenv("XDG_CONFIG_HOME", "").strip()
+        return (Path(xdg) if xdg else Path.home() / ".config") / "stark" / "StarkData"
+
+DATA_DIR = _pasta_dados_stark()
 TEMA_PATH = DATA_DIR / "tema_stark.json"
 
 TEMA_PADRAO: dict[str, Any] = {
@@ -44,7 +64,7 @@ NOMES_SKILLS: dict[str, str] = {
 
 
 def carregar_tema() -> dict[str, Any]:
-    """Lê E:\\StarkData\\tema_stark.json (aceita UTF-8 com ou sem BOM)."""
+    """Lê tema_stark.json em DATA_DIR (aceita UTF-8 com ou sem BOM)."""
     tema = dict(TEMA_PADRAO)
     if TEMA_PATH.exists():
         try:

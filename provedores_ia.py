@@ -1,4 +1,4 @@
-﻿import os
+import os
 import requests
 
 def _carregar_env() -> None:

@@ -1,8 +1,27 @@
-﻿from pathlib import Path
+import os
+from pathlib import Path
 from datetime import datetime
 
-VAULT_LOCAL = Path(r"E:\Cérebro")
-VAULT_PATH = VAULT_LOCAL if VAULT_LOCAL.exists() else Path.home() / "StarkMemorias"
+def _resolver_vault_local() -> Path:
+    env = os.getenv("STARK_OBSIDIAN_VAULT", "").strip()
+    if env:
+        return Path(env).expanduser()
+    home = Path.home()
+    candidatos = [
+        home / "Documents" / "Cérebro",
+        home / "Documentos" / "Cérebro",
+        home / "Cérebro",
+    ]
+    if os.name == "nt":
+        candidatos.insert(0, Path(r"E:\Cérebro"))
+    for pasta in candidatos:
+        if pasta.exists():
+            return pasta
+    return home / "StarkMemorias"
+
+
+VAULT_LOCAL = Path(r"E:\Cérebro") if os.name == "nt" else Path.home() / "Cérebro"
+VAULT_PATH = _resolver_vault_local()
 MEMORIAS_DIR = VAULT_PATH / "Memorias Stark"
 
 

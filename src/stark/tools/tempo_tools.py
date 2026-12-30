@@ -55,6 +55,15 @@ def _apitar_padrao() -> None:
     try:
         import sys
 
+        if sys.platform == "darwin":
+            import subprocess
+
+            subprocess.run(
+                ["osascript", "-e", 'display notification "O tempo acabou, senhor!" with title "Stark" sound name "Glass"'],
+                check=False,
+                timeout=5,
+            )
+            return
         if sys.platform.startswith("linux"):
             import shutil
             import subprocess

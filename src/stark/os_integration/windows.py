@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 IS_WINDOWS: bool = platform.system() == "Windows"
 IS_LINUX: bool = platform.system() == "Linux"
+IS_MACOS: bool = platform.system() == "Darwin"
 
 # Constantes da API Win32.
 _GW_OWNER = 4
@@ -166,6 +167,11 @@ def close_window(hwnd: int) -> None:
 
         linux.close_window(hwnd)
         return
+    if IS_MACOS:
+        from stark.os_integration import macos
+
+        macos.close_window(hwnd)
+        return
     if not IS_WINDOWS:
         raise NotImplementedError("close_window so funciona no Windows e no Linux")
     import ctypes
@@ -187,6 +193,10 @@ def kill_process(image_name: str) -> bool:
         from stark.os_integration import linux
 
         return linux.kill_process(image_name)
+    if IS_MACOS:
+        from stark.os_integration import macos
+
+        return macos.kill_process(image_name)
     if not IS_WINDOWS:
         return False
     result = subprocess.run(["taskkill", "/IM", image_name, "/F"], capture_output=True, check=False)
@@ -212,6 +222,10 @@ def confirm_dialog(title: str, message: str, timeout_s: float | None = None) -> 
         from stark.os_integration import linux
 
         return linux.confirm_dialog(title, message, timeout_s)
+    if IS_MACOS:
+        from stark.os_integration import macos
+
+        return macos.confirm_dialog(title, message, timeout_s)
     if not IS_WINDOWS:
         logger.warning("confirm_dialog chamado fora do Windows/Linux; negando por seguranca")
         return False
@@ -268,6 +282,11 @@ def show_message(title: str, message: str) -> None:
         from stark.os_integration import linux
 
         linux.show_message(title, message)
+        return
+    if IS_MACOS:
+        from stark.os_integration import macos
+
+        macos.show_message(title, message)
         return
     if not IS_WINDOWS:
         return
@@ -385,6 +404,11 @@ def open_with_shell(target: str | Path) -> None:
         from stark.os_integration import linux
 
         linux.open_with_shell(target)
+        return
+    if IS_MACOS:
+        from stark.os_integration import macos
+
+        macos.open_with_shell(target)
         return
     if not IS_WINDOWS:
         raise NotImplementedError("open_with_shell so funciona no Windows e no Linux")

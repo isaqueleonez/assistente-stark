@@ -258,6 +258,14 @@ class StarkBrain:
         if tool == "bloquear_pc":
             if sys.platform == "win32":
                 subprocess.Popen(["rundll32.exe", "user32.dll,LockWorkStation"])
+            elif sys.platform == "darwin":
+                from stark.os_integration import macos as macos_os
+
+                macos_os.bloquear_tela()
+            elif sys.platform.startswith("linux"):
+                from stark.os_integration import linux as linux_os
+
+                linux_os.bloquear_tela()
                 return {"ok": True}
             return {"ok": False, "error": "Bloqueio de PC configurado apenas para Windows."}
         if tool == "open_app_or_url":

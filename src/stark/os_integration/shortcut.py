@@ -58,8 +58,10 @@ def create_desktop_shortcut(project_root: Path, icon: Path | None = None) -> str
     """
     if IS_LINUX:
         return _create_desktop_shortcut_linux(project_root, icon)
+    if sys.platform == "darwin":
+        return _create_desktop_shortcut_macos(project_root, icon)
     if not IS_WINDOWS:
-        return "O atalho na Área de Trabalho só pode ser criado no Windows e no Linux."
+        return "O atalho na Área de Trabalho só pode ser criado no Windows, Linux e macOS."
     env = os.environ | {
         "JARVIS_LNK_NAME": SHORTCUT_NAME,
         "JARVIS_LNK_TARGET": str(gui_python()),
@@ -145,3 +147,37 @@ def _create_desktop_shortcut_linux(project_root: Path, icon: Path | None = None)
         "Já existe um atalho do Stark. Não sobrescrevi. "
         "Se quiser recriar, apague o antigo e rode o comando de novo."
     )
+
+
+def conteudo_command_macos(project_root: Path, python_exe: str | None = None) -> str:
+    """Script executavel .command do macOS para abrir o Stark sem sobrescrever nada."""
+    if getattr(sys, "frozen", False):
+        alvo = shlex.quote(python_exe or sys.executable)
+        linha_exec = f"exec {alvo}"
+    else:
+        alvo = shlex.quote(python_exe or sys.executable)
+        linha_exec = f"exec {alvo} -m stark --modo orb"
+    return (
+        "#!/usr/bin/env bash\n"
+        f"cd {shlex.quote(str(project_root))} || exit 1\n"
+        f"{linha_exec}\n"
+    )
+
+
+def _create_desktop_shortcut_macos(project_root: Path, icon: Path | None = None) -> str:
+    """Cria ~/Desktop/Stark.command no macOS sem sobrescrever atalho existente."""
+    del icon
+    desktop = Path.home() / "Desktop"
+    desktop.mkdir(parents=True, exist_ok=True)
+    destino = desktop / "Stark.command"
+    if destino.exists():
+        return (
+            f"Já existe um atalho em {destino}. Não sobrescrevi. "
+            "Se quiser recriar, apague o antigo e rode o comando de novo."
+        )
+    destino.write_text(conteudo_command_macos(project_root), encoding="utf-8")
+    destino.chmod(
+        stat.S_IRWXU | stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH
+    )
+    logger.info("atalho macOS criado em %s", destino)
+    return f"Atalho criado: {destino}. Dê dois cliques nele para abrir o Stark."

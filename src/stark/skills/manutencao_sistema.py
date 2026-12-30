@@ -1,6 +1,7 @@
-﻿"""Item 4: Checagem de saúde (CPU/RAM/Disco E:) e manutenção segura."""
+"""Item 4: Checagem de saúde (CPU/RAM/Disco E:) e manutenção segura."""
 
 from __future__ import annotations
+import os
 
 import shutil
 import tempfile
@@ -12,7 +13,7 @@ import psutil
 def diagnostico_sistema() -> str:
     cpu = psutil.cpu_percent(interval=0.4)
     ram = psutil.virtual_memory()
-    disco_e = psutil.disk_usage("E:\\") if Path("E:\\").exists() else None
+    disco_e = psutil.disk_usage("E:\\") if os.name == "nt" and Path("E:\\").exists() else None
     pesados = sorted(
         ((p.info["memory_percent"] or 0.0, p.info["name"] or "?") for p in psutil.process_iter(["name", "memory_percent"])),
         reverse=True,

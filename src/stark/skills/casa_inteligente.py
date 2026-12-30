@@ -1,13 +1,33 @@
-﻿"""Itens 3 e 10: Controle de dispositivos inteligentes (Alexa / Home Assistant / Webhooks)."""
+"""Itens 3 e 10: Controle de dispositivos inteligentes (Alexa / Home Assistant / Webhooks)."""
 
 from __future__ import annotations
+import sys
 
 import json
 import os
 import urllib.request
 from pathlib import Path
 
-CONFIG_PATH = Path(os.getenv("STARK_DATA_DIR", r"E:\StarkData")) / "dispositivos.json"
+def _pasta_dados_stark() -> Path:
+    env = os.getenv("STARK_DATA_DIR", "").strip()
+    if env:
+        return Path(env).expanduser()
+    if os.name == "nt" and Path(r"E:\StarkData").exists():
+        return Path(r"E:\StarkData")
+    try:
+        from stark.os_integration.base import pasta_dados_padrao
+
+        return pasta_dados_padrao() / "StarkData"
+    except Exception:
+        if sys.platform == "darwin":
+            return Path.home() / "Library" / "Application Support" / "Stark" / "StarkData"
+        if os.name == "nt":
+            base = os.getenv("APPDATA", "").strip()
+            return (Path(base) if base else Path.home() / "AppData" / "Roaming") / "Stark" / "StarkData"
+        xdg = os.getenv("XDG_CONFIG_HOME", "").strip()
+        return (Path(xdg) if xdg else Path.home() / ".config") / "stark" / "StarkData"
+
+CONFIG_PATH = _pasta_dados_stark() / "dispositivos.json"
 
 
 def listar_dispositivos() -> dict[str, str]:

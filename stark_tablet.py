@@ -1,4 +1,4 @@
-﻿"""Servidor Web leve para falar com o Stark pelo microfone/alto-falante do tablet."""
+"""Servidor Web leve para falar com o Stark pelo microfone/alto-falante do tablet."""
 
 from __future__ import annotations
 

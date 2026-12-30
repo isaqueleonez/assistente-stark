@@ -37,6 +37,8 @@ def _normalizar(texto: object) -> str:
 def _cameras_padrao() -> list[str]:
     import sys
 
+    if sys.platform == "darwin":
+        return []
     if sys.platform.startswith("linux"):
         from stark.camera import listar_cameras_linux
 

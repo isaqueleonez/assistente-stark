@@ -192,24 +192,47 @@ def url_segura(url: object) -> bool:
 
 
 def _abrir_url(url: str) -> bool:
-    """Abre no navegador padrao; no Windows, se o webbrowser falhar, tenta o shell."""
+    """Abre no navegador padrao; se falhar, tenta o shell do sistema (Windows/Linux/macOS)."""
     if not url_segura(url):
         logger.warning("url fora da lista recusada")
         return False
     if webbrowser.open(url, new=2):
         return True
-    if sys.platform == "win32":
-        os.startfile(url)  # type: ignore[attr-defined]  # noqa: S606 - so https da lista
+    try:
+        if sys.platform == "win32":
+            os.startfile(url)  # type: ignore[attr-defined]  # noqa: S606 - so https da lista
+            return True
+        if sys.platform == "darwin":
+            from stark.os_integration import macos
+
+            macos.open_with_shell(url)
+            return True
+        from stark.os_integration import linux
+
+        linux.open_with_shell(url)
         return True
+    except Exception:  # noqa: BLE001
+        logger.warning("falha ao abrir url via shell do sistema", exc_info=True)
     return False
 
 
 def _abrir_pasta(pasta: Path) -> bool:
     pasta.mkdir(parents=True, exist_ok=True)
-    if sys.platform == "win32":
-        os.startfile(str(pasta))  # type: ignore[attr-defined]  # noqa: S606 - so pastas nossas
+    try:
+        if sys.platform == "win32":
+            os.startfile(str(pasta))  # type: ignore[attr-defined]  # noqa: S606 - so pastas nossas
+            return True
+        if sys.platform == "darwin":
+            from stark.os_integration import macos
+
+            macos.open_with_shell(pasta)
+            return True
+        from stark.os_integration import linux
+
+        linux.open_with_shell(pasta)
         return True
-    return bool(webbrowser.open(pasta.resolve().as_uri()))
+    except Exception:  # noqa: BLE001
+        return bool(webbrowser.open(pasta.resolve().as_uri()))
 
 
 def _texto(valor: object) -> str:

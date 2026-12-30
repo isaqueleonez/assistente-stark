@@ -1004,8 +1004,14 @@ class DiversaoTools:
             if linux_os.bloquear_tela():
                 return "Tela bloqueada, senhor."
             return "Senhor, não consegui bloquear a tela neste Linux agora."
+        if sys.platform == "darwin":
+            from stark.os_integration import macos as macos_os
+
+            if macos_os.bloquear_tela():
+                return "Tela bloqueada, senhor."
+            return "Não consegui bloquear a tela no macOS, senhor."
         if sys.platform != "win32":
-            return "Bloquear a tela só funciona no Windows e no Linux, senhor."
+            return "Bloquear a tela só funciona no Windows, Linux e macOS, senhor."
         try:
             import ctypes
 
