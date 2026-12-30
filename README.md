@@ -250,8 +250,35 @@ Na aba **Permissões**, você define exatamente o que o assistente pode fazer. *
 **Sempre bloqueado (sem opção de liberar):** arquivos de credenciais (`.env`, chaves SSH/certificados), diretórios críticos do sistema operacional, raiz dos discos, pasta de instalação e configuração do próprio Stark, terminais/shells administrativos, editores de registro e compartilhamentos de rede.
 
 > **Aviso sobre permissões liberadas por padrão:** exclusão (para a Lixeira com confirmação manual), preparo de rascunhos de e-mail e acesso a outros discos já vêm ativos no primeiro uso. Se preferir um modo mais restrito, desligue os itens desejados na aba **Permissões**.
->
-> **Permissões do sistema operacional:** além do Stark, confirme as permissões nativas do seu sistema — no **Windows**, ative **Configurações → Privacidade e segurança → Microfone** (incluindo *apps da área de trabalho*); no **macOS**, autorize **Microfone**, **Acessibilidade** e **Gravação de Tela** em *Ajustes do Sistema → Privacidade e Segurança*; no **Linux**, garanta o áudio via PortAudio (`libportaudio2`) com PipeWire ou PulseAudio.
+
+### Como liberar as permissões manualmente
+
+As permissões **internas do Stark** já vêm liberadas na primeira abertura, mas as permissões do **sistema operacional** precisam ser ativadas manualmente por você:
+
+#### Windows (10 e 11)
+1. **Liberar o microfone:** abra **Configurações → Privacidade e segurança → Microfone** (ou pressione `Win + R` e execute `ms-settings:privacy-microphone`).
+2. Ative **Acesso ao microfone**, **Permitir que os aplicativos acessem o microfone** e **Permitir que aplicativos da área de trabalho acessem o microfone**.
+3. **Escolher o microfone certo:** em **Configurações → Sistema → Som → Entrada**, selecione seu microfone principal e evite o perfil *Hands-Free* de fones Bluetooth (pode causar ruído ou falha de captura). Se a voz sair baixa, aumente o volume/ganho em **Propriedades** do microfone.
+4. *(Opcional — apps como Administrador):* por segurança do Windows (UAC), um Stark comum não controla janelas abertas como Administrador. Só rode como Admin se realmente precisar controlar esse tipo de janela.
+
+#### Linux (BigLinux, Ubuntu, Debian e derivados)
+1. **Áudio e microfone:** garanta o **PortAudio** instalado junto com **PipeWire** ou **PulseAudio** e confira se o microfone não está mutado nas configurações de som (ou no `pavucontrol`).
+   - **Debian / Ubuntu / Linux Mint:** `sudo apt install libportaudio2 xdotool` *(adicione `portaudio19-dev` se for compilar o `PyAudio` pelo `pip`)*.
+   - **BigLinux / Arch / Manjaro:** `sudo pacman -S portaudio xdotool`
+2. **Controle de janelas, teclado e mouse:** o `xdotool` precisa de sessão **X11**. No **Wayland**, o compositor bloqueia o controle entre janelas por padrão.
+   - Para verificar sua sessão no terminal, rode `echo $XDG_SESSION_TYPE` (deve exibir `x11`). Se aparecer `wayland`, troque para a sessão **X11 / Xorg** na tela de login.
+
+#### macOS
+1. Abra **Ajustes do Sistema → Privacidade e Segurança**.
+2. Marque o **Terminal** (ou o app **Stark**, se instalou pelo `.dmg`) nestas seções:
+   - **Microfone** (captura de voz);
+   - **Acessibilidade** (abrir apps, atalhos, teclado e mouse);
+   - **Gravação de Tela** (se usar recursos de visão/leitura da tela).
+3. Feche e abra o Stark novamente para o macOS aplicar as novas permissões.
+
+#### Dentro do Stark (ajustar ou reativar)
+- Para ligar, desligar ou reativar qualquer permissão interna do Stark depois da primeira abertura (ou caso o `preferencias.json` corrompa e volte ao modo desligado por segurança), clique na **engrenagem → Permissões**, ajuste os itens desejados e clique em **Salvar e aplicar** — a mudança vale na hora, sem reiniciar.
+- **Chave da API:** cada pessoa precisa informar a própria `GEMINI_API_KEY` pelo assistente inicial ou no arquivo `.env`.
 
 ---
 
