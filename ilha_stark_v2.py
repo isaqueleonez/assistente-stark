@@ -9591,6 +9591,20 @@ class IlhaStarkV2(QWidget):
 
 
 if __name__ == "__main__":
+    _base_init = (
+        getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+        if getattr(sys, "frozen", False)
+        else os.path.dirname(os.path.abspath(__file__))
+    )
+    _src_init = os.path.join(_base_init, "src")
+    if os.path.isdir(_src_init) and _src_init not in sys.path:
+        sys.path.insert(0, _src_init)
+    try:
+        from stark.ui.preferencias import garantir_permissoes_iniciais as _garantir_perm_ini
+
+        _garantir_perm_ini()
+    except Exception:  # noqa: BLE001 - falha aqui nao pode impedir o Stark de abrir
+        pass
     if "--modo" in sys.argv and "voz" in sys.argv:
         if getattr(sys, "frozen", False):
             _base = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))

@@ -12,9 +12,8 @@ set "PYTHONPATH=%ROOT%\src"
 set "PYTHONUTF8=1"
 
 :: Travar leitura de cofre/disco apenas no E: (mais rapido)
-set "STARK_OBSIDIAN_VAULT=E:\Cérebro"
-set "STARK_ALLOWED_DRIVES=E:"
-
+if exist "E:\Cérebro" set "STARK_OBSIDIAN_VAULT=E:\Cérebro"
+:: set "STARK_ALLOWED_DRIVES=E:"  (desativado para nao travar outros PCs; defina no .env se quiser)
 :: Fallback offline local via Ollama
 set "STARK_PILOT_PROVIDER=ollama"
 set "OLLAMA_HOST=http://localhost:11434"

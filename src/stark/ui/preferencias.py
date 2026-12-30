@@ -355,3 +355,24 @@ def salvar_permissoes(dados: object, caminho: Path | None = None) -> bool:
         return False
     logger.info("permissoes salvas: %s", validas)
     return True
+
+
+PERMISSOES_INICIAIS: dict[str, Any] = {
+    "arquivos": "ler_gravar_excluir",
+    "apps": True,
+    "internet": True,
+    "email": True,
+    "outros_drives": True,
+}
+
+
+def garantir_permissoes_iniciais(caminho: Path | None = None) -> bool:
+    """Cria o preferencias.json com tudo liberado apenas na primeira execucao.
+
+    Nao altera arquivo existente (nem corrompido): se o arquivo ja existir ou falhar
+    na leitura, o PADRAO desligado de ``stark.tools.permissoes`` continua valendo.
+    """
+    alvo = caminho if caminho is not None else caminho_preferencias()
+    if alvo.exists():
+        return False
+    return salvar_permissoes(PERMISSOES_INICIAIS, alvo)

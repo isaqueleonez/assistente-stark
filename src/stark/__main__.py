@@ -7,6 +7,13 @@ _CLI_FLAGS = ('--modo', '--bandeja', '--criar-atalho', '-h', '--help', '-V', '--
 if __name__ == '__main__' and any(
     _a in _CLI_FLAGS or _a.startswith('--modo=') for _a in __import__('sys').argv[1:]
 ):
+    if not any(_a in ('-h', '--help', '-V', '--version') for _a in __import__('sys').argv[1:]):
+        try:
+            from stark.ui.preferencias import garantir_permissoes_iniciais
+
+            garantir_permissoes_iniciais()
+        except Exception:  # noqa: BLE001 - falha aqui nao pode impedir o Stark de abrir
+            pass
     from stark.cli_legado import main as _cli_main
 
     raise SystemExit(_cli_main())
