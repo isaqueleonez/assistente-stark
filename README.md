@@ -52,8 +52,8 @@ O Stark foi criado por **Isaque Leonez Costa (Thx)**. É grátis e de código ab
 ## Destaques e recursos
 
 - **Controles de mídia, volume e áudio do PC**: aumente, diminua ou mute o volume e controle play/pause, próxima e anterior no Windows, Linux (`playerctl` / `pactl`) e macOS (`osascript`). Também pode ouvir o áudio interno do computador (`ouvir_pc`) no Windows (WASAPI loopback) e no Linux (PipeWire/PulseAudio).
-- **Ferramentas de YouTube** (começam desligadas em Permissões › *"Abrir sites, pesquisar e YouTube"*): peça "me dá 5 ideias de vídeo sobre placa de vídeo barata", "cria 5 títulos para esse tema", "cria um roteiro de Shorts", "cria a descrição e as hashtags", "cria 5 textos para thumbnail", "cria um roteiro de vídeo longo" ou "planeja minha semana de vídeos" (3 Shorts + 1 vídeo longo). Também abre o YouTube Studio e o seu canal no navegador (configure o canal na engrenagem › Geral › *"Seu canal no YouTube"*). Com Arquivos em *"Ler e gravar"*, salva roteiros e ideias em arquivos `.md` novos em `Documentos/Stark` sem sobrescrever nada.
-- **Ferramentas gerais** (começam desligadas): "resume este texto", "traduz este texto para inglês" e "anota: comprar pilhas". As anotações vão para `Documentos/Stark/anotacoes.md`, com data e hora, sem apagar as anteriores.
+- **Ferramentas de YouTube** (liberadas por padrão em Permissões › *"Abrir sites, pesquisar e YouTube"*): peça "me dá 5 ideias de vídeo sobre placa de vídeo barata", "cria 5 títulos para esse tema", "cria um roteiro de Shorts", "cria a descrição e as hashtags", "cria 5 textos para thumbnail", "cria um roteiro de vídeo longo" ou "planeja minha semana de vídeos" (3 Shorts + 1 vídeo longo). Também abre o YouTube Studio e o seu canal no navegador (configure o canal na engrenagem › Geral › *"Seu canal no YouTube"*). Com Arquivos em *"Ler e gravar"*, salva roteiros e ideias em arquivos `.md` novos em `Documentos/Stark` sem sobrescrever nada.
+- **Ferramentas gerais** (liberadas por padrão): "resume este texto", "traduz este texto para inglês" e "anota: comprar pilhas". As anotações vão para `Documentos/Stark/anotacoes.md`, com data e hora, sem apagar as anteriores.
 - **Modo YouTube**: ligue na engrenagem › Geral › *"Modo YouTube"* para ele responder pensando no seu canal, sugerindo ideias e títulos automaticamente.
 - **Memória**: conte coisas simples — "meu nome é Ana", "moro em Goiânia", "gosto de futebol" — e o Stark guarda para lembrar mesmo depois de fechar e abrir o programa. Fica só no seu computador (`memoria.json` na pasta de dados do Stark) e só muda conversando com ele: diga "esquece meu nome" para apagar ou pergunte "o que você lembra de mim?".
 - **30 vozes do Google**: 8 vozes clássicas já incluídas no pacote e 22 vozes extras geradas na hora ao clicar em **Ouvir** (usando sua chave do Google e salvas em cache local para as próximas vezes).
@@ -83,7 +83,7 @@ O Stark foi criado por **Isaque Leonez Costa (Thx)**. É grátis e de código ab
   - **escrever documentos do Word** (`.docx` novos) e abrir no editor;
   - **deixar e-mails prontos** no seu cliente de e-mail para você revisar e enviar (ele nunca envia sozinho);
   - enviar arquivos para a **Lixeira** — apenas após confirmação manual sua.
-- **Controle total de permissões**: na aba **Permissões** você ativa apenas o que deseja. **Tudo começa desligado.**
+- **Controle total de permissões**: na primeira abertura as permissões já vêm **liberadas por padrão**, e você pode desligar o que quiser na aba **Permissões**.
 - **Resiliência a falhas**: se uma ação falhar, ele explica em uma frase simples e registra o detalhe técnico no log. Se a internet oscilar ou o Google demorar a responder, ele toca um aviso em áudio local (funciona mesmo offline) e reconecta sozinho.
 
 ---
@@ -210,7 +210,7 @@ Quando nenhuma chave do Google está salva, o assistente de **6 passos** abre au
 2. **Sua chave do Google:** clique em **Criar minha chave grátis** (abre o Google AI Studio), gere uma *API key*, cole no campo e clique em **Testar**.
 3. **Microfone:** fale para testar a barra de nível e marque **"Estou usando fone de ouvido"** se estiver usando fone.
 4. **Personalizar:** informe como deseja ser chamado (opcional), ouça e escolha uma das **30 vozes** e selecione o visual.
-5. **Permissões:** tudo começa desligado por segurança. Ative apenas o que quiser (você pode alterar depois).
+5. **Permissões:** já vêm liberadas na primeira abertura para uso imediato. Desligue o que preferir restringir (você pode alterar depois).
 6. **Tudo pronto:** clique em **Começar a usar** e diga: *"Stark, que horas são?"*
 
 ---
@@ -223,7 +223,7 @@ O ícone de **engrenagem** no canto superior direito abre as configurações em 
 |---|---|
 | **Geral** | Como ele te chama, provedor de voz (Google ou ElevenLabs), escolha entre as 30 vozes (com botão **Ouvir**), fone de ouvido, Modo YouTube e canal, **Câmera**, **Acordar com duas palmas** (e sensibilidade), **Iniciar com o sistema** e visual. |
 | **Conexões** | Integração com provedores alternativos de texto (Groq, OpenRouter, Ollama local, OpenAI, Anthropic), Agenda, E-mail (IMAP), Alexa e aparelhos de rede. |
-| **Permissões** | Controle granular de tudo o que o Stark pode executar no computador (tudo começa desligado). |
+| **Permissões** | Controle granular de tudo o que o Stark pode executar no computador (liberadas por padrão na primeira abertura). |
 | **Chave do Google** | Exibe apenas os últimos 4 caracteres da chave salva (`…abcd`), permite criar/colar uma chave nova e testar. |
 | **Voz personalizada (ElevenLabs)** | Configura chave e voz personalizada opcional do ElevenLabs. |
 | **Sobre** | Versão instalada, verificação de atualizações, link do repositório e atalhos para abrir a pasta de dados e os logs. |
@@ -234,7 +234,7 @@ Clique em **Salvar e aplicar** para aplicar as mudanças imediatamente sem fecha
 
 ## Permissões
 
-Na aba **Permissões**, você define exatamente o que o assistente pode fazer. **Tudo começa desligado.** Se você pedir uma ação bloqueada, ele responde: *"Essa ação está desligada nas permissões."*
+Na aba **Permissões**, você define exatamente o que o assistente pode fazer. **Na primeira abertura, as permissões já vêm liberadas por padrão** (com fallback desligado se o arquivo estiver corrompido ou ilegível). Se você pedir uma ação bloqueada, ele responde: *"Essa ação está desligada nas permissões."*
 
 | Permissão | O que libera |
 |---|---|
@@ -248,6 +248,10 @@ Na aba **Permissões**, você define exatamente o que o assistente pode fazer. *
 | **Outros discos** | Acessar caminhos fora da sua pasta de usuário (como discos secundários ou pendrives). |
 
 **Sempre bloqueado (sem opção de liberar):** arquivos de credenciais (`.env`, chaves SSH/certificados), diretórios críticos do sistema operacional, raiz dos discos, pasta de instalação e configuração do próprio Stark, terminais/shells administrativos, editores de registro e compartilhamentos de rede.
+
+> **Aviso sobre permissões liberadas por padrão:** exclusão (para a Lixeira com confirmação manual), preparo de rascunhos de e-mail e acesso a outros discos já vêm ativos no primeiro uso. Se preferir um modo mais restrito, desligue os itens desejados na aba **Permissões**.
+>
+> **Permissões do sistema operacional:** além do Stark, confirme as permissões nativas do seu sistema — no **Windows**, ative **Configurações → Privacidade e segurança → Microfone** (incluindo *apps da área de trabalho*); no **macOS**, autorize **Microfone**, **Acessibilidade** e **Gravação de Tela** em *Ajustes do Sistema → Privacidade e Segurança*; no **Linux**, garanta o áudio via PortAudio (`libportaudio2`) com PipeWire ou PulseAudio.
 
 ---
 

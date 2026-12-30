@@ -295,7 +295,12 @@ class PathGuard:
         if home is None:
             for nome in _ONEDRIVE_VARS:
                 valor = os.environ.get(nome, "").strip()
-                if valor and Path(valor).is_absolute():
+                if (
+                    valor
+                    and not valor.startswith(("\\\\", "//"))
+                    and not Path(valor).drive.startswith("\\\\")
+                    and Path(valor).is_absolute()
+                ):
                     self._pessoais.append(Path(valor))
 
         self._protected: list[Path] = [_safe_resolve(self._project_root)]
@@ -344,7 +349,7 @@ class PathGuard:
         if self._outros_drives is None:
             return False
         try:
-            return bool(self._outros_drives())
+            return self._outros_drives() is True
         except Exception:  # noqa: BLE001 - falha ao ler permissao = desligado
             logger.warning("nao consegui ler permissao outros_drives; mantendo desligado")
             return False
@@ -383,7 +388,7 @@ class PathGuard:
         res = _safe_resolve(path)
         if os.name == "nt" and res.drive.startswith("\\\\"):
             raise CaminhoRecusado(MSG_REDE)
-        if self.is_other_drive(res) and not self.is_personal(res) and not self.outros_drives_ligado():
+        if self._outros_drives is not None and not self.is_personal(res) and not self.outros_drives_ligado():
             raise CaminhoRecusado(MSG_OUTROS_DRIVES)
         return res
 
@@ -467,5 +472,7 @@ class PathGuard:
     def is_protected(self, path: Path) -> bool:
         res = _safe_resolve(path)
         if is_secret(path) or is_secret(res):
+            return True
+        if res.anchor and res == Path(res.anchor):
             return True
         return any(_is_within(res, prot) for prot in self._protected)
